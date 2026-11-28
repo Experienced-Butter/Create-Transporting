@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.17 — 2026-11-29
+
+### Added
+
+- Right-clicking an occupied passenger seat (or the decorative villager sitting on it) now prints the
+  traveller's purpose, remaining patience and origin village to chat, so a full train can be inspected
+  without opening the station screen.
+
 ## 0.1.16 — 2026-11-28
 
 ### Fixed

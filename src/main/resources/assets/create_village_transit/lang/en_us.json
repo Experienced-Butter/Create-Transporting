@@ -30,6 +30,8 @@
     "message.create_village_transit.invalid_slot":  "Invalid lamp slot",
     "message.create_village_transit.station_too_close":  "Too close to another village station",
     "message.create_village_transit.village_has_station":  "This village already has a village station",
+    "message.create_village_transit.traveller_info":  "Traveller: %s · patience %s · from %s",
+    "message.create_village_transit.traveller_unknown":  "This seat no longer has a traveller",
     "message.create_village_transit.seat_occupied":  "This seat is taken by a traveller",
     "message.create_village_transit.seat_by_player":  "Another player is sitting here",
     "gui.create_village_transit.loading":  "Loading station data...",

@@ -89,6 +89,8 @@ public abstract class AbstractContraptionEntityMixin {
 
         if (!marker) {
             player.displayClientMessage(Component.translatable("message.create_village_transit.seat_occupied"), true);
+            player.sendSystemMessage(com.experiencedbutter.villagetransit.passenger.TravellerInfo
+                    .describe(com.experiencedbutter.villagetransit.passenger.Travellers.data(seatStack)));
             cir.setReturnValue(true);
         }
     }
