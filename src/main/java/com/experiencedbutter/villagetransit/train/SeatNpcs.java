@@ -60,8 +60,13 @@ public final class SeatNpcs {
             }
 
             List<Entity> stale = new ArrayList<>();
+            boolean noTravellers = manifest.seats().isEmpty();
             for (Entity passenger : entity.getPassengers()) {
                 if (!isNpc(passenger)) {
+                    continue;
+                }
+                if (noTravellers) {
+                    stale.add(passenger);
                     continue;
                 }
                 String seat = passenger.getPersistentData().getString(SEAT);
@@ -84,7 +89,10 @@ public final class SeatNpcs {
                 String seat = carriageIndex + ":" + index;
                 boolean present = entity.getPassengers().stream()
                         .anyMatch(p -> p.getPersistentData().getString(SEAT).equals(seat));
-                if (!present) {
+                // Never spawn onto a seat that already has a rider (a player may have taken it);
+                // addSittingPassenger would eject them.
+                boolean ridden = contraption.getSeatMapping().containsValue(index);
+                if (!present && !ridden) {
                     spawn(level, entity, index, seat, Travellers.data(entry.getValue()));
                 }
             }

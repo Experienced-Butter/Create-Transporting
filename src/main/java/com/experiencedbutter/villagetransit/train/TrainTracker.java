@@ -95,8 +95,9 @@ public final class TrainTracker {
                 List<TrainManifest.SeatKey> scanned = findSeats(train);
                 if (!scanned.isEmpty()) {
                     TrainManifest cached = data.manifest(train.id);
-                    // Only written once per train (assembly); the layout cannot change without a rebuild.
-                    if (cached.layout().isEmpty()) {
+                    // Carriages in unloaded chunks are invisible, so the layout can be captured in
+                    // several steps: keep the largest set seen and only write when it grows.
+                    if (scanned.size() > cached.layout().size()) {
                         cached.layout().clear();
                         cached.layout().addAll(scanned);
                         data.setDirty();
@@ -147,10 +148,16 @@ public final class TrainTracker {
                                   GlobalStation station, long now, VTConfig.Snapshot cfg) {
         LampRecord lamp = data.findLampForStation(station.id);
         if (lamp == null || !lamp.hasVillage()) {
+            if (cfg.logTransfers) {
+                CreateVillageTransit.LOGGER.info("[arrival] train {} at station {} but no lamp is bound", train.id, station.id);
+            }
             return;
         }
         StationRecord village = data.get(lamp.village);
         if (village == null || village.state != VillageStationState.ACTIVE) {
+            if (cfg.logTransfers) {
+                CreateVillageTransit.LOGGER.info("[arrival] train {} at {} but village station is {}", train.id, lamp.village.pos(), village == null ? "missing" : village.state);
+            }
             return;
         }
         ServerLevel level = server.getLevel(lamp.village.dimension());
@@ -161,7 +168,16 @@ public final class TrainTracker {
         int waitingBefore = village.passengers.size();
         int freeSeatsBefore = 0;
 
-        List<TrainManifest.SeatKey> seats = findSeats(train);
+        List<TrainManifest.SeatKey> scanned = findSeats(train);
+        List<TrainManifest.SeatKey> seats = scanned.isEmpty()
+                ? List.copyOf(manifest.layout())
+                : scanned;
+        if (!scanned.isEmpty() && scanned.size() > manifest.layout().size()) {
+            // Carriages load progressively; keep the largest layout seen.
+            manifest.layout().clear();
+            manifest.layout().addAll(scanned);
+            data.setDirty();
+        }
         Set<TrainManifest.SeatKey> playerSeats = findPlayerSeats(train);
         for (TrainManifest.SeatKey seat : seats) {
             if (!manifest.seats().containsKey(seat) && !playerSeats.contains(seat)) {
@@ -169,9 +185,10 @@ public final class TrainTracker {
             }
         }
 
-        // Seats that disappeared (contraption rebuilt) must not keep travellers forever.
-        if (!seats.isEmpty()) {
-            Set<TrainManifest.SeatKey> valid = new HashSet<>(seats);
+        // Seats that disappeared (contraption rebuilt) must not keep travellers forever. Only trust
+        // a real scan here: a partial layout would delete travellers on carriages we cannot see.
+        if (!scanned.isEmpty()) {
+            Set<TrainManifest.SeatKey> valid = new HashSet<>(scanned);
             manifest.seats().keySet().removeIf(key -> !valid.contains(key));
         }
 
@@ -179,8 +196,8 @@ public final class TrainTracker {
                 seats, playerSeats, train.owner, now, cfg);
 
         if (cfg.logTransfers) {
-            CreateVillageTransit.LOGGER.info("[transfer] train {} at {} -> alighted {} stayed {} boarded {} paid {}",
-                    train.id, lamp.village.pos(), outcome.alighted(), outcome.stayed(), outcome.boarded(), outcome.paid());
+            CreateVillageTransit.LOGGER.info("[transfer] train {} at {} -> alighted {} stayed {} boarded {} paid {} waiting {} seats {} free {}",
+                    train.id, lamp.village.pos(), outcome.alighted(), outcome.stayed(), outcome.boarded(), outcome.paid(), waitingBefore, seats.size(), freeSeatsBefore);
         }
     }
 
@@ -232,7 +249,13 @@ public final class TrainTracker {
                 if (index == null || index < 0 || index >= contraption.getSeats().size()) {
                     return;
                 }
-                occupied.put(new TrainManifest.SeatKey(carriageIndexFinal, contraption.getSeats().get(index)), rider);
+                // Only real players occupy a seat for boarding purposes. Our decorative villagers
+                // ride the seats of travellers; if their traveller is gone they must not block boarding.
+                var ridden = entity.level() instanceof net.minecraft.server.level.ServerLevel serverLevel
+                        ? serverLevel.getEntity(rider) : null;
+                if (ridden instanceof net.minecraft.server.level.ServerPlayer && !SeatNpcs.isNpc(ridden)) {
+                    occupied.put(new TrainManifest.SeatKey(carriageIndexFinal, contraption.getSeats().get(index)), rider);
+                }
             });        }
         return occupied;
     }

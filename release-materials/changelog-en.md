@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.1.16 — 2026-11-28
+
+### Fixed
+
+- **Arrivals at unloaded stations still could not board**: the arrival code only used the live seat
+  scan and ignored the stored layout (that fallback had been lost in an earlier refactor), so
+  `seats 0` was reported while eight travellers were waiting. Arrivals now fall back to the stored
+  layout and also extend it when a scan sees more carriages. Traveller cleanup only trusts a real
+  scan, so a partial layout can never delete passengers on carriages that were not visible.
+
+## 0.1.15 — 2026-11-28
+
+### Added
+
+- The `[transfer]` line now also reports `waiting` (travellers waiting at the arrival village),
+  `seats` (seats known for this train) and `free` (boardable seats), which separates "nobody waiting"
+  from "the seat layout is unknown".
+
+## 0.1.14 — 2026-11-28
+
+### Added
+
+- Arrival diagnostics: with `debug.logTransfers = true`, an arrival that is skipped now logs why —
+  `[arrival] ... no lamp is bound` or `[arrival] ... village station is INVALID/STALE` — instead of
+  returning silently.
+
+## 0.1.13 — 2026-11-28
+
+### Fixed
+
+- Decorative villagers are never spawned onto a seat that already has a rider, so a player who sits
+  on a seat cannot be ejected by the villager spawn logic.
+
+## 0.1.12 — 2026-11-28
+
+### Fixed
+
+- **Boarding was blocked by our own decorative villagers**: seat occupancy was read from Create's seat
+  mapping without checking who is sitting there, so the villagers spawned for travellers counted as
+  players. Once their traveller was gone they stayed on the seat and every seat looked occupied, which
+  is why a train with `onboard=0` and `free=48` still boarded nobody. Only `ServerPlayer` riders count
+  as occupied now, and decorative villagers are removed as soon as the train has no travellers.
+
+## 0.1.11 — 2026-11-28
+
+### Fixed
+
+- **Only the loaded carriages were counted as seats**: a seat scan can only see carriages whose chunks
+  are loaded, so standing at one end of a long train captured a partial layout, and 0.1.10 then froze
+  that partial count. The layout now keeps the largest set seen and is written only when it grows, so
+  it fills in as more carriages become visible and settles once complete.
+
 ## 0.1.10 — 2026-11-28
 
 ### Changed
