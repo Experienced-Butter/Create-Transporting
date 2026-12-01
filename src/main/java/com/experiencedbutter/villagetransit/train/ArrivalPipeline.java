@@ -57,6 +57,9 @@ public final class ArrivalPipeline {
         }
 
         int boarded = SeatBoarding.board(manifest, seats, playerSeats, village);
+        com.experiencedbutter.villagetransit.api.VillageTransitApi.fireArrival(
+                new com.experiencedbutter.villagetransit.api.ArrivalSummary(owner, false, villageKey,
+                        settlement.alighted(), settlement.stayed(), boarded, paid, owner));
         data.setDirty();
         return new Outcome(paid, credited, settlement.alighted(), settlement.stayed(), boarded);
     }

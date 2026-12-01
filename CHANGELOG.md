@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.2 — 2026-12-02
+
+### Added (P1)
+
+- `/cvtransit sable [radius]` scans our seats in a bounded cube and groups them by Sable sub-level:
+  `structures=N` plus one line per structure with its id, nameplate and seat count. Only runs on
+  demand; no per-tick cost. Without Sable it prints `aviation=disabled` and nothing else.
+
+## 0.2.1 — 2026-12-02
+
+### Added (P2 groundwork)
+
+- `TrainManifest.SeatKey` now carries a `kind` (0 = Create train, 1 = Sable sub-level). Existing
+  saves keep working: a missing `Kind` tag reads as 0, so v0.1 worlds load unchanged.
+- Public addon hook `VillageTransitApi.registerArrivalListener(ArrivalListener)`: fired on the server
+  thread after each settlement with structure id, station, alighted/stayed/boarded and paid amount.
+  Listener exceptions are swallowed so a broken addon cannot break payouts.
+
+## 0.2.0 — 2026-12-02
+
+### Added (aviation groundwork, P0)
+
+- **Aviation is an optional dependency**: Sable and Create: Simulated are declared as `optional` in
+  
+eoforge.mods.toml`; when either is missing the mod registers nothing aviation related and behaves
+  exactly like 0.1.x. Verified on a dedicated server without Sable (`[aviation] ... disabled`, `Done`).
+- `SableBridge`: reflection-only access to `Sable.HELPER.getContaining`, `SubLevel#getUniqueId`,
+  `getName`, `logicalPose`. No compile-time dependency, so the build and the server stay clean.
+- `/cvtransit sable` reports whether the integration resolved.
+- **Public addon API** (`api.VillageTransitApi`): station snapshot, wallet read/write, aviation flag.
+
 ## 0.1.17 — 2026-11-29
 
 ### Added

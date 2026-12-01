@@ -53,7 +53,11 @@ public final class VTCommand {
                 .then(Commands.literal("trains").executes(context -> trains(context.getSource())))
                 .then(Commands.literal("links").executes(context -> links(context.getSource())))
                 .then(Commands.literal("markers").executes(context -> markers(context.getSource())))
-                .then(Commands.literal("perf").executes(context -> {
+                .then(Commands.literal("sable").executes(context -> sable(context.getSource(), 16))
+                        .then(Commands.argument("radius",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 48))
+                                .executes(context -> sable(context.getSource(),
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "radius")))))                .then(Commands.literal("perf").executes(context -> {
                     String message = "perf: stations=" + VillageTransitService.lastStationCount()
                             + " tickMicros=" + (VillageTransitService.lastTickNanos() / 1000);
                     context.getSource().sendSuccess(() -> Component.literal(message), false);
@@ -564,6 +568,25 @@ public final class VTCommand {
         buffer.release();
         lampBuffer.release();
         return bytes;
+    }
+
+    /** Aviation status plus a bounded seat scan grouped by Sable sub-level. */
+    private static int sable(CommandSourceStack source, int radius) {
+        StringBuilder message = new StringBuilder(
+                com.experiencedbutter.villagetransit.aviation.AviationCompat.statusLine());
+        if (com.experiencedbutter.villagetransit.aviation.SableBridge.ready()) {
+            var groups = com.experiencedbutter.villagetransit.aviation.AviationDiagnostics
+                    .scan(source.getLevel(), BlockPos.containing(source.getPosition()), radius);
+            message.append(" structures=").append(groups.size());
+            for (var group : groups.values()) {
+                message.append("\n  ").append(group.subLevel().toString(), 0, 8)
+                        .append(" name=").append(group.name().isEmpty() ? "-" : group.name())
+                        .append(" seats=").append(group.seats());
+            }
+        }
+        String text = message.toString();
+        source.sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     private static int status(CommandSourceStack source) {

@@ -1,0 +1,130 @@
+package com.experiencedbutter.villagetransit.aviation;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
+import java.lang.reflect.Method;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Reflection-only bridge to Sable / Create: Simulated.
+ *
+ * <p>Deliberately contains no imported Sable types: the mod builds and runs without those jars.
+ * If a method cannot be resolved the bridge reports unavailable and every caller degrades to the
+ * train-only path.</p>
+ *
+ * <p>Verified against Sable 2.0.6 and Create: Simulated 1.3.2 by {@code javap}.</p>
+ */
+public final class SableBridge {
+
+    private static boolean ready;
+
+    private static Method getContainingBe;       // ActiveSableCompanion#getContaining(BlockEntity)
+    private static Method getContainingEntity;   // ActiveSableCompanion#getContaining(Entity)
+    private static Method getContainingLevelPos; // ActiveSableCompanion#getContaining(Level, Vec3i)
+    private static Method subLevelGetUniqueId;   // SubLevel#getUniqueId()
+    private static Method subLevelGetName;       // SubLevel#getName()
+    private static Method subLevelLogicalPose;   // SubLevel#logicalPose()
+
+    private SableBridge() {
+    }
+
+    public static boolean init() {
+        try {
+            Class<?> sable = Class.forName("dev.ryanhcode.sable.Sable");
+            Object helper = sable.getField("HELPER").get(null);
+            Class<?> companion = Class.forName("dev.ryanhcode.sable.ActiveSableCompanion");
+            getContainingBe = companion.getMethod("getContaining", BlockEntity.class);
+            getContainingEntity = companion.getMethod("getContaining", Entity.class);
+            getContainingLevelPos = companion.getMethod("getContaining", Level.class, net.minecraft.core.Vec3i.class);
+            Class<?> subLevel = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
+            subLevelGetUniqueId = subLevel.getMethod("getUniqueId");
+            subLevelGetName = subLevel.getMethod("getName");
+            subLevelLogicalPose = subLevel.getMethod("logicalPose");
+            helperRef = helper;
+            ready = true;
+            return true;
+        } catch (Throwable missing) {
+            ready = false;
+            return false;
+        }
+    }
+
+    private static Object helperRef;
+
+    public static boolean ready() {
+        return ready;
+    }
+
+    /** The Sable sub-level containing this block entity, or empty when unassembled / unavailable. */
+    public static Optional<Object> containing(BlockEntity be) {
+        if (!ready) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(getContainingBe.invoke(helperRef, be));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    public static Optional<Object> containing(Entity entity) {
+        if (!ready) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(getContainingEntity.invoke(helperRef, entity));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    public static Optional<Object> containing(Level level, BlockPos pos) {
+        if (!ready) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(getContainingLevelPos.invoke(helperRef, level, pos));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    public static Optional<UUID> uniqueId(Object subLevel) {
+        if (!ready || subLevel == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of((UUID) subLevelGetUniqueId.invoke(subLevel));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    public static Optional<String> name(Object subLevel) {
+        if (!ready || subLevel == null) {
+            return Optional.empty();
+        }
+        try {
+            String name = (String) subLevelGetName.invoke(subLevel);
+            return name == null || name.isBlank() ? Optional.empty() : Optional.of(name);
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    /** World-space centre of the sub-level origin, best effort (used for distance display). */
+    public static Optional<Object> logicalPose(Object subLevel) {
+        if (!ready || subLevel == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(subLevelLogicalPose.invoke(subLevel));
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+}

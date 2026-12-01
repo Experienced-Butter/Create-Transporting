@@ -18,7 +18,17 @@ import java.util.UUID;
  */
 public final class TrainManifest {
 
-    public record SeatKey(int carriage, BlockPos local) {
+    /**
+     * Identifies one seat. {@code kind} is 0 for Create trains and 1 for Sable sub-levels (v0.2);
+     * older saves only contain carriage+local and load as kind 0.
+     */
+    public record SeatKey(int carriage, BlockPos local, int kind) {
+        public static final int KIND_TRAIN = 0;
+        public static final int KIND_SUB_LEVEL = 1;
+
+        public SeatKey(int carriage, BlockPos local) {
+            this(carriage, local, KIND_TRAIN);
+        }
     }
 
     private final Map<SeatKey, ItemStack> seats = new LinkedHashMap<>();
@@ -51,6 +61,7 @@ public final class TrainManifest {
             }
             CompoundTag entry = new CompoundTag();
             entry.putInt("Carriage", key.carriage());
+            entry.putInt("Kind", key.kind());
             entry.putLong("Seat", key.local().asLong());
             entry.put("Stack", stack.save(registries));
             list.add(entry);
@@ -60,6 +71,7 @@ public final class TrainManifest {
         layout.forEach(key -> {
             CompoundTag entry = new CompoundTag();
             entry.putInt("Carriage", key.carriage());
+            entry.putInt("Kind", key.kind());
             entry.putLong("Seat", key.local().asLong());
             layoutTag.add(entry);
         });
@@ -80,7 +92,8 @@ public final class TrainManifest {
             if (stack.isEmpty()) {
                 continue;
             }
-            manifest.seats.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat"))), stack);
+            manifest.seats.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
+                    entry.getInt("Kind")), stack);
         }
         ListTag layoutTag = tag.getList("Layout", Tag.TAG_COMPOUND);
         for (int i = 0; i < layoutTag.size(); i++) {
