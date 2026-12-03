@@ -584,8 +584,26 @@ public final class VTCommand {
                         .append(" seats=").append(group.seats());
             }
         }
+        if (com.experiencedbutter.villagetransit.aviation.SableBridge.ready()) {
+            var all = com.experiencedbutter.villagetransit.aviation.SableBridge.allSubLevels(source.getLevel());
+            message.append("\n  totalStructures=").append(all.size());
+            for (Object sub : all) {
+                String id = com.experiencedbutter.villagetransit.aviation.SableBridge.uniqueId(sub)
+                        .map(u -> u.toString().substring(0, 8)).orElse("?");
+                String nm = com.experiencedbutter.villagetransit.aviation.SableBridge.name(sub).orElse("-");
+                message.append("\n    ").append(id).append(" name=").append(nm);
+            }
+        }
+        if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
+                && com.experiencedbutter.villagetransit.aviation.SableBridge.ready()) {
+            var inside = com.experiencedbutter.villagetransit.aviation.SableBridge.containing(player);
+            String id = inside.flatMap(com.experiencedbutter.villagetransit.aviation.SableBridge::uniqueId)
+                    .map(uuid -> uuid.toString().substring(0, 8)).orElse("-");
+            message.append("\n  playerInStructure=").append(id);
+        }
         String text = message.toString();
         source.sendSuccess(() -> Component.literal(text), false);
+        com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[sable] {}", text.replace("\n", " | "));
         return 1;
     }
 

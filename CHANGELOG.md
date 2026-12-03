@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.3 — 2026-12-03
+
+### Fixed
+
+- **Sub-level enumeration crashed on dedicated servers**: reaching the container through
+  `SubLevelContainer.getContainer` loads that class, whose `ClientLevel` overload trips the
+  distribution check (`Attempted to load class ClientLevel for invalid dist`). The container is now
+  taken from the level itself through Sable's mixin interface `sable$getPlotContainer()`, and the
+  list is read from the actual container instance. Verified on a dedicated server:
+  `[sable] container=ServerSubLevelContainer size=0` (no crash, real list).
+
 ## 0.2.2 — 2026-12-02
 
 ### Added (P1)

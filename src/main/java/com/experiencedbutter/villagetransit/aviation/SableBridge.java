@@ -55,6 +55,42 @@ public final class SableBridge {
 
     private static Object helperRef;
 
+    private static Method containerGet;
+    private static Method allSubLevels;
+
+    /** Cheap: returns the structures the server currently holds (no block scanning). */
+    /**
+     * Cheap: returns the structures the server currently holds (no block scanning).
+     *
+     * <p>Deliberately avoids {@code SubLevelContainer}: that class has a {@code ClientLevel}
+     * overload and merely loading it aborts on a dedicated server. The container is taken from the
+     * level itself through Sable's mixin interface instead.</p>
+     */
+    public static java.util.List<Object> allSubLevels(net.minecraft.server.level.ServerLevel level) {
+        if (!ready) {
+            return java.util.List.of();
+        }
+        try {
+            Class<?> holderType = Class.forName("dev.ryanhcode.sable.mixinterface.plot.SubLevelContainerHolder");
+            if (!holderType.isInstance(level)) {
+                return java.util.List.of();
+            }
+            Method getContainer = holderType.getMethod("sable$getPlotContainer");
+            Object container = getContainer.invoke(level);
+            if (container == null) {
+                AviationCompat.LOGGER.info("[sable] no plot container for this level");
+                return java.util.List.of();
+            }
+            Method all = container.getClass().getMethod("getAllSubLevels");
+            java.util.List<?> list = (java.util.List<?>) all.invoke(container);
+            AviationCompat.LOGGER.info("[sable] container={} size={}", container.getClass().getSimpleName(),
+                    list == null ? -1 : list.size());
+            return list == null ? java.util.List.of() : new java.util.ArrayList<>(list);
+        } catch (Throwable error) {
+            AviationCompat.LOGGER.warn("[sable] enumeration failed: {}", error.toString());
+            return java.util.List.of();
+        }
+    }
     public static boolean ready() {
         return ready;
     }
