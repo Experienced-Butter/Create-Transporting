@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4 — 2026-12-03
+
+### Added (P3 groundwork)
+
+- `DockBridge`: reflection-only reader for Create: Simulated docking connectors
+  (`state`, `otherConnectorSubLevelId`, `otherConnectorPosition`), no compile-time dependency.
+- `/cvtransit dock <x> <y> <z>` reports the connector state, the docked sub-level id and the partner
+  position, and logs the same line to the server console. Verified on a dedicated server:
+  `dock: connector=none` for an empty position.
+
 ## 0.2.3 — 2026-12-03
 
 ### Fixed

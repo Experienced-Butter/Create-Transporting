@@ -53,7 +53,21 @@ public final class VTCommand {
                 .then(Commands.literal("trains").executes(context -> trains(context.getSource())))
                 .then(Commands.literal("links").executes(context -> links(context.getSource())))
                 .then(Commands.literal("markers").executes(context -> markers(context.getSource())))
-                .then(Commands.literal("sable").executes(context -> sable(context.getSource(), 16))
+                .then(Commands.literal("dock")
+                        .then(Commands.argument("x", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                .then(Commands.argument("y", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                                .executes(context -> {
+                                                    BlockPos pos = new BlockPos(
+                                                            com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "x"),
+                                                            com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "y"),
+                                                            com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "z"));
+                                                    String message = "dock: " + com.experiencedbutter.villagetransit.aviation.DockBridge
+                                                            .describe(context.getSource().getLevel(), pos);
+                                                    context.getSource().sendSuccess(() -> Component.literal(message), false);
+                                                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[dock] {}", message);
+                                                    return 1;
+                                                })))))                .then(Commands.literal("sable").executes(context -> sable(context.getSource(), 16))
                         .then(Commands.argument("radius",
                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 48))
                                 .executes(context -> sable(context.getSource(),
