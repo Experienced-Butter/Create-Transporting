@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.26 — 2026-12-05
+
+### Fixed
+
+- **Occupied seats are refused again**: Create handles seats in `useItemOn`, not `useWithoutItem`, so the
+  previous guard never ran. The check now sits at the top of `useItemOn` and keeps dyeing intact.
+- `/cvtransit payouttest &lt;distance&gt;` exercises the aviation payout (premium, nameplate split, hourly
+  cap) without moving a vehicle, which the test structure cannot do.
+
 ## 0.2.25 — 2026-12-05
 
 ### Fixed

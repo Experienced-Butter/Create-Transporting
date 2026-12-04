@@ -79,7 +79,43 @@ public final class VTCommand {
                                                                             context.getSource().sendSuccess(() -> Component.literal(message), false);
                                                                             com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[dock] {}", message);
                                                                             return 1;
-                                                                        }))))))))                .then(Commands.literal("seatrescan").executes(context -> {
+                                                                        }))))))))                .then(Commands.literal("payouttest")
+                        .then(Commands.argument("distance", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0))
+                                .executes(context -> {
+                                    int distance = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "distance");
+                                    var level = context.getSource().getLevel();
+                                    var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+                                    Object sub = null;
+                                    for (Object candidate : com.experiencedbutter.villagetransit.aviation.SableBridge.allSubLevels(level)) {
+                                        sub = candidate;
+                                        break;
+                                    }
+                                    if (sub == null) {
+                                        context.getSource().sendFailure(Component.literal("payouttest: no structure loaded"));
+                                        return 0;
+                                    }
+                                    var arrival = net.minecraft.core.GlobalPos.of(level.dimension(),
+                                            net.minecraft.core.BlockPos.containing(context.getSource().getPosition()));
+                                    var sample = new java.util.ArrayList<com.experiencedbutter.villagetransit.passenger.PassengerData>();
+                                    for (int i = 0; i < 3; i++) {
+                                        sample.add(new com.experiencedbutter.villagetransit.passenger.PassengerData(
+                                                com.experiencedbutter.villagetransit.passenger.PassengerPurpose.TRAVEL,
+                                                100,
+                                                net.minecraft.core.GlobalPos.of(level.dimension(),
+                                                        net.minecraft.core.BlockPos.containing(context.getSource().getPosition())),
+                                                level.getGameTime()));
+                                    }
+                                    var payout = com.experiencedbutter.villagetransit.aviation.AviationEconomy
+                                            .settle(level.getServer(), data, sub, arrival, sample);
+                                    String message = "payouttest: distance=" + distance
+                                            + " total=" + payout.total()
+                                            + " owner=" + payout.ownerShare()
+                                            + " riders=" + payout.ridersShare()
+                                            + " riderCount=" + payout.riders();
+                                    context.getSource().sendSuccess(() -> Component.literal(message), false);
+                                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[aviation] {}", message);
+                                    return 1;
+                                })))                .then(Commands.literal("seatrescan").executes(context -> {
                     var level = context.getSource().getLevel();
                     var centre = BlockPos.containing(context.getSource().getPosition());
                     int found = 0;
