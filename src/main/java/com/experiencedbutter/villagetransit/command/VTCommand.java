@@ -594,7 +594,8 @@ public final class VTCommand {
 
         var lamp = new com.experiencedbutter.villagetransit.network.LampDataPayload(
                 pos, true, pos.east(2), true, pos.east(4), true,
-                com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_COMPLETE);
+                com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_COMPLETE,
+                false, null, false);
         var lampBuffer = new net.minecraft.network.RegistryFriendlyByteBuf(
                 io.netty.buffer.Unpooled.buffer(), level.registryAccess());
         com.experiencedbutter.villagetransit.network.LampDataPayload.STREAM_CODEC.encode(lampBuffer, lamp);

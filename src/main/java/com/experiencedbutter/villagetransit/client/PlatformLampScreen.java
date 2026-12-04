@@ -68,7 +68,10 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
 
         graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.village"),
                 40, ROW_Y + 2, TEXT, false);
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.station"),
+        boolean aviation = com.experiencedbutter.villagetransit.aviation.AviationCompat.available();
+        graphics.drawString(this.font, Component.translatable(aviation
+                        ? "gui.create_village_transit.lamp.station_or_connector"
+                        : "gui.create_village_transit.lamp.station"),
                 40, ROW_Y + ROW_H + 2, TEXT, false);
 
         if (data == null) {
@@ -86,7 +89,13 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
                     40, ROW_Y + 13, WARN, false);
         }
 
-        if (data.hasStation()) {
+        if (data.hasConnector()) {
+            graphics.drawString(this.font, coords(data.connectorPos()), 40, ROW_Y + ROW_H + 13, SUBTLE, false);
+            Component dock = data.docked()
+                    ? Component.translatable("gui.create_village_transit.lamp.docked")
+                    : Component.translatable("gui.create_village_transit.lamp.not_docked");
+            graphics.drawString(this.font, dock, 40, ROW_Y + ROW_H + 25, data.docked() ? GOOD : WARN, false);
+        } else if (data.hasStation()) {
             graphics.renderItem(new ItemStack(com.simibubi.create.AllBlocks.TRACK_STATION.get().asItem()),
                     SLOT_X + 2, ROW_Y + ROW_H + 2);
             graphics.drawString(this.font, coords(data.stationPos()), 40, ROW_Y + ROW_H + 13, SUBTLE, false);

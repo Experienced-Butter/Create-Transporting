@@ -13,7 +13,10 @@ public record LampDataPayload(BlockPos pos,
                               boolean hasStation,
                               BlockPos stationPos,
                               boolean lit,
-                              int status) implements CustomPacketPayload {
+                              int status,
+                              boolean hasConnector,
+                              BlockPos connectorPos,
+                              boolean docked) implements CustomPacketPayload {
 
     /** 0 = complete, 1 = village link missing, 2 = train station link missing, 3 = village inactive. */
     public static final int STATUS_COMPLETE = 0;
@@ -38,6 +41,11 @@ public record LampDataPayload(BlockPos pos,
                 }
                 buffer.writeBoolean(payload.lit());
                 buffer.writeVarInt(payload.status());
+                buffer.writeBoolean(payload.hasConnector());
+                if (payload.hasConnector()) {
+                    BlockPos.STREAM_CODEC.encode(buffer, payload.connectorPos());
+                }
+                buffer.writeBoolean(payload.docked());
             },
             buffer -> {
                 BlockPos pos = BlockPos.STREAM_CODEC.decode(buffer);
@@ -47,7 +55,11 @@ public record LampDataPayload(BlockPos pos,
                 BlockPos station = hasStation ? BlockPos.STREAM_CODEC.decode(buffer) : null;
                 boolean lit = buffer.readBoolean();
                 int status = buffer.readVarInt();
-                return new LampDataPayload(pos, hasVillage, village, hasStation, station, lit, status);
+                boolean hasConnector = buffer.readBoolean();
+                BlockPos connector = hasConnector ? BlockPos.STREAM_CODEC.decode(buffer) : null;
+                boolean docked = buffer.readBoolean();
+                return new LampDataPayload(pos, hasVillage, village, hasStation, station, lit, status,
+                        hasConnector, connector, docked);
             });
 
     @Override

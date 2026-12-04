@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.6 — 2026-12-04
+
+### Changed
+
+- **Lamp GUI is aviation aware**: the second slot is labelled "Train Station / Docking Connector" when
+  Sable + Create: Simulated are present and plain "Train Station" otherwise. A bound connector shows
+  its coordinates plus a `Docked` / `Not docked` line, and that line only exists in aviation installs.
+- `lamp.allowSharedLinks` now defaults to **true**, so several lamps may bind the same village station
+  out of the box.
+
 ## 0.2.5 — 2026-12-04
 
 ### Added (P3)

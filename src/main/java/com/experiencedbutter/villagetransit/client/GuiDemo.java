@@ -73,7 +73,7 @@ public final class GuiDemo {
             }
             case 1 -> {
                 ClientLampCache.put(new LampDataPayload(pos, true, pos.east(2), true, pos.east(4), true,
-                        LampDataPayload.STATUS_COMPLETE));
+                        LampDataPayload.STATUS_COMPLETE, false, null, false));
                 minecraft.setScreen(new PlatformLampScreen(
                         new PlatformLampMenu(0, inventory, pos), inventory,
                         Component.translatable("block.create_village_transit.platform_lamp")));

@@ -1,0 +1,304 @@
+# Changelog
+
+## 0.2.6 — 2026-12-04
+
+### Changed
+
+- **Lamp GUI is aviation aware**: the second slot is labelled "Train Station / Docking Connector" when
+  Sable + Create: Simulated are present and plain "Train Station" otherwise. A bound connector shows
+  its coordinates plus a `Docked` / `Not docked` line, and that line only exists in aviation installs.
+- `lamp.allowSharedLinks` now defaults to **true**, so several lamps may bind the same village station
+  out of the box.
+
+## 0.2.5 — 2026-12-04
+
+### Added (P3)
+
+- Lamps can bind a **docking connector** (`connectorPos`, persisted), exposed through
+  `/cvtransit dockbind <lampX> <lampY> <lampZ> <connX> <connY> <connZ>`.
+- `AviationDocking.poll` runs once per second when aviation is available: a bound connector in
+  `LOCKED` state with a sub-level id logs
+  `[aviation] docked at lamp … structure … village …`, ready for the arrival pipeline.
+
+## 0.2.4 — 2026-12-03
+
+### Added (P3 groundwork)
+
+- `DockBridge`: reflection-only reader for Create: Simulated docking connectors
+  (`state`, `otherConnectorSubLevelId`, `otherConnectorPosition`), no compile-time dependency.
+- `/cvtransit dock <x> <y> <z>` reports the connector state, the docked sub-level id and the partner
+  position, and logs the same line to the server console. Verified on a dedicated server:
+  `dock: connector=none` for an empty position.
+
+## 0.2.3 — 2026-12-03
+
+### Fixed
+
+- **Sub-level enumeration crashed on dedicated servers**: reaching the container through
+  `SubLevelContainer.getContainer` loads that class, whose `ClientLevel` overload trips the
+  distribution check (`Attempted to load class ClientLevel for invalid dist`). The container is now
+  taken from the level itself through Sable's mixin interface `sable$getPlotContainer()`, and the
+  list is read from the actual container instance. Verified on a dedicated server:
+  `[sable] container=ServerSubLevelContainer size=0` (no crash, real list).
+
+## 0.2.2 — 2026-12-02
+
+### Added (P1)
+
+- `/cvtransit sable [radius]` scans our seats in a bounded cube and groups them by Sable sub-level:
+  `structures=N` plus one line per structure with its id, nameplate and seat count. Only runs on
+  demand; no per-tick cost. Without Sable it prints `aviation=disabled` and nothing else.
+
+## 0.2.1 — 2026-12-02
+
+### Added (P2 groundwork)
+
+- `TrainManifest.SeatKey` now carries a `kind` (0 = Create train, 1 = Sable sub-level). Existing
+  saves keep working: a missing `Kind` tag reads as 0, so v0.1 worlds load unchanged.
+- Public addon hook `VillageTransitApi.registerArrivalListener(ArrivalListener)`: fired on the server
+  thread after each settlement with structure id, station, alighted/stayed/boarded and paid amount.
+  Listener exceptions are swallowed so a broken addon cannot break payouts.
+
+## 0.2.0 — 2026-12-02
+
+### Added (aviation groundwork, P0)
+
+- **Aviation is an optional dependency**: Sable and Create: Simulated are declared as `optional` in
+  
+eoforge.mods.toml`; when either is missing the mod registers nothing aviation related and behaves
+  exactly like 0.1.x. Verified on a dedicated server without Sable (`[aviation] ... disabled`, `Done`).
+- `SableBridge`: reflection-only access to `Sable.HELPER.getContaining`, `SubLevel#getUniqueId`,
+  `getName`, `logicalPose`. No compile-time dependency, so the build and the server stay clean.
+- `/cvtransit sable` reports whether the integration resolved.
+- **Public addon API** (`api.VillageTransitApi`): station snapshot, wallet read/write, aviation flag.
+
+## 0.1.17 — 2026-11-29
+
+### Added
+
+- Right-clicking an occupied passenger seat (or the decorative villager sitting on it) now prints the
+  traveller's purpose, remaining patience and origin village to chat, so a full train can be inspected
+  without opening the station screen.
+
+## 0.1.16 — 2026-11-28
+
+### Fixed
+
+- **Arrivals at unloaded stations still could not board**: the arrival code only used the live seat
+  scan and ignored the stored layout (that fallback had been lost in an earlier refactor), so
+  `seats 0` was reported while eight travellers were waiting. Arrivals now fall back to the stored
+  layout and also extend it when a scan sees more carriages. Traveller cleanup only trusts a real
+  scan, so a partial layout can never delete passengers on carriages that were not visible.
+
+## 0.1.15 — 2026-11-28
+
+### Added
+
+- The `[transfer]` line now also reports `waiting` (travellers waiting at the arrival village),
+  `seats` (seats known for this train) and `free` (boardable seats), which separates "nobody waiting"
+  from "the seat layout is unknown".
+
+## 0.1.14 — 2026-11-28
+
+### Added
+
+- Arrival diagnostics: with `debug.logTransfers = true`, an arrival that is skipped now logs why —
+  `[arrival] ... no lamp is bound` or `[arrival] ... village station is INVALID/STALE` — instead of
+  returning silently.
+
+## 0.1.13 — 2026-11-28
+
+### Fixed
+
+- Decorative villagers are never spawned onto a seat that already has a rider, so a player who sits
+  on a seat cannot be ejected by the villager spawn logic.
+
+## 0.1.12 — 2026-11-28
+
+### Fixed
+
+- **Boarding was blocked by our own decorative villagers**: seat occupancy was read from Create's seat
+  mapping without checking who is sitting there, so the villagers spawned for travellers counted as
+  players. Once their traveller was gone they stayed on the seat and every seat looked occupied, which
+  is why a train with `onboard=0` and `free=48` still boarded nobody. Only `ServerPlayer` riders count
+  as occupied now, and decorative villagers are removed as soon as the train has no travellers.
+
+## 0.1.11 — 2026-11-28
+
+### Fixed
+
+- **Only the loaded carriages were counted as seats**: a seat scan can only see carriages whose chunks
+  are loaded, so standing at one end of a long train captured a partial layout, and 0.1.10 then froze
+  that partial count. The layout now keeps the largest set seen and is written only when it grows, so
+  it fills in as more carriages become visible and settles once complete.
+
+## 0.1.10 — 2026-11-28
+
+### Changed
+
+- `/cvtransit trains` now prints `seats=` and `free=` next to `onboard=`, so an empty boarding pass
+  can be told apart from "the train has no free seats".
+- The seat layout is written to the save **once per train** (first time its carriages are seen
+  loaded) instead of being compared and rewritten every second.
+
+## 0.1.9 — 2026-11-28
+
+### Fixed
+
+- **Seat layout is now captured every second while the carriages are loaded** (previously only when an
+  arrival happened), so a train that was never "seen" loaded kept an empty layout and nobody could
+  board at remote stations.
+- The `[transfer]` line now reports `waiting`, `seats` and `free`, which separates "no waiting
+  travellers" from "the layout is unknown".
+
+## 0.1.8 — 2026-11-28
+
+### Added
+
+- Diagnostics: with `debug.logTransfers = true`, every arrival now logs one line per traveller —
+  `[alight]` or `[stay]` — with purpose, patience before/after, the arrival village's villager count
+  and unemployment ratio, so a "train runs but nobody pays" report can be traced to the exact rule.
+
+## 0.1.7 — 2026-11-27
+
+### Changed
+
+- **Seat layout is captured once and persisted**: the first time a train's carriages are seen loaded,
+  the seat layout is stored in the train's manifest. Later arrivals at unloaded stations reuse it, so
+  boarding and payouts work while the player is far away and survive server restarts. The layout is
+  refreshed if it ever changes and discarded when the train is dismantled.
+
+## 0.1.6 — 2026-11-27
+
+### Fixed
+
+- **Arrivals at unloaded stations paid nothing**: when the train's carriages were not loaded, the
+  seat scan returned no seats, so nobody could board and the manifest stayed empty even though the
+  arrival fired. The last seat layout seen while the carriage was loaded is now cached per train and
+  reused, so boarding and payouts keep working while the player is far away.
+
+## 0.1.5 — 2026-11-27
+
+### Fixed
+
+- **Breaking the blocks with a pickaxe dropped nothing**: the mod shipped no loot tables, so all
+  nineteen blocks (station, lamp, trade station and the sixteen seats) were destroyed without a drop.
+  Loot tables are now generated for every block.
+- **Sneak + wrench now puts the block straight into the player's inventory** instead of dropping it
+  on the ground (falling back to a drop when the inventory is full).
+
+## 0.1.4 — 2026-11-27
+
+### Added
+
+- `village.keepPreviousCountsWhenTruncated` (default true): a survey that could only see part of the
+  area keeps the previous villager and employment counts instead of reporting the smaller partial
+  number, so travellers are never lost just because chunks were unloaded.
+
+## 0.1.3 — 2026-11-27
+
+### Fixed
+
+- **Stations went STALE on busy servers and silently stopped paying**: the survey required every
+  chunk in the scan radius to be loaded (`village.requireFullyLoadedCensus`, default true). With the
+  default 64 block radius that is 9x9 chunks, which is almost never true away from a player, so the
+  survey never completed and active stations fell back to STALE after 30 minutes; STALE stations
+  neither produced travellers nor settled arrivals. The option now defaults to **false**: a survey
+  runs as soon as the station's own chunk is loaded and marks itself truncated instead.
+- Stale stations keep producing travellers unless `village.stopGeneratingWhenStale` is enabled
+  (that switch finally does what its name says).
+
+## 0.1.2 — 2026-11-26
+
+### Changed
+
+- **Village detection is configurable**: the station no longer relies on the vanilla
+  `#minecraft:village` structure tag alone. It matches structures by tag (`village.structureTags`),
+  by exact id (`village.structureIds`) or by id fragment (`village.structureNameContains`, default
+  `village`), which covers village-replacing mods and datapacks on modpack servers.
+- The failure reason stays 
+ot_in_village_structure` when no configured structure matches.
+
+## 0.1.1 — 2026-11-26
+
+### Fixed
+
+- **Dedicated servers crashed on startup**: the in-game config screen was registered from the mod
+  constructor, which pulled the client-only `Screen` class into the server and aborted mod
+  construction (`Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist
+  DEDICATED_SERVER`). The registration now lives in a client-only helper class.
+
+### Added
+
+- CI now boots a dedicated server with the built jar on every push, so client classes leaking into
+  the common side fail the build instead of failing player servers.
+
+## 0.1.0 — 2026-11-22
+
+### Changed
+
+- **Trade station rework**: the interface now shows the player inventory and hotbar, the button
+  switches between deposit and withdraw, and conversion only happens while the block is powered by
+  redstone. Deposit converts inserted coins into balance; withdraw mints coins back into the slots.
+- **Trade station look**: brass casing body with a waxed copper bulb top that switches between
+  unlit and lit textures with the redstone state (texture only, no light level change).
+- **Village station look**: brass casing body, emerald indicator on the active variant.
+- **Station & lamp models**: explicit particle textures so breaking them no longer shows the
+  missing-texture particles.
+- **Platform lamp**: vanilla lantern model on top, full-block selection shape, and the two bound
+  positions are outlined in the world for five seconds after opening the lamp screen.
+- **Passenger seats**: Create’s own seat textures with a thin emerald base ring; model and
+  collision match Create’s seat.
+- **Traveller list**: scrollable with the mouse wheel, tooltips follow the scroll offset.
+- **Patience decay**: fixed aged stacks being thrown away (patience only dropped when someone left);
+  decay interval is configurable via `passenger.patienceDecayEveryUpdates`.
+- **Payouts**: arrivals within the free distance (256 blocks by default) pay nothing, so returning
+  to the origin station no longer earns money.
+- **Seat occupancy**: travellers now have a villager sitting with them; the outfit follows the
+  purpose (artisan / gentle / unemployed) and the villager type follows the origin biome. These
+  villagers are excluded from the village census.
+- **Wrench**: villages stations, platform lamps and trade stations can be dismantled by sneak +
+  wrench, spilling their contents.
+- **Breaking a village station** discards its travellers instead of dropping them as items.
+- “Next traveller” became “Next batch of travellers”.
+
+### Initial implementation
+
+### Added
+
+- **Village Station** block: throttled village survey (interval grows with village size), full-chunk
+  guard (never counts a half-loaded village), stale detection, manual survey button, one station per
+  village and a configurable minimum distance between stations.
+- **Travellers**: `passenger` item carrying purpose (travel / relocate / trade), patience (1–8, plus
+  ultra patient 10), origin; list updates age travellers and spawn new ones from village population.
+- **Platform Lamp** block: links one village station and one Create train station through two
+  filter-like slots with in-world block picking; validates type, chunk load, distance and duplicate
+  links; lights up only while the village station is active.
+- **Passenger Seats** (16 colours): Create seats in the world, traveller carriers on contraptions,
+  dyeing stays inside the family; a traveller-occupied seat refuses players and can be inspected
+  with sneak + use. A player sitting on a seat stores an internal "player" marker, removed on
+  dismount, so boarding and settlement treat the seat as occupied.
+- **Train integration**: arrival / crash / dismantle detection through Create's public railway
+  manager, boarding in seat order (player seats skipped), alighting by patience and purpose,
+  payouts with distance curve, route fatigue and caps.
+- **Economy**: wallets stored per player (works offline), seven coin denominations
+  (10 … 10,000,000 cents), **Trade Station** with withdraw-before-mint semantics, debt handling and
+  hopper/pipe access.
+- **Configuration**: 55+ server options covering census, travellers, preferences, rewards,
+  anti-farm limits, lamp distance, economy and diagnostics.
+
+### Engineering
+
+- No feature depends on private Create state; a single, guarded mixin implements the seat rule.
+- 23 tests: payout maths (dead zone, saturation, patience, caps, boundaries), traveller
+  distributions (purpose weights, patience table, expected head count).
+- `cvtransit` admin commands for every verification path (`selftest`, `status`, `simulate`, `econ`,
+  `lamp`, `board`, `accident`, `markers`, `chunks`, `trains`, `links`, `persist`).
+- GitHub Actions build workflow, contribution guide, in-game test plan.
+
+### Known limitations
+
+- The train plumbing (train discovery, seat scanning, boarding on a real train) is exercised by
+  synthetic manifests only; no real train was driven during development.
+- GUI rendering is verified by screenshots; button clicks are not automated.
+- Textures are generated placeholders meant to be replaced.

@@ -208,7 +208,7 @@ public final class VTConfig {
             .defineInRange("lamp.maxLinkDistance", 30, 1, 128);
     private static final ModConfigSpec.BooleanValue ALLOW_SHARED_LINKS = B
             .comment("Allow several lamps to bind the same train station.")
-            .define("lamp.allowSharedLinks", false);
+            .define("lamp.allowSharedLinks", true);
 
     // ---------------------------------------------------------------- economy
     private static final ModConfigSpec.LongValue MAX_BALANCE = B
@@ -403,7 +403,7 @@ public final class VTConfig {
             routeFatigueFloor = 0.2;
 
             maxLinkDistance = 30;
-            allowSharedLinks = false;
+            allowSharedLinks = true;
 
             maxBalance = 9_000_000_000_000_000L;
             withdrawModeDefault = false;

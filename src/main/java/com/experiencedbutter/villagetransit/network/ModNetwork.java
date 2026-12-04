@@ -130,6 +130,10 @@ public final class ModNetwork {
         PacketDistributor.sendToPlayer(player, new LampDataPayload(lampPos,
                 lamp.hasVillage(), lamp.village != null ? lamp.village.pos() : null,
                 lamp.hasTrainStation(), lamp.trainStationPos != null ? lamp.trainStationPos.pos() : null,
-                lit, status));
+                lit, status,
+                lamp.hasConnector(), lamp.connectorPos != null ? lamp.connectorPos.pos() : null,
+                lamp.hasConnector() && level.getBlockEntity(lamp.connectorPos.pos()) != null
+                        && com.experiencedbutter.villagetransit.aviation.DockBridge.isLocked(
+                        level.getBlockEntity(lamp.connectorPos.pos()))));
     }
 }
