@@ -58,6 +58,7 @@ public final class AviationArrival {
         TrainManifest manifest = data.manifest(structureId);
 
         int alighted = 0;
+        java.util.List<PassengerData> gotOff = new java.util.ArrayList<>();
         for (Iterator<Map.Entry<TrainManifest.SeatKey, ItemStack>> it = manifest.seats().entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();
             if (entry.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
@@ -73,12 +74,16 @@ public final class AviationArrival {
             PassengerData after = patienceGone ? passenger.withPatience(0) : Travellers.data(aged);
             if (patienceGone || Rewards.wantsOff(after.purpose(), village, VTConfig.get())) {
                 it.remove();
+                gotOff.add(after);
                 alighted++;
             } else {
                 entry.setValue(aged);
             }
         }
 
+        if (!gotOff.isEmpty()) {
+            AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff);
+        }
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
         data.setDirty();
         if (VTConfig.get().logTransfers) {

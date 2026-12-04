@@ -1,0 +1,116 @@
+package com.experiencedbutter.villagetransit.aviation;
+
+import com.experiencedbutter.villagetransit.CreateVillageTransit;
+import com.experiencedbutter.villagetransit.config.VTConfig;
+import com.experiencedbutter.villagetransit.data.VillageTransitData;
+import com.experiencedbutter.villagetransit.economy.Rewards;
+import com.experiencedbutter.villagetransit.passenger.PassengerData;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * P4 aviation payout: no route fatigue, a flat premium, and a split between the nameplate owner and
+ * the players standing on the structure.
+ *
+ * <p>Owner resolution is deliberately conservative: the structure's nameplate must match an online
+ * player's name, otherwise the payout is skipped and logged. That keeps unnamed structures from
+ * minting money while the full claim registry is still being built.</p>
+ */
+public final class AviationEconomy {
+
+    private AviationEconomy() {
+    }
+
+    public record Payout(long total, long ownerShare, long ridersShare, UUID owner, int riders) {
+    }
+
+    /**
+     * Computes and applies the payout for the travellers that just alighted.
+     *
+     * @param originsAndTravellers the passengers that got off, already aged
+     */
+    public static Payout settle(MinecraftServer server, VillageTransitData data, Object subLevel,
+                                net.minecraft.core.GlobalPos arrival, List<PassengerData> alighted) {
+        VTConfig.Snapshot cfg = VTConfig.get();
+        long gross = 0L;
+        for (PassengerData passenger : alighted) {
+            double distance = com.experiencedbutter.villagetransit.train.ArrivalSettlement
+                    .distanceBetween(passenger.origin(), arrival, cfg);
+            if (distance <= cfg.aviationFreeDistance) {
+                continue;
+            }
+            // No fatigue for manual piloting; the full-cycle speed bonus lands in a later step.
+            gross += Rewards.payout(passenger.purpose(), passenger.patience(), distance, 1.0, cfg);
+        }
+        if (gross <= 0) {
+            return new Payout(0, 0, 0, null, 0);
+        }
+        long total = Math.round(gross * cfg.aviationPremium);
+        ServerPlayer owner = ownerFor(server, subLevel);
+        List<ServerPlayer> riders = ridersOn(server, subLevel);
+
+        if (owner == null && cfg.aviationRequireName) {
+            if (cfg.logEconomy) {
+                CreateVillageTransit.LOGGER.info("[aviation] payout skipped: structure has no claimed nameplate (gross {})", total);
+            }
+            return new Payout(0, 0, 0, null, riders.size());
+        }
+        long ownerShare = owner == null ? 0L : Math.round(total * cfg.aviationOwnerShare);
+        long riderPool = total - ownerShare;
+        if (riders.isEmpty()) {
+            ownerShare = total;
+            riderPool = 0;
+        }
+        if (owner != null && ownerShare > 0) {
+            data.addBalance(owner.getUUID(), ownerShare);
+        }
+        if (riderPool > 0 && !riders.isEmpty()) {
+            long each = riderPool / riders.size();
+            long remainder = riderPool - each * riders.size();
+            for (ServerPlayer rider : riders) {
+                data.addBalance(rider.getUUID(), each);
+            }
+            if (owner != null && remainder > 0) {
+                data.addBalance(owner.getUUID(), remainder);
+            }
+        }
+        if (cfg.logEconomy) {
+            CreateVillageTransit.LOGGER.info("[aviation] payout total {} owner {} riders {} ({})",
+                    total, owner == null ? "-" : owner.getGameProfile().getName(), riderPool, riders.size());
+        }
+        return new Payout(total, ownerShare, riderPool, owner == null ? null : owner.getUUID(), riders.size());
+    }
+
+    private static ServerPlayer ownerFor(MinecraftServer server, Object subLevel) {
+        String name = SableBridge.name(subLevel).orElse("");
+        if (name.isBlank()) {
+            return null;
+        }
+        return server.getPlayerList().getPlayerByName(name);
+    }
+
+    private static List<ServerPlayer> ridersOn(MinecraftServer server, Object subLevel) {
+        UUID id = SableBridge.uniqueId(subLevel).orElse(null);
+        List<ServerPlayer> riders = new ArrayList<>();
+        if (id == null) {
+            return riders;
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Object inside = SableBridge.containing(player).orElse(null);
+            if (inside != null && SableBridge.uniqueId(inside).filter(id::equals).isPresent()) {
+                riders.add(player);
+            }
+        }
+        return riders;
+    }
+
+    @SuppressWarnings("unused")
+    private static double distance(Vec3 a, Vec3 b) {
+        return Math.sqrt(a.distanceToSqr(b));
+    }
+}

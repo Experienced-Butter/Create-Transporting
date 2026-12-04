@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.12 — 2026-12-05
+
+### Added (P4 groundwork)
+
+- **Aviation payouts**: alighting travellers pay out with no route fatigue, a configurable premium
+  (`aeronautics.premium`, default 1.5) and an independent short-trip dead zone
+  (`aeronautics.freeDistance`, default 256).
+- **Nameplate split**: `aeronautics.ownerShare` (default 0.6) goes to the player whose name matches the
+  structure's nameplate, the rest is shared by players standing on the structure. Unnamed structures
+  skip the payout (`aeronautics.requireNameplateOwner`) and log why.
+
 ## 0.2.11 — 2026-12-05
 
 ### Added (P3)

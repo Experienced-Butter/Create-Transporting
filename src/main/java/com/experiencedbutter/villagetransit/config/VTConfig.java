@@ -40,7 +40,18 @@ public final class VTConfig {
             .comment("Match any structure whose id contains one of these strings; covers most modded villages.")
             .defineList("village.structureNameContains", List.of("village"), () -> "village", o -> o instanceof String);    private static final ModConfigSpec.BooleanValue KEEP_PREVIOUS_COUNTS = B
             .comment("A survey that only saw part of the area keeps the previous (higher) villager count instead of dropping villagers it could not see.")
-            .define("village.keepPreviousCountsWhenTruncated", true);    private static final ModConfigSpec.EnumValue<VillageCheckMode> CHECK_MODE = B
+            .define("village.keepPreviousCountsWhenTruncated", true);    private static final ModConfigSpec.DoubleValue AVIATION_PREMIUM = B
+            .comment("Multiplier applied to aviation payouts (manual piloting premium).")
+            .defineInRange("aeronautics.premium", 1.5, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue AVIATION_OWNER_SHARE = B
+            .comment("Share of an aviation payout that goes to the structure's nameplate owner.")
+            .defineInRange("aeronautics.ownerShare", 0.6, 0.0, 1.0);
+    private static final ModConfigSpec.IntValue AVIATION_FREE_DISTANCE = B
+            .comment("No aviation payout for trips at or below this distance (blocks).")
+            .defineInRange("aeronautics.freeDistance", 256, 0, 10000);
+    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
+            .comment("Skip aviation payouts when the structure has no nameplate matching a player.")
+            .define("aeronautics.requireNameplateOwner", true);    private static final ModConfigSpec.EnumValue<VillageCheckMode> CHECK_MODE = B
             .comment("How a village station decides that it sits inside a village.",
                     "STRUCTURE_AND_POI: #minecraft:village structure start + nearby beds/workstations",
                     "STRUCTURE_ONLY: structure start only",
@@ -274,6 +285,10 @@ public final class VTConfig {
         public final int minWorkstations;
         public final boolean requireFullyLoadedCensus;
         public final boolean keepPreviousCountsWhenTruncated;
+        public final double aviationPremium;
+        public final double aviationOwnerShare;
+        public final int aviationFreeDistance;
+        public final boolean aviationRequireName;
         public final int censusRetryTicks;
         public final int censusRetryMaxTicks;
         public final int staleTimeoutMinutes;
@@ -352,6 +367,10 @@ public final class VTConfig {
             minWorkstations = 1;
             requireFullyLoadedCensus = false;
             keepPreviousCountsWhenTruncated = true;
+            aviationPremium = 1.5;
+            aviationOwnerShare = 0.6;
+            aviationFreeDistance = 256;
+            aviationRequireName = true;
             censusRetryTicks = 200;
             censusRetryMaxTicks = 1200;
             staleTimeoutMinutes = 30;
@@ -431,6 +450,10 @@ public final class VTConfig {
             minWorkstations = MIN_WORKSTATIONS.get();
             requireFullyLoadedCensus = REQUIRE_FULLY_LOADED.get();
             keepPreviousCountsWhenTruncated = KEEP_PREVIOUS_COUNTS.get();
+            aviationPremium = AVIATION_PREMIUM.get();
+            aviationOwnerShare = AVIATION_OWNER_SHARE.get();
+            aviationFreeDistance = AVIATION_FREE_DISTANCE.get();
+            aviationRequireName = AVIATION_REQUIRE_NAME.get();
             censusRetryTicks = CENSUS_RETRY_TICKS.get();
             censusRetryMaxTicks = CENSUS_RETRY_MAX_TICKS.get();
             staleTimeoutMinutes = STALE_TIMEOUT_MINUTES.get();
