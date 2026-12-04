@@ -53,7 +53,32 @@ public final class VTCommand {
                 .then(Commands.literal("trains").executes(context -> trains(context.getSource())))
                 .then(Commands.literal("links").executes(context -> links(context.getSource())))
                 .then(Commands.literal("markers").executes(context -> markers(context.getSource())))
-                .then(Commands.literal("dock")
+                .then(Commands.literal("dockbind")
+                        .then(Commands.argument("lx", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                .then(Commands.argument("ly", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                        .then(Commands.argument("lz", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                                .then(Commands.argument("cx", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                                        .then(Commands.argument("cy", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                                                .then(Commands.argument("cz", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                                                                        .executes(context -> {
+                                                                            int lx = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "lx");
+                                                                            int ly = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "ly");
+                                                                            int lz = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "lz");
+                                                                            int cx = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "cx");
+                                                                            int cy = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "cy");
+                                                                            int cz = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "cz");
+                                                                            var level = context.getSource().getLevel();
+                                                                            var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(context.getSource().getServer());
+                                                                            var lampKey = GlobalPos.of(level.dimension(), new BlockPos(lx, ly, lz));
+                                                                            var lamp = data.getLamp(lampKey);
+                                                                            lamp.connectorPos = GlobalPos.of(level.dimension(), new BlockPos(cx, cy, cz));
+                                                                            data.setDirty();
+                                                                            String message = "dockbind: lamp=" + lampKey.pos().toShortString()
+                                                                                    + " connector=" + lamp.connectorPos.pos().toShortString();
+                                                                            context.getSource().sendSuccess(() -> Component.literal(message), false);
+                                                                            com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[dock] {}", message);
+                                                                            return 1;
+                                                                        }))))))))                .then(Commands.literal("dock")
                         .then(Commands.argument("x", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                 .then(Commands.argument("y", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                         .then(Commands.argument("z", com.mojang.brigadier.arguments.IntegerArgumentType.integer())

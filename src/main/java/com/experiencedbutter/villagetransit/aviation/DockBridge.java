@@ -24,7 +24,16 @@ public final class DockBridge {
     }
 
     public static boolean isConnector(BlockEntity be) {
-        return be != null && be.getClass().getName().equals(BE_CLASS);
+        if (be == null) {
+            return false;
+        }
+        String name = be.getClass().getName();
+        // Paired connectors and mixin subclasses exist, so match by name fragment, not equality.
+        return name.contains("DockingConnector") || name.contains("PairedDockingConnector");
+    }
+
+    public static String beClassName(BlockEntity be) {
+        return be == null ? "none" : be.getClass().getName();
     }
 
     /** True when the connector is locked onto its partner. */
@@ -83,7 +92,7 @@ public final class DockBridge {
     public static String describe(Level level, BlockPos pos) {
         BlockEntity be = level.getBlockEntity(pos);
         if (!isConnector(be)) {
-            return "connector=none";
+            return "connector=none be=" + beClassName(be);
         }
         return "connector state=" + stateName(be)
                 + " subLevel=" + dockedSubLevel(be).map(u -> u.toString().substring(0, 8)).orElse("-")

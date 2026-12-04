@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.5 — 2026-12-04
+
+### Added (P3)
+
+- Lamps can bind a **docking connector** (`connectorPos`, persisted), exposed through
+  `/cvtransit dockbind <lampX> <lampY> <lampZ> <connX> <connY> <connZ>`.
+- `AviationDocking.poll` runs once per second when aviation is available: a bound connector in
+  `LOCKED` state with a sub-level id logs
+  `[aviation] docked at lamp … structure … village …`, ready for the arrival pipeline.
+
 ## 0.2.4 — 2026-12-03
 
 ### Added (P3 groundwork)

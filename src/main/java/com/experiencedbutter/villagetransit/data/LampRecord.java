@@ -16,6 +16,8 @@ public final class LampRecord {
     public final BlockPos pos;
     public GlobalPos village;
     public GlobalPos trainStationPos;
+    /** Optional docking connector binding (aviation path, v0.2). */
+    public GlobalPos connectorPos;
     public UUID trainStationId;
 
     public LampRecord(BlockPos pos) {
@@ -24,6 +26,10 @@ public final class LampRecord {
 
     public boolean hasVillage() {
         return village != null;
+    }
+
+    public boolean hasConnector() {
+        return connectorPos != null;
     }
 
     public boolean hasTrainStation() {
@@ -40,6 +46,10 @@ public final class LampRecord {
         if (village != null) {
             tag.putString("VillageDim", village.dimension().location().toString());
             tag.putLong("VillagePos", village.pos().asLong());
+        }
+        if (connectorPos != null) {
+            tag.putString("ConnDim", connectorPos.dimension().location().toString());
+            tag.putLong("ConnPos", connectorPos.pos().asLong());
         }
         if (trainStationPos != null) {
             tag.putString("StationDim", trainStationPos.dimension().location().toString());
@@ -62,6 +72,11 @@ public final class LampRecord {
             var dim = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
                     net.minecraft.resources.ResourceLocation.parse(tag.getString("StationDim")));
             record.trainStationPos = GlobalPos.of(dim, BlockPos.of(tag.getLong("StationPos")));
+        if (tag.contains("ConnPos")) {
+            var connDim = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
+                    net.minecraft.resources.ResourceLocation.parse(tag.getString("ConnDim")));
+            record.connectorPos = GlobalPos.of(connDim, BlockPos.of(tag.getLong("ConnPos")));
+        }
         }
         if (tag.contains("StationId")) {
             record.trainStationId = NbtUtils.loadUUID(tag.get("StationId"));

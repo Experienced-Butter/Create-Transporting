@@ -92,6 +92,9 @@ public final class VillageTransitService {
         }
 
         com.experiencedbutter.villagetransit.train.TrainTracker.tick(server, data);
+        if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % 20L == 0L) {
+            com.experiencedbutter.villagetransit.aviation.AviationDocking.poll(server, data);
+        }
         if (dirty) {
             data.setDirty();
         }
