@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.7 — 2026-12-04
+
+### Fixed
+
+- **The lamp's second slot now accepts a docking connector** instead of rejecting it with
+  "not a train station": binding a connector clears any train station link (the slot stays mutually
+  exclusive) and honours `allowSharedLinks` against other lamps' connectors.
+
 ## 0.2.6 — 2026-12-04
 
 ### Changed

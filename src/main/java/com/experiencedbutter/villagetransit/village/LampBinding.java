@@ -68,7 +68,18 @@ public final class LampBinding {
         }
 
         if (slot == 1) {
+            BlockEntity connectorBe = level.getBlockEntity(target);
             BlockEntity be = level.getBlockEntity(target);
+            if (be != null && com.experiencedbutter.villagetransit.aviation.DockBridge.isConnector(be)) {
+                if (!cfg.allowSharedLinks && isConnectorLinkedElsewhere(data, lampPos, target)) {
+                    return Result.fail("message.create_village_transit.station_already_linked");
+                }
+                lamp.connectorPos = GlobalPos.of(level.dimension(), target);
+                lamp.trainStationPos = null;
+                lamp.trainStationId = null;
+                data.setDirty();
+                return Result.ok();
+            }
             if (!(be instanceof StationBlockEntity stationBlockEntity)) {
                 return Result.fail("message.create_village_transit.target_not_station");
             }
@@ -101,6 +112,18 @@ public final class LampBinding {
         return false;
     }
 
+    private static boolean isConnectorLinkedElsewhere(VillageTransitData data, BlockPos lampPos, BlockPos connector) {
+        for (var entry : data.lampEntries()) {
+            if (entry.getKey().pos().equals(lampPos)) {
+                continue;
+            }
+            var other = entry.getValue();
+            if (other.connectorPos != null && other.connectorPos.pos().equals(connector)) {
+                return true;
+            }
+        }
+        return false;
+    }
     private static boolean isStationLinkedElsewhere(VillageTransitData data, BlockPos lampPos, java.util.UUID id) {
         for (var entry : data.lampEntries()) {
             if (entry.getKey().pos().equals(lampPos)) {
