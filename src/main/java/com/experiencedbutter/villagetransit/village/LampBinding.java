@@ -149,7 +149,7 @@ public final class LampBinding {
         if (village == null || (cfg.lampRequiresActiveStation && village.state != VillageStationState.ACTIVE)) {
             return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_VILLAGE_INACTIVE;
         }
-        if (level.isLoaded(lamp.trainStationPos.pos())
+        if (lamp.trainStationPos != null && level.isLoaded(lamp.trainStationPos.pos())
                 && !(level.getBlockEntity(lamp.trainStationPos.pos()) instanceof StationBlockEntity)) {
             return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_STATION_MISSING;
         }

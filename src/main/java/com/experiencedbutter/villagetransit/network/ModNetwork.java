@@ -115,6 +115,9 @@ public final class ModNetwork {
             var result = com.experiencedbutter.villagetransit.village.LampBinding.bind(
                     level, payload.lampPos(), payload.slot(), payload.target());
             com.experiencedbutter.villagetransit.village.LampBinding.notify(player, result);
+                if (result.success()) {
+                    player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.create_village_transit.bind_success"), true);
+                }
             sendLampData(player, level, payload.lampPos());
         });
     }

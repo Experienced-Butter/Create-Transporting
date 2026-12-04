@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.9 — 2026-12-04
+
+### Fixed
+
+- Lamp GUI: the docking line no longer overlaps the status line (status moved down), and a successful
+  binding of a village station, train station or docking connector now shows a short action-bar
+  confirmation instead of staying silent.
+
 ## 0.2.8 — 2026-12-04
 
 ### Fixed

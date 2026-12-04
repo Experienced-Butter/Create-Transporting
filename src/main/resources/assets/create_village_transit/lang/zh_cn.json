@@ -39,6 +39,7 @@
   "message.create_village_transit.invalid_slot": "无效的槽位",
   "message.create_village_transit.station_too_close": "距离其它村庄站点太近",
   "message.create_village_transit.village_has_station": "这个村庄已经有村庄站点了",
+  "message.create_village_transit.bind_success": "绑定成功",
   "message.create_village_transit.traveller_info": "旅客：%s · 耐心 %s · 来自 %s",
   "message.create_village_transit.traveller_unknown": "这个座位上的旅客已经不在了",
   "message.create_village_transit.seat_occupied": "这个座位已经被旅客占用",

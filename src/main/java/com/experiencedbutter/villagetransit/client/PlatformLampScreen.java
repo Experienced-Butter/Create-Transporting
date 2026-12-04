@@ -116,7 +116,7 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             case LampDataPayload.STATUS_STATION_MISSING -> Component.translatable("gui.create_village_transit.lamp.station_missing");
             default -> Component.translatable("gui.create_village_transit.lamp.village_inactive");
         };
-        graphics.drawString(this.font, status, 8, 96, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
+        graphics.drawString(this.font, status, 8, 110, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
     }
 
     private String coords(net.minecraft.core.BlockPos pos) {
