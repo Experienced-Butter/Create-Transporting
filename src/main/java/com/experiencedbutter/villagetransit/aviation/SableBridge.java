@@ -109,42 +109,20 @@ public final class SableBridge {
             if (plot == null) {
                 return seats;
             }
-            Object minObj = plot.getClass().getMethod("getChunkMin").invoke(plot);
-            Object maxObj = plot.getClass().getMethod("getChunkMax").invoke(plot);
-            // Scan around the plot's centre block: chunk min/max span the whole plot region, which is
-            // far too large to walk, so we cover a 17x17 chunk window centred on the vehicle instead.
-            Object centerObj = plot.getClass().getMethod("getCenterBlock").invoke(plot);
-            int centerX = (int) centerObj.getClass().getMethod("getX").invoke(centerObj) >> 4;
-            int centerZ = (int) centerObj.getClass().getMethod("getZ").invoke(centerObj) >> 4;
-            int minX = centerX - 8;
-            int maxX = centerX + 8;
-            int minZ = centerZ - 8;
-            int maxZ = centerZ + 8;
-            AviationCompat.LOGGER.info("[sable] scanning around centre chunk {},{}", centerX, centerZ);            int budget = 320;
-            for (int cx = minX; cx <= maxX && budget > 0; cx++) {
-                for (int cz = minZ; cz <= maxZ && budget > 0; cz++) {
-                    budget--;
-                    var chunk = level.getChunk(cx, cz);
-                    var sections = chunk.getSections();
-                    for (int si = 0; si < sections.length; si++) {
-                        var section = sections[si];
-                        if (section == null || section.hasOnlyAir()) {
-                            continue;
-                        }
-                        int baseY = level.getMinBuildHeight() + si * 16;
-                        for (int y = 0; y < 16; y++) {
-                            for (int x = 0; x < 16; x++) {
-                                for (int z = 0; z < 16; z++) {
-                                    var state = section.getBlockState(x, y, z);
-                                    if (state.getBlock() instanceof com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock) {
-                                        seats.add(new net.minecraft.core.BlockPos(cx * 16 + x, baseY + y, cz * 16 + z));
-                                    }
-                                }
-                            }
-                        }
-                    }
+            Object accessor = plot.getClass().getMethod("getEmbeddedLevelAccessor").invoke(plot);
+            if (!(accessor instanceof net.minecraft.world.level.BlockGetter getter)) {
+                return seats;
+            }
+            net.minecraft.core.BlockPos centre = (net.minecraft.core.BlockPos)
+                    plot.getClass().getMethod("getCenterBlock").invoke(plot);
+            int radius = 16;
+            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(
+                    centre.offset(-radius, -radius, -radius), centre.offset(radius, radius, radius))) {
+                if (getter.getBlockState(p).getBlock() instanceof com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock) {
+                    seats.add(p.immutable());
                 }
             }
+            AviationCompat.LOGGER.info("[sable] plot scan centre {} radius {} -> seats {}", centre.toShortString(), radius, seats.size());
         } catch (Throwable error) {
             AviationCompat.LOGGER.warn("[sable] seat scan failed: {}", error.toString());
         }

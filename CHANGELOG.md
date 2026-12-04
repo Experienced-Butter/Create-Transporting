@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.16 — 2026-12-05
+
+### Fixed
+
+- **Seat scan reads the plot's own level**: assembled blocks do not live in the main level's chunks, so
+  `level.getBlockState` always saw air. The scan now goes through
+  `LevelPlot.getEmbeddedLevelAccessor()` (a real `BlockGetter`), walks a 33x33x33 cube around the plot
+  centre and logs `[sable] plot scan centre … radius … -> seats N` for verification.
+
 ## 0.2.15 — 2026-12-05
 
 ### Fixed
