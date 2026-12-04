@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.22 — 2026-12-05
+
+### Added
+
+- `/cvtransit seatrescan`: walks a 49x49x49 cube of block entities around the player and asks every
+  passenger seat to re-register its structure, then reports `seats seen` and the number of structures
+  in the registry. Reads block entities only, never plot blocks, so it is safe on dedicated servers.
+
 ## 0.2.21 — 2026-12-05
 
 ### Added

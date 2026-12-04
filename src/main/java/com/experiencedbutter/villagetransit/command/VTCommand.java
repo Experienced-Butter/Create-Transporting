@@ -78,7 +78,22 @@ public final class VTCommand {
                                                                             context.getSource().sendSuccess(() -> Component.literal(message), false);
                                                                             com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[dock] {}", message);
                                                                             return 1;
-                                                                        }))))))))                .then(Commands.literal("dock")
+                                                                        }))))))))                .then(Commands.literal("seatrescan").executes(context -> {
+                    var level = context.getSource().getLevel();
+                    var centre = BlockPos.containing(context.getSource().getPosition());
+                    int found = 0;
+                    for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-24, -24, -24), centre.offset(24, 24, 24))) {
+                        if (level.getBlockEntity(pos) instanceof com.experiencedbutter.villagetransit.passenger.SeatBlockEntity seat) {
+                            seat.register();
+                            found++;
+                        }
+                    }
+                    String message = "seatrescan: seats seen=" + found
+                            + " structures=" + com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.size();
+                    context.getSource().sendSuccess(() -> Component.literal(message), false);
+                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[sable] {}", message);
+                    return found;
+                }))                .then(Commands.literal("dock")
                         .then(Commands.argument("x", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                 .then(Commands.argument("y", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                         .then(Commands.argument("z", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
