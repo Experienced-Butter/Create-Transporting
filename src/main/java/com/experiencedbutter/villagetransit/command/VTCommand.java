@@ -631,7 +631,9 @@ public final class VTCommand {
                 String id = com.experiencedbutter.villagetransit.aviation.SableBridge.uniqueId(sub)
                         .map(u -> u.toString().substring(0, 8)).orElse("?");
                 String nm = com.experiencedbutter.villagetransit.aviation.SableBridge.name(sub).orElse("-");
-                message.append("\n    ").append(id).append(" name=").append(nm);
+                int seats = com.experiencedbutter.villagetransit.aviation.SableBridge
+                        .scanSeats(source.getLevel(), sub).size();
+                message.append("\n    ").append(id).append(" name=").append(nm).append(" seats=").append(seats);
             }
         }
         if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player

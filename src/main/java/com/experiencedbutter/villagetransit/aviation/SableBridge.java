@@ -91,6 +91,60 @@ public final class SableBridge {
             return java.util.List.of();
         }
     }
+    /**
+     * Scans a sub-level's own plot chunks for our passenger seats.
+     *
+     * <p>Blocks of an assembled structure live in plot coordinates, so a world-space scan never
+     * finds them. Chunk and section iteration is bounded (at most 256 chunks) and skips empty
+     * sections, which keeps a vehicle-sized structure cheap.</p>
+     */
+    public static java.util.List<net.minecraft.core.BlockPos> scanSeats(net.minecraft.server.level.ServerLevel level,
+                                                                        Object subLevel) {
+        java.util.List<net.minecraft.core.BlockPos> seats = new java.util.ArrayList<>();
+        if (!ready || subLevel == null) {
+            return seats;
+        }
+        try {
+            Object plot = subLevel.getClass().getMethod("getPlot").invoke(subLevel);
+            if (plot == null) {
+                return seats;
+            }
+            Object minObj = plot.getClass().getMethod("getChunkMin").invoke(plot);
+            Object maxObj = plot.getClass().getMethod("getChunkMax").invoke(plot);
+            int minX = (int) minObj.getClass().getField("x").get(minObj);
+            int minZ = (int) minObj.getClass().getField("z").get(minObj);
+            int maxX = (int) maxObj.getClass().getField("x").get(maxObj);
+            int maxZ = (int) maxObj.getClass().getField("z").get(maxObj);
+            int budget = 256;
+            for (int cx = minX; cx <= maxX && budget > 0; cx++) {
+                for (int cz = minZ; cz <= maxZ && budget > 0; cz++) {
+                    budget--;
+                    var chunk = level.getChunk(cx, cz);
+                    var sections = chunk.getSections();
+                    for (int si = 0; si < sections.length; si++) {
+                        var section = sections[si];
+                        if (section == null || section.hasOnlyAir()) {
+                            continue;
+                        }
+                        int baseY = level.getMinBuildHeight() + si * 16;
+                        for (int y = 0; y < 16; y++) {
+                            for (int x = 0; x < 16; x++) {
+                                for (int z = 0; z < 16; z++) {
+                                    var state = section.getBlockState(x, y, z);
+                                    if (state.getBlock() instanceof com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock) {
+                                        seats.add(new net.minecraft.core.BlockPos(cx * 16 + x, baseY + y, cz * 16 + z));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable error) {
+            AviationCompat.LOGGER.warn("[sable] seat scan failed: {}", error.toString());
+        }
+        return seats;
+    }
     public static boolean ready() {
         return ready;
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.10 — 2026-12-05
+
+### Added (P3)
+
+- **Seat scanning in plot space**: blocks of an assembled structure live in its `LevelPlot`, so world
+  coordinates never find them. `SableBridge.scanSeats` walks the plot's own chunks, skips empty
+  sections and collects our passenger seats (bounded to 256 chunks).
+- `/cvtransit sable` now reports `seats=N` per structure alongside id and nameplate.
+
 ## 0.2.9 — 2026-12-04
 
 ### Fixed
