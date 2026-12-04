@@ -49,7 +49,9 @@ public final class VTConfig {
     private static final ModConfigSpec.IntValue AVIATION_FREE_DISTANCE = B
             .comment("No aviation payout for trips at or below this distance (blocks).")
             .defineInRange("aeronautics.freeDistance", 256, 0, 10000);
-    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
+    private static final ModConfigSpec.IntValue AVIATION_HOURLY_CAP = B
+            .comment("Per-structure aviation payout cap per hour, in cents. 0 = unlimited (independent of the train cap).")
+            .defineInRange("aeronautics.hourlyCapPerStructure", 0, 0, 10_000_000);    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
             .comment("Skip aviation payouts when the structure has no nameplate matching a player.")
             .define("aeronautics.requireNameplateOwner", true);    private static final ModConfigSpec.EnumValue<VillageCheckMode> CHECK_MODE = B
             .comment("How a village station decides that it sits inside a village.",
@@ -289,6 +291,7 @@ public final class VTConfig {
         public final double aviationOwnerShare;
         public final int aviationFreeDistance;
         public final boolean aviationRequireName;
+        public final int aviationHourlyCap;
         public final int censusRetryTicks;
         public final int censusRetryMaxTicks;
         public final int staleTimeoutMinutes;
@@ -371,6 +374,7 @@ public final class VTConfig {
             aviationOwnerShare = 0.6;
             aviationFreeDistance = 256;
             aviationRequireName = true;
+            aviationHourlyCap = 0;
             censusRetryTicks = 200;
             censusRetryMaxTicks = 1200;
             staleTimeoutMinutes = 30;
@@ -454,6 +458,7 @@ public final class VTConfig {
             aviationOwnerShare = AVIATION_OWNER_SHARE.get();
             aviationFreeDistance = AVIATION_FREE_DISTANCE.get();
             aviationRequireName = AVIATION_REQUIRE_NAME.get();
+            aviationHourlyCap = AVIATION_HOURLY_CAP.get();
             censusRetryTicks = CENSUS_RETRY_TICKS.get();
             censusRetryMaxTicks = CENSUS_RETRY_MAX_TICKS.get();
             staleTimeoutMinutes = STALE_TIMEOUT_MINUTES.get();

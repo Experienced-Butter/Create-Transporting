@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.13 — 2026-12-05
+
+### Added (P4)
+
+- `aeronautics.hourlyCapPerStructure` (default 0 = unlimited): an aviation payout cap with its own
+  rolling hour window per physical structure, completely independent from the train station cap.
+
 ## 0.2.12 — 2026-12-05
 
 ### Added (P4 groundwork)

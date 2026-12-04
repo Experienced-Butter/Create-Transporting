@@ -51,6 +51,9 @@ public final class AviationEconomy {
             return new Payout(0, 0, 0, null, 0);
         }
         long total = Math.round(gross * cfg.aviationPremium);
+        if (cfg.aviationHourlyCap > 0) {
+            total = applyHourlyCap(subLevel, total, cfg.aviationHourlyCap);
+        }
         ServerPlayer owner = ownerFor(server, subLevel);
         List<ServerPlayer> riders = ridersOn(server, subLevel);
 
@@ -84,6 +87,26 @@ public final class AviationEconomy {
                     total, owner == null ? "-" : owner.getGameProfile().getName(), riderPool, riders.size());
         }
         return new Payout(total, ownerShare, riderPool, owner == null ? null : owner.getUUID(), riders.size());
+    }
+
+    private static final java.util.Map<UUID, long[]> HOURLY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Independent per-structure hourly window; does not consume the train cap budget. */
+    private static long applyHourlyCap(Object subLevel, long total, int cap) {
+        UUID id = SableBridge.uniqueId(subLevel).orElse(null);
+        if (id == null) {
+            return total;
+        }
+        long now = System.currentTimeMillis() / 1000L;
+        long[] state = HOURLY.computeIfAbsent(id, key -> new long[] {now, 0L});
+        if (now - state[0] > 3600L) {
+            state[0] = now;
+            state[1] = 0L;
+        }
+        long room = Math.max(0L, cap - state[1]);
+        long allowed = Math.min(total, room);
+        state[1] += allowed;
+        return allowed;
     }
 
     private static ServerPlayer ownerFor(MinecraftServer server, Object subLevel) {
