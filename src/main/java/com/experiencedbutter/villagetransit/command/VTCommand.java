@@ -89,8 +89,60 @@ public final class VTCommand {
                             found++;
                         }
                     }
-                    String message = "seatrescan: seats seen=" + found
-                            + " structures=" + com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.size();
+                    var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+                    int spawned = 0;
+                    int removed = 0;
+                    for (var structureEntry : com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.entrySet()) {
+                        var id = structureEntry.getKey();
+                        var manifest = data.peekManifest(id);
+                        Object sub = com.experiencedbutter.villagetransit.aviation.AviationArrival.find(level, id);
+                        if (sub == null) {
+                            continue;
+                        }
+                        for (net.minecraft.core.BlockPos seatPos : structureEntry.getValue()) {
+                            var key = new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(0, seatPos,
+                                    com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL);
+                            var stack = manifest == null ? null : manifest.seats().get(key);
+                            var world = com.experiencedbutter.villagetransit.aviation.SableBridge.toWorld(sub, seatPos).orElse(null);
+                            if (world == null) {
+                                continue;
+                            }
+                            if (stack != null && com.experiencedbutter.villagetransit.passenger.Travellers.isTraveller(stack)) {
+                                com.experiencedbutter.villagetransit.train.SeatNpcs.spawnOnSeat(level, world, id, seatPos,
+                                        com.experiencedbutter.villagetransit.passenger.Travellers.data(stack));
+                                spawned++;
+                            } else {
+                                com.experiencedbutter.villagetransit.train.SeatNpcs.clearSeat(level, world, seatPos);
+                                removed++;
+                            }
+                        }
+                    }
+                    int purged = 0;
+                    for (net.minecraft.world.entity.npc.Villager stray : level.getEntitiesOfClass(
+                            net.minecraft.world.entity.npc.Villager.class,
+                            new net.minecraft.world.phys.AABB(centre).inflate(64.0),
+                            com.experiencedbutter.villagetransit.train.SeatNpcs::isNpc)) {
+                        String structureTag = stray.getPersistentData()
+                                .getString(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_STRUCTURE);
+                        if (structureTag.isBlank()) {
+                            stray.discard();
+                            purged++;
+                            continue;
+                        }
+                        var strayManifest = data.peekManifest(java.util.UUID.fromString(structureTag));
+                        var strayKey = new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(0,
+                                net.minecraft.core.BlockPos.of(stray.getPersistentData()
+                                        .getLong(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_LOCAL)),
+                                com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL);
+                        var strayStack = strayManifest == null ? null : strayManifest.seats().get(strayKey);
+                        if (strayStack == null
+                                || !com.experiencedbutter.villagetransit.passenger.Travellers.isTraveller(strayStack)) {
+                            stray.discard();
+                            purged++;
+                        }
+                    }                    String message = "seatrescan: seats seen=" + found
+                            + " structures=" + com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.size()
+                            + " travellers=" + spawned + " cleared=" + removed + " purged=" + purged;
                     context.getSource().sendSuccess(() -> Component.literal(message), false);
                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[sable] {}", message);
                     return found;

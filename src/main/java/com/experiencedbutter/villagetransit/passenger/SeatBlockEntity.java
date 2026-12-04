@@ -53,6 +53,9 @@ public class SeatBlockEntity extends BlockEntity {
     }
 
     public java.util.UUID structureId() {
+        if (structureId == null) {
+            register();
+        }
         return structureId;
     }
 

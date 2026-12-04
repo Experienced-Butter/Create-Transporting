@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.25 — 2026-12-05
+
+### Fixed
+
+- **World conversion now matches Sable's pose**: `Pose3d` exposes `position/orientation/rotationPoint/scale`
+  rather than `transformPosition`, so villagers were spawned at plot coordinates. The conversion applies
+  pivot, scale and rotation, and villagers now stand on their seat.
+- **Stray seat villagers** are purged and reconciled by `/cvtransit seatrescan`, which reports
+  `travellers=` and `cleared=/purged=` counts.
+- **Occupied seats refuse sitting** again: the seat's structure id is resolved lazily when a seat placed
+  before this feature is asked about.
+
 ## 0.2.24 — 2026-12-05
 
 ### Fixed

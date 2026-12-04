@@ -250,16 +250,18 @@ public final class SableBridge {
             if (pose == null) {
                 return Optional.empty();
             }
-            var vecClass = Class.forName("org.joml.Vector3d");
-            Object vector = vecClass.getConstructor(double.class, double.class, double.class)
-                    .newInstance(local.getX() + 0.5, local.getY() + 0.5, local.getZ() + 0.5);
-            Object transformed = pose.getClass()
-                    .getMethod("transformPosition", Class.forName("org.joml.Vector3dc"))
-                    .invoke(pose, vector);
-            double x = (double) transformed.getClass().getMethod("x").invoke(transformed);
-            double y = (double) transformed.getClass().getMethod("y").invoke(transformed);
-            double z = (double) transformed.getClass().getMethod("z").invoke(transformed);
-            return Optional.of(new net.minecraft.world.phys.Vec3(x, y, z));
+            var position = (org.joml.Vector3dc) pose.getClass().getMethod("position").invoke(pose);
+            var orientation = (org.joml.Quaterniondc) pose.getClass().getMethod("orientation").invoke(pose);
+            var pivot = (org.joml.Vector3dc) pose.getClass().getMethod("rotationPoint").invoke(pose);
+            var scale = (org.joml.Vector3dc) pose.getClass().getMethod("scale").invoke(pose);
+            var point = new org.joml.Vector3d(
+                    local.getX() + 0.5 - pivot.x(),
+                    local.getY() + 0.5 - pivot.y(),
+                    local.getZ() + 0.5 - pivot.z());
+            point.mul(scale);
+            orientation.transform(point);
+            point.add(position);
+            return Optional.of(new net.minecraft.world.phys.Vec3(point.x, point.y, point.z));
         } catch (Throwable error) {
             AviationCompat.LOGGER.warn("[sable] toWorld failed: {}", error.toString());
             return Optional.empty();
