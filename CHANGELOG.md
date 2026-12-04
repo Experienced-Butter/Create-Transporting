@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.14 — 2026-12-05
+
+### Fixed
+
+- **Plot scan used local chunk coordinates**: `getChunkMin/getChunkMax` are relative to the plot origin,
+  so the scan looked at the wrong chunks and always reported `seats=0`. The origin (`plotPos`) is now
+  added, and the chosen range is logged as `[sable] scanning plot origin … chunks …` for verification.
+- **Offline nameplate owners are paid**: the owner is resolved by name via the server profile cache
+  when they are not online, so their share still lands in their wallet; if no player is on the
+  structure the whole payout goes to the owner.
+
 ## 0.2.13 — 2026-12-05
 
 ### Added (P4)

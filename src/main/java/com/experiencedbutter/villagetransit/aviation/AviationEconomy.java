@@ -54,23 +54,24 @@ public final class AviationEconomy {
         if (cfg.aviationHourlyCap > 0) {
             total = applyHourlyCap(subLevel, total, cfg.aviationHourlyCap);
         }
-        ServerPlayer owner = ownerFor(server, subLevel);
+        UUID ownerId = ownerFor(server, subLevel);
+        ServerPlayer owner = ownerId == null ? null : server.getPlayerList().getPlayer(ownerId);
         List<ServerPlayer> riders = ridersOn(server, subLevel);
 
-        if (owner == null && cfg.aviationRequireName) {
+        if (ownerId == null && cfg.aviationRequireName) {
             if (cfg.logEconomy) {
                 CreateVillageTransit.LOGGER.info("[aviation] payout skipped: structure has no claimed nameplate (gross {})", total);
             }
             return new Payout(0, 0, 0, null, riders.size());
         }
-        long ownerShare = owner == null ? 0L : Math.round(total * cfg.aviationOwnerShare);
+        long ownerShare = ownerId == null ? 0L : Math.round(total * cfg.aviationOwnerShare);
         long riderPool = total - ownerShare;
         if (riders.isEmpty()) {
             ownerShare = total;
             riderPool = 0;
         }
-        if (owner != null && ownerShare > 0) {
-            data.addBalance(owner.getUUID(), ownerShare);
+        if (ownerId != null && ownerShare > 0) {
+            data.addBalance(ownerId, ownerShare);
         }
         if (riderPool > 0 && !riders.isEmpty()) {
             long each = riderPool / riders.size();
@@ -78,15 +79,15 @@ public final class AviationEconomy {
             for (ServerPlayer rider : riders) {
                 data.addBalance(rider.getUUID(), each);
             }
-            if (owner != null && remainder > 0) {
-                data.addBalance(owner.getUUID(), remainder);
+            if (ownerId != null && remainder > 0) {
+                data.addBalance(ownerId, remainder);
             }
         }
         if (cfg.logEconomy) {
             CreateVillageTransit.LOGGER.info("[aviation] payout total {} owner {} riders {} ({})",
                     total, owner == null ? "-" : owner.getGameProfile().getName(), riderPool, riders.size());
         }
-        return new Payout(total, ownerShare, riderPool, owner == null ? null : owner.getUUID(), riders.size());
+        return new Payout(total, ownerShare, riderPool, ownerId, riders.size());
     }
 
     private static final java.util.Map<UUID, long[]> HOURLY = new java.util.concurrent.ConcurrentHashMap<>();
@@ -109,12 +110,17 @@ public final class AviationEconomy {
         return allowed;
     }
 
-    private static ServerPlayer ownerFor(MinecraftServer server, Object subLevel) {
+    private static UUID ownerFor(MinecraftServer server, Object subLevel) {
         String name = SableBridge.name(subLevel).orElse("");
         if (name.isBlank()) {
             return null;
         }
-        return server.getPlayerList().getPlayerByName(name);
+        ServerPlayer online = server.getPlayerList().getPlayerByName(name);
+        if (online != null) {
+            return online.getUUID();
+        }
+        // Offline owners still get their share; the wallet is keyed by uuid.
+        return server.getProfileCache().get(name).map(profile -> profile.getId()).orElse(null);
     }
 
     private static List<ServerPlayer> ridersOn(MinecraftServer server, Object subLevel) {
