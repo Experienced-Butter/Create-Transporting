@@ -27,6 +27,14 @@ public final class ModBlockEntities {
                     .of(com.experiencedbutter.villagetransit.economy.TradeStationBlockEntity::new, ModBlocks.TRADE_STATION.get())
                     .build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.passenger.SeatBlockEntity>> PASSENGER_SEAT =
+            BLOCK_ENTITIES.register("passenger_seat", () -> {
+                var blocks = java.util.Arrays.stream(net.minecraft.world.item.DyeColor.values())
+                        .map(color -> ModBlocks.seat(color).get())
+                        .toArray(net.minecraft.world.level.block.Block[]::new);
+                return BlockEntityType.Builder.of(com.experiencedbutter.villagetransit.passenger.SeatBlockEntity::new, blocks)
+                        .build(null);
+            });
     private ModBlockEntities() {
     }
 }

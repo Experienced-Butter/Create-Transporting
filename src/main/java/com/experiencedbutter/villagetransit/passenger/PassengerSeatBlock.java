@@ -19,7 +19,12 @@ import net.minecraft.world.phys.BlockHitResult;
  * <p>The world behaviour is exactly Create's seat. Dyeing stays inside the passenger seat family so
  * the block identity (and the traveller it may carry) is never lost.</p>
  */
-public class PassengerSeatBlock extends SeatBlock {
+public class PassengerSeatBlock extends SeatBlock implements net.minecraft.world.level.block.EntityBlock {
+
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos pos, BlockState state) {
+        return new SeatBlockEntity(pos, state);
+    }
 
     public PassengerSeatBlock(Properties properties, DyeColor color) {
         super(properties, color);

@@ -1,0 +1,62 @@
+package com.experiencedbutter.villagetransit.passenger;
+
+import com.experiencedbutter.villagetransit.aviation.SableBridge;
+import com.experiencedbutter.villagetransit.registry.ModBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * A marker block entity on every passenger seat.
+ *
+ * <p>Its only job is to answer "which seats are inside which physical structure" without ever reading
+ * plot blocks (which crashed dedicated servers). Registration is O(1): ask Sable what contains this
+ * block entity and add the position to {@link #BY_STRUCTURE}.</p>
+ */
+public class SeatBlockEntity extends BlockEntity {
+
+    /** Structure id -> seat positions inside it. */
+    public static final Map<UUID, Set<BlockPos>> BY_STRUCTURE = new ConcurrentHashMap<>();
+
+    public SeatBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.PASSENGER_SEAT.get(), pos, state);
+    }
+
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        register();
+    }
+
+    /** Called when the block entity is placed or its chunk loads. */
+    public void register() {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        Object subLevel = SableBridge.containing(this).orElse(null);
+        if (subLevel == null) {
+            return;
+        }
+        SableBridge.uniqueId(subLevel).ifPresent(id ->
+                BY_STRUCTURE.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
+                        .add(worldPosition.immutable()));
+    }
+
+    public static Set<BlockPos> seatsOf(UUID structureId) {
+        return BY_STRUCTURE.getOrDefault(structureId, Set.of());
+    }
+
+    @Override
+    public void setRemoved() {
+        for (Set<BlockPos> seats : BY_STRUCTURE.values()) {
+            seats.remove(worldPosition);
+        }
+        super.setRemoved();
+    }
+}

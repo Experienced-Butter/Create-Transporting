@@ -69,6 +69,11 @@ public final class ModBlocks {
         return PASSENGER_SEATS;
     }
 
+    /** Public accessor so other systems (block entity types, ponder, addons) can reach a seat by colour. */
+    public static DeferredBlock<PassengerSeatBlock> seat(net.minecraft.world.item.DyeColor color) {
+        return PASSENGER_SEATS.get(color);
+    }
+
     private ModBlocks() {
     }
 }

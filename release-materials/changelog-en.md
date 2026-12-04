@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.21 — 2026-12-05
+
+### Added
+
+- **Seat block entity registry**: every `passenger_seat_*` now carries a tiny `SeatBlockEntity` that
+  asks Sable which structure contains it and records `structureId -> seat positions`. Seat lists are
+  read from that registry (O(1), no plot block access), which removes the crash surface entirely.
+  `ModBlocks.seat(DyeColor)` is exposed for the registration and for addons.
+
 ## 0.2.20 — 2026-12-05
 
 ### Changed

@@ -108,6 +108,16 @@ public final class SableBridge {
         if (!ready || subLevel == null) {
             return seats;
         }
+        // Primary source: the seat block entities register themselves through Sable's O(1) containment
+        // lookup, so no plot block is ever read (that path crashed servers).
+        java.util.Optional<java.util.UUID> registered = uniqueId(subLevel);
+        if (registered.isPresent()) {
+            var tracked = com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(registered.get());
+            if (!tracked.isEmpty()) {
+                seats.addAll(tracked);
+                return seats;
+            }
+        }
         // DISABLED: reading blocks inside a plot crashed dedicated servers (out-of-range chunk
         // generation). Seat detection moves to a BlockEntity registry; keep this path off.
         if (true) {
