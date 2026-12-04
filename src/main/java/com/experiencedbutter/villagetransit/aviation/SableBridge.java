@@ -111,17 +111,16 @@ public final class SableBridge {
             }
             Object minObj = plot.getClass().getMethod("getChunkMin").invoke(plot);
             Object maxObj = plot.getClass().getMethod("getChunkMax").invoke(plot);
-            // Plot chunk coordinates are relative to the plot origin; blocks live at origin + local.
-            Object plotPos = plot.getClass().getField("plotPos").get(plot);
-            int originX = (int) plotPos.getClass().getField("x").get(plotPos);
-            int originZ = (int) plotPos.getClass().getField("z").get(plotPos);
-            int minX = originX + (int) minObj.getClass().getField("x").get(minObj);
-            int minZ = originZ + (int) minObj.getClass().getField("z").get(minObj);
-            int maxX = originX + (int) maxObj.getClass().getField("x").get(maxObj);
-            int maxZ = originZ + (int) maxObj.getClass().getField("z").get(maxObj);
-            AviationCompat.LOGGER.info("[sable] scanning plot origin {},{},{} chunks {}..{} / {}..{}",
-                    originX, originZ, 0, minX, maxX, minZ, maxZ);
-            int budget = 256;
+            // Scan around the plot's centre block: chunk min/max span the whole plot region, which is
+            // far too large to walk, so we cover a 17x17 chunk window centred on the vehicle instead.
+            Object centerObj = plot.getClass().getMethod("getCenterBlock").invoke(plot);
+            int centerX = (int) centerObj.getClass().getMethod("getX").invoke(centerObj) >> 4;
+            int centerZ = (int) centerObj.getClass().getMethod("getZ").invoke(centerObj) >> 4;
+            int minX = centerX - 8;
+            int maxX = centerX + 8;
+            int minZ = centerZ - 8;
+            int maxZ = centerZ + 8;
+            AviationCompat.LOGGER.info("[sable] scanning around centre chunk {},{}", centerX, centerZ);            int budget = 320;
             for (int cx = minX; cx <= maxX && budget > 0; cx++) {
                 for (int cz = minZ; cz <= maxZ && budget > 0; cz++) {
                     budget--;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.15 — 2026-12-05
+
+### Fixed
+
+- **Seat scan walked the wrong chunks**: plot chunk bounds span the entire plot region (millions of
+  chunks) and are already absolute, so adding the origin and starting at the minimum scanned empty
+  space. The scan now centres on `getCenterBlock()` and covers a 17x17 chunk window (320 chunk budget),
+  which matches a vehicle-sized structure.
+
 ## 0.2.14 — 2026-12-05
 
 ### Fixed
