@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.19 — 2026-12-05
+
+### Changed
+
+- Seat scans are cached per structure for 60 seconds, so the expensive (and historically crash-prone)
+  plot walk runs at most once per minute per structure instead of on every docking and every command.
+
 ## 0.2.18 — 2026-12-05
 
 ### Fixed

@@ -21,6 +21,10 @@ import java.util.UUID;
 public final class SableBridge {
 
     private static boolean ready;
+    /** Seat scans are expensive and can be dangerous; cache them per structure for a minute. */
+    private static final java.util.Map<java.util.UUID, java.util.List<net.minecraft.core.BlockPos>> SEAT_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, long[]> SEAT_CACHE_TIME = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static Method getContainingBe;       // ActiveSableCompanion#getContaining(BlockEntity)
     private static Method getContainingEntity;   // ActiveSableCompanion#getContaining(Entity)
@@ -103,6 +107,15 @@ public final class SableBridge {
         java.util.List<net.minecraft.core.BlockPos> seats = new java.util.ArrayList<>();
         if (!ready || subLevel == null) {
             return seats;
+        }
+        java.util.UUID cacheId = uniqueId(subLevel).orElse(null);
+        if (cacheId != null) {
+            long now = System.currentTimeMillis();
+            long[] stamp = SEAT_CACHE_TIME.get(cacheId);
+            java.util.List<net.minecraft.core.BlockPos> cached = SEAT_CACHE.get(cacheId);
+            if (cached != null && stamp != null && now - stamp[0] < 60_000L) {
+                return cached;
+            }
         }
         try {
             Object plot = subLevel.getClass().getMethod("getPlot").invoke(subLevel);
