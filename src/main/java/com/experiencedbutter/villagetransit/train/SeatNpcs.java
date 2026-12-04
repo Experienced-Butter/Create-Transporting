@@ -137,6 +137,26 @@ public final class SeatNpcs {
     }
 
     /** Outfit follows the purpose, the villager type follows the biome the traveller came from. */
+    /** Spawns the decorative villager for a seat that sits on a Sable sub-level (a plain block). */
+    public static void spawnOnSeat(ServerLevel level, net.minecraft.core.BlockPos seat,
+                                   com.experiencedbutter.villagetransit.passenger.PassengerData data) {
+        if (!level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(seat).inflate(1.0),
+                SeatNpcs::isNpc).isEmpty()) {
+            return;
+        }
+        Villager villager = EntityType.VILLAGER.create(level);
+        if (villager == null) {
+            return;
+        }
+        villager.moveTo(seat.getX() + 0.5, seat.getY() + 0.05, seat.getZ() + 0.5, 0, 0);
+        villager.setNoAi(true);
+        villager.setSilent(true);
+        villager.setInvulnerable(true);
+        villager.setPersistenceRequired();
+        villager.getPersistentData().putBoolean(TAG, true);
+        dress(villager, level, data);
+        level.addFreshEntity(villager);
+    }
     private static void dress(Villager villager, ServerLevel level, PassengerData data) {
         VillagerProfession profession = VillagerProfession.NONE;
         if (data != null) {

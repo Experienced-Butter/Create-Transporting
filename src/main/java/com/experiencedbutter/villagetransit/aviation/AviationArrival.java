@@ -85,6 +85,13 @@ public final class AviationArrival {
             AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff);
         }
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
+        for (TrainManifest.SeatKey seat : seats) {
+            ItemStack stack = manifest.seats().get(seat);
+            if (stack != null && Travellers.isTraveller(stack)) {
+                com.experiencedbutter.villagetransit.train.SeatNpcs.spawnOnSeat(level, seat.local(),
+                        Travellers.data(stack));
+            }
+        }
         data.setDirty();
         if (VTConfig.get().logTransfers) {
             CreateVillageTransit.LOGGER.info("[aviation] transfer structure {} at {} -> alighted {} boarded {} onboard {} waiting {}",

@@ -52,6 +52,20 @@ public final class AviationDocking {
                 AviationArrival.handle(level, data, lamp, subLevel, live,
                         level.getGameTime());
             }
+            // Keep the visual passengers in sync with the manifest for sub-level seats.
+            var manifest = data.peekManifest(subLevel);
+            if (manifest != null) {
+                for (var seatEntry : manifest.seats().entrySet()) {
+                    if (seatEntry.getKey().kind() != com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+                        continue;
+                    }
+                    var stack = seatEntry.getValue();
+                    if (com.experiencedbutter.villagetransit.passenger.Travellers.isTraveller(stack)) {
+                        com.experiencedbutter.villagetransit.train.SeatNpcs.spawnOnSeat(level, seatEntry.getKey().local(),
+                                com.experiencedbutter.villagetransit.passenger.Travellers.data(stack));
+                    }
+                }
+            }
             boolean log = VTConfig.get().logTransfers;
             if (log) {
                 CreateVillageTransit.LOGGER.info("[aviation] docked at lamp {} structure {} village {}",

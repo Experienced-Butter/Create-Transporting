@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.23 — 2026-12-05
+
+### Added
+
+- **Seat rules on physical structures**: right-clicking an occupied sub-level seat is refused with the
+  same message as trains, and the traveller's details are printed to chat (the v0.1.17 behaviour).
+- **Decorative villagers on sub-level seats**: a docked structure now keeps one inert villager per
+  occupied seat, dressed by the traveller's purpose, and reconciles them every second while docked.
+
 ## 0.2.22 — 2026-12-05
 
 ### Added
