@@ -90,6 +90,42 @@ public final class AviationEconomy {
         return new Payout(total, ownerShare, riderPool, ownerId, riders.size());
     }
 
+    /** Structure id -> game tick of the last undock, used for the full-cycle speed bonus. */
+    private static final java.util.Map<UUID, Long> UNDOCK_TICK = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Records that a structure left its connector; the next arrival can score a speed bonus. */
+    public static void noteUndock(UUID structureId, long tick) {
+        if (structureId != null) {
+            UNDOCK_TICK.put(structureId, tick);
+        }
+    }
+
+    /**
+     * Full-cycle speed bonus: the faster the round trip, the larger the multiplier.
+     *
+     * <p>{@code 1 + bonus * (1 - e^(-(v-6)/16))}, clamped to {@code [1, 1 + bonus]}, where {@code v} is
+     * blocks per second over the whole dock-to-dock cycle.</p>
+     */
+    public static double speedFactor(UUID structureId, long nowTick, double distance, double bonus) {
+        if (structureId == null || bonus <= 0.0) {
+            return 1.0;
+        }
+        Long undock = UNDOCK_TICK.get(structureId);
+        if (undock == null) {
+            return 1.0;
+        }
+        long ticks = Math.max(20L, nowTick - undock);
+        double seconds = ticks / 20.0;
+        double speed = distance / seconds;
+        if (speed <= 6.0) {
+            UNDOCK_TICK.remove(structureId);
+            return 1.0;
+        }
+        double factor = 1.0 + bonus * (1.0 - Math.exp(-(speed - 6.0) / 16.0));
+        UNDOCK_TICK.remove(structureId);
+        return Math.min(1.0 + bonus, factor);
+    }
+
     private static final java.util.Map<UUID, long[]> HOURLY = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Independent per-structure hourly window; does not consume the train cap budget. */

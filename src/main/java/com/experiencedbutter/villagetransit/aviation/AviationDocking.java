@@ -40,7 +40,10 @@ public final class AviationDocking {
             String state = DockBridge.stateName(be);
             String key = entry.getKey().pos().asLong() + ":" + state;
             if (!"LOCKED".equals(state)) {
+                // Undocking starts the clock for the full-cycle speed bonus.
                 SEEN.remove(key);
+                DockBridge.dockedSubLevel(be).ifPresent(id ->
+                        AviationEconomy.noteUndock(id, level.getGameTime()));
                 continue;
             }
             UUID subLevel = DockBridge.dockedSubLevel(be).orElse(null);
