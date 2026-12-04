@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.20 — 2026-12-05
+
+### Changed
+
+- **Plot block scanning is disabled.** Reading blocks inside a Sable plot crashed dedicated servers
+  (`ArrayIndexOutOfBoundsException` during chunk generation) even with the chunk-ownership filter and
+  the time budget. `/cvtransit sable` now reports structures and nameplates only; seat detection will
+  move to a BlockEntity registry so nothing ever reads plot chunks.
+
 ## 0.2.19 — 2026-12-05
 
 ### Changed

@@ -108,6 +108,11 @@ public final class SableBridge {
         if (!ready || subLevel == null) {
             return seats;
         }
+        // DISABLED: reading blocks inside a plot crashed dedicated servers (out-of-range chunk
+        // generation). Seat detection moves to a BlockEntity registry; keep this path off.
+        if (true) {
+            return seats;
+        }
         java.util.UUID cacheId = uniqueId(subLevel).orElse(null);
         if (cacheId != null) {
             long now = System.currentTimeMillis();
