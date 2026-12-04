@@ -35,9 +35,9 @@ public class PassengerSeatBlock extends SeatBlock implements net.minecraft.world
                                                                   BlockPos pos, Player player,
                                                                   BlockHitResult hit) {
         if (!level.isClientSide && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            Object sub = com.experiencedbutter.villagetransit.aviation.SableBridge.containing(level, pos).orElse(null);
-            if (sub != null) {
-                var id = com.experiencedbutter.villagetransit.aviation.SableBridge.uniqueId(sub).orElse(null);
+            {
+                var seatEntity = level.getBlockEntity(pos) instanceof SeatBlockEntity seat ? seat : null;
+                var id = seatEntity == null ? null : seatEntity.structureId();
                 if (id != null) {
                     var manifest = com.experiencedbutter.villagetransit.data.VillageTransitData
                             .get(serverLevel.getServer()).peekManifest(id);

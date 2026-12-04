@@ -85,11 +85,13 @@ public final class AviationArrival {
             AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff);
         }
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
+        var world = SableBridge.toWorld(subLevel, BlockPos.ZERO).orElse(null);
         for (TrainManifest.SeatKey seat : seats) {
             ItemStack stack = manifest.seats().get(seat);
-            if (stack != null && Travellers.isTraveller(stack)) {
-                com.experiencedbutter.villagetransit.train.SeatNpcs.spawnOnSeat(level, seat.local(),
-                        Travellers.data(stack));
+            var seatWorld = SableBridge.toWorld(subLevel, seat.local()).orElse(null);
+            if (stack != null && Travellers.isTraveller(stack) && seatWorld != null) {
+                com.experiencedbutter.villagetransit.train.SeatNpcs.spawnOnSeat(level, seatWorld,
+                        structureId, seat.local(), Travellers.data(stack));
             }
         }
         data.setDirty();

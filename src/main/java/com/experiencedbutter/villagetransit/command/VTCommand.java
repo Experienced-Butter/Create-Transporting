@@ -74,7 +74,8 @@ public final class VTCommand {
                                                                             lamp.connectorPos = GlobalPos.of(level.dimension(), new BlockPos(cx, cy, cz));
                                                                             data.setDirty();
                                                                             String message = "dockbind: lamp=" + lampKey.pos().toShortString()
-                                                                                    + " connector=" + lamp.connectorPos.pos().toShortString();
+                                                                + " connector=" + lamp.connectorPos.pos().toShortString();
+                    data.setDirty();
                                                                             context.getSource().sendSuccess(() -> Component.literal(message), false);
                                                                             com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[dock] {}", message);
                                                                             return 1;

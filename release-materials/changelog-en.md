@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.24 — 2026-12-05
+
+### Fixed
+
+- **Plot vs world coordinates**: decorative villagers were spawned at plot coordinates (millions of
+  blocks away). `SableBridge.toWorld` now converts a seat position through `logicalPose()`, so
+  villagers appear on the seat and are cleared when the traveller leaves.
+- **Seat occupation check** now uses the structure id stored on the seat's own block entity instead of
+  a containment lookup that cannot resolve plot positions, so an occupied seat refuses sitting.
+- **Villager details**: the styled villager carries its structure id and plot position, so clicking it
+  shows the traveller instead of "no longer here".
+- **Connector binding survives restarts**: `dockbind` marks the data dirty, which it previously did not.
+
 ## 0.2.23 — 2026-12-05
 
 ### Added

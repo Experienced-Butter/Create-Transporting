@@ -235,6 +235,36 @@ public final class SableBridge {
         }
     }
 
+    /**
+     * Converts a block position inside a sub-level's plot into world space.
+     *
+     * <p>Seats, villagers and messages must all use world coordinates; the plot coordinates (millions
+     * of blocks away) are only valid inside the structure.</p>
+     */
+    public static Optional<net.minecraft.world.phys.Vec3> toWorld(Object subLevel, net.minecraft.core.BlockPos local) {
+        if (!ready || subLevel == null) {
+            return Optional.empty();
+        }
+        try {
+            Object pose = subLevelLogicalPose.invoke(subLevel);
+            if (pose == null) {
+                return Optional.empty();
+            }
+            var vecClass = Class.forName("org.joml.Vector3d");
+            Object vector = vecClass.getConstructor(double.class, double.class, double.class)
+                    .newInstance(local.getX() + 0.5, local.getY() + 0.5, local.getZ() + 0.5);
+            Object transformed = pose.getClass()
+                    .getMethod("transformPosition", Class.forName("org.joml.Vector3dc"))
+                    .invoke(pose, vector);
+            double x = (double) transformed.getClass().getMethod("x").invoke(transformed);
+            double y = (double) transformed.getClass().getMethod("y").invoke(transformed);
+            double z = (double) transformed.getClass().getMethod("z").invoke(transformed);
+            return Optional.of(new net.minecraft.world.phys.Vec3(x, y, z));
+        } catch (Throwable error) {
+            AviationCompat.LOGGER.warn("[sable] toWorld failed: {}", error.toString());
+            return Optional.empty();
+        }
+    }
     /** World-space centre of the sub-level origin, best effort (used for distance display). */
     public static Optional<Object> logicalPose(Object subLevel) {
         if (!ready || subLevel == null) {

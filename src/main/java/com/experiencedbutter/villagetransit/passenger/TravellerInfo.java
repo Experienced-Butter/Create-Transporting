@@ -36,6 +36,23 @@ public final class TravellerInfo {
     /** Reads the traveller sitting on the seat a decorative villager occupies. */
     public static PassengerData ofNpc(Entity npc, VillageTransitData data) {
         CompoundTag tag = npc.getPersistentData();
+        // Sub-level seats are plain blocks: the villager carries the structure id and plot position.
+        String structure = tag.getString("create_village_transit_structure");
+        if (!structure.isBlank()) {
+            try {
+                var id = java.util.UUID.fromString(structure);
+                var local = net.minecraft.core.BlockPos.of(tag.getLong("create_village_transit_local"));
+                TrainManifest manifest = data.peekManifest(id);
+                if (manifest == null) {
+                    return null;
+                }
+                var stack = manifest.seats().get(new TrainManifest.SeatKey(0, local,
+                        TrainManifest.SeatKey.KIND_SUB_LEVEL));
+                return stack == null ? null : com.experiencedbutter.villagetransit.passenger.Travellers.data(stack);
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
         String seat = tag.getString("create_village_transit_seat_v2");
         String[] parts = seat.split(":");
         if (parts.length != 2 || !(npc.getVehicle() instanceof CarriageContraptionEntity carriage)

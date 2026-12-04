@@ -21,6 +21,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class SeatBlockEntity extends BlockEntity {
 
+    /** Structure this seat belongs to, resolved once at registration. */
+    private java.util.UUID structureId;
+
     /** Structure id -> seat positions inside it. */
     public static final Map<UUID, Set<BlockPos>> BY_STRUCTURE = new ConcurrentHashMap<>();
 
@@ -43,9 +46,14 @@ public class SeatBlockEntity extends BlockEntity {
         if (subLevel == null) {
             return;
         }
+        structureId = SableBridge.uniqueId(subLevel).orElse(null);
         SableBridge.uniqueId(subLevel).ifPresent(id ->
                 BY_STRUCTURE.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
                         .add(worldPosition.immutable()));
+    }
+
+    public java.util.UUID structureId() {
+        return structureId;
     }
 
     public static Set<BlockPos> seatsOf(UUID structureId) {
