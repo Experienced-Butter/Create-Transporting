@@ -18,6 +18,8 @@ and every arrival pays the train owner for the people who got off.
 
 ---
 
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+
 ## Features / 玩法
 
 | Block / Item | 中文 | Purpose |
@@ -46,15 +48,21 @@ distance curve, anti-farm limits, link distance, auto-withdraw — is configurab
 
 ---
 
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+
 ## Requirements
 
 - Minecraft **1.21.1**
 - NeoForge **21.1.x**
 - Create **6.0.10** (compatible with `6.0.x`)
 
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+
 ## Installation
 
 Drop the jar into `mods/` next to Create. No other dependencies.
+
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
 
 ## Building
 
@@ -68,7 +76,9 @@ Requires JDK 21. The Gradle wrapper is included.
 > On networks where `maven.neoforged.net` needs a proxy, set `systemProp.https.proxyHost` /
 > `systemProp.https.proxyPort` in `gradle.properties`.
 
-### Dev commands
+#> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+
+## Dev commands
 
 ```bash
 ./gradlew runServer        # dedicated dev server (run/server)
@@ -94,7 +104,9 @@ self checks:
 
 Manual checklist for things that need a human (a real train, mouse clicks, textures): [TESTPLAN.md](TESTPLAN.md).
 
-### How it is verified
+#> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+
+## How it is verified
 
 | Layer | Evidence |
 |---|---|
@@ -107,6 +119,8 @@ Manual checklist for things that need a human (a real train, mouse clicks, textu
 | Persistence | write → flush → restart → `cvtransit persist check` returns identical values |
 | No stray chunk loads | `cvtransit chunks` stays flat while a far away station exists |
 | GUI | auto-cycled screens + window capture (`-Dcvtransit.guiDemo`) |
+
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
 
 ## Status (0.1.0)
 
@@ -122,6 +136,8 @@ Remaining gaps are listed in [DESIGN.md](DESIGN.md) §13.2.
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Release notes live in
 [CHANGELOG.md](CHANGELOG.md).
 
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+
 ## Design notes / 设计要点
 
 - **No mixins.** Only Create's public API is used; trains are observed by polling
@@ -133,12 +149,16 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Release no
 - **One village, one station.** A village can only be claimed once, with a configurable minimum
   distance between stations.
 
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+
 ## Contributing
 
 Issues and pull requests are welcome — especially **art** (see the asset list in `DESIGN.md`).
 The prototype textures are generated placeholders and are meant to be replaced by hand-drawn ones;
 any texture can be swapped by dropping a same-named PNG into
 `src/main/resources/assets/create_village_transit/textures/`.
+
+> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
 
 ## License
 
