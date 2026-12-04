@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.17 — 2026-12-05
+
+### Fixed
+
+- **`/cvtransit sable` could freeze the server**: the plot scan walked a 33x33x33 cube through the
+  embedded level and each lookup was expensive, blocking the server thread long enough to time out
+  every player. The scan is now capped at a 21x21x21 cube and a hard 20 ms budget, and logs when the
+  budget is hit.
+
 ## 0.2.16 — 2026-12-05
 
 ### Fixed

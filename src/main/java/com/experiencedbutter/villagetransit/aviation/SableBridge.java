@@ -115,9 +115,15 @@ public final class SableBridge {
             }
             net.minecraft.core.BlockPos centre = (net.minecraft.core.BlockPos)
                     plot.getClass().getMethod("getCenterBlock").invoke(plot);
-            int radius = 16;
+            int radius = 10;
+            long deadline = System.nanoTime() + 20_000_000L;
+            scan:
             for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(
                     centre.offset(-radius, -radius, -radius), centre.offset(radius, radius, radius))) {
+                if (System.nanoTime() > deadline) {
+                    AviationCompat.LOGGER.warn("[sable] seat scan hit its 20ms budget, returning {} so far", seats.size());
+                    break scan;
+                }
                 if (getter.getBlockState(p).getBlock() instanceof com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock) {
                     seats.add(p.immutable());
                 }
