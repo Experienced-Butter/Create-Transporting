@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.8 — 2026-12-04
+
+### Fixed
+
+- Lamp GUI: a bound docking connector now shows its icon and coordinates without overlapping the
+  hint text, and a lamp holding a connector is no longer reported as "train station missing".
+
 ## 0.2.7 — 2026-12-04
 
 ### Fixed

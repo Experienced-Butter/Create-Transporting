@@ -90,6 +90,11 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
         }
 
         if (data.hasConnector()) {
+            var connectorItem = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("simulated", "docking_connector"));
+            if (connectorItem != net.minecraft.world.item.Items.AIR) {
+                graphics.renderItem(new ItemStack(connectorItem), SLOT_X + 2, ROW_Y + ROW_H + 2);
+            }
             graphics.drawString(this.font, coords(data.connectorPos()), 40, ROW_Y + ROW_H + 13, SUBTLE, false);
             Component dock = data.docked()
                     ? Component.translatable("gui.create_village_transit.lamp.docked")

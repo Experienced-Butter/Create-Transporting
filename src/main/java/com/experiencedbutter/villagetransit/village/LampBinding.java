@@ -141,7 +141,7 @@ public final class LampBinding {
         if (!lamp.hasVillage()) {
             return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_NO_VILLAGE;
         }
-        if (!lamp.hasTrainStation()) {
+        if (!lamp.hasTrainStation() && !lamp.hasConnector()) {
             return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_NO_STATION;
         }
         StationRecord village = data.get(lamp.village);
