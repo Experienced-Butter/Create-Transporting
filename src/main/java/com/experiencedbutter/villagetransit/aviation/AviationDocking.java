@@ -47,6 +47,11 @@ public final class AviationDocking {
             if (subLevel == null || !SEEN.add(key)) {
                 continue;
             }
+            Object live = AviationArrival.find(level, subLevel);
+            if (live != null) {
+                AviationArrival.handle(level, data, lamp, subLevel, live,
+                        level.getGameTime());
+            }
             boolean log = VTConfig.get().logTransfers;
             if (log) {
                 CreateVillageTransit.LOGGER.info("[aviation] docked at lamp {} structure {} village {}",

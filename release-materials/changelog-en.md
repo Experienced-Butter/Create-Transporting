@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.11 — 2026-12-05
+
+### Added (P3)
+
+- **Boarding and alighting on docked structures**: when a lamp-bound connector reaches `LOCKED`, the
+  structure's plot is scanned for our seats, travellers with exhausted patience or a matching purpose
+  get off, and waiting villagers fill the empty seats (seat keys use `kind = SUB_LEVEL`, so they never
+  collide with train seats). Logged as
+  `[aviation] transfer structure … -> alighted … boarded … onboard … waiting …`.
+
 ## 0.2.10 — 2026-12-05
 
 ### Added (P3)
