@@ -116,6 +116,8 @@ public final class SableBridge {
             net.minecraft.core.BlockPos centre = (net.minecraft.core.BlockPos)
                     plot.getClass().getMethod("getCenterBlock").invoke(plot);
             int radius = 10;
+            java.lang.reflect.Method containsChunk = plot.getClass().getMethod("contains", net.minecraft.world.level.ChunkPos.class);
+            java.util.Map<Long, Boolean> allowedChunks = new java.util.HashMap<>();
             long deadline = System.nanoTime() + 20_000_000L;
             scan:
             for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(
@@ -123,6 +125,16 @@ public final class SableBridge {
                 if (System.nanoTime() > deadline) {
                     AviationCompat.LOGGER.warn("[sable] seat scan hit its 20ms budget, returning {} so far", seats.size());
                     break scan;
+                }
+                long chunkKey = (((long) (p.getX() >> 4)) << 32) ^ ((p.getZ() >> 4) & 0xFFFFFFFFL);
+                Boolean owned = allowedChunks.get(chunkKey);
+                if (owned == null) {
+                    owned = (Boolean) containsChunk.invoke(plot,
+                            new net.minecraft.world.level.ChunkPos(p.getX() >> 4, p.getZ() >> 4));
+                    allowedChunks.put(chunkKey, owned);
+                }
+                if (!owned) {
+                    continue;
                 }
                 if (getter.getBlockState(p).getBlock() instanceof com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock) {
                     seats.add(p.immutable());

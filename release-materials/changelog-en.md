@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.18 — 2026-12-05
+
+### Fixed
+
+- **Seat scan crashed the server on unallocated plot chunks**: reading a block outside the plot's own
+  chunks made Sable generate a chunk with a wildly out-of-range index
+  (`ArrayIndexOutOfBoundsException: Index -16776911`). The scan now asks `LevelPlot#contains(ChunkPos)`
+  first (cached per chunk) and never touches a chunk the plot does not own, keeping the 20 ms budget.
+
 ## 0.2.17 — 2026-12-05
 
 ### Fixed
