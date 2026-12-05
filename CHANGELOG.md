@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.62 — 2026-12-05
+
+### Removed
+
+- Retired the snapshot rendering channel (`structure_seats` payload, client cache, level-stage renderer) and the server
+  sync pass that fed it. Travellers are drawn by `SeatBlockEntityRenderer` only, so the network cost and the duplicated
+  rendering path are gone. Documented in `ARCHIVE.md`.
+
 ## 0.2.61 — 2026-12-05
 
 ### Added

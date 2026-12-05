@@ -226,42 +226,6 @@ public final class AviationSeats {
             }
         }
     }
-    public static void syncSeats(ServerLevel level, VillageTransitData data) {
-        if (level.players().isEmpty()) {
-            return;
-        }
-        Map<UUID, Object> live = new java.util.HashMap<>();
-        for (Object sub : SableBridge.allSubLevels(level)) {
-            SableBridge.uniqueId(sub).ifPresent(id -> live.put(id, sub));
-        }
-        for (Map.Entry<UUID, Object> structure : live.entrySet()) {
-            TrainManifest manifest = data.peekManifest(structure.getKey());
-            if (manifest == null || manifest.isEmpty()) {
-                continue;
-            }
-            java.util.List<com.experiencedbutter.villagetransit.network.StructureSeatsPayload.SeatView> views =
-                    new java.util.ArrayList<>();
-            for (Map.Entry<TrainManifest.SeatKey, ItemStack> seat : manifest.seats().entrySet()) {
-                if (seat.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL
-                        || !Travellers.isTraveller(seat.getValue())) {
-                    continue;
-                }
-                Vec3 world = SableBridge.worldNearPlayers(structure.getValue(), seat.getKey().local(), level)
-                        .orElse(null);
-                if (world == null) {
-                    continue;
-                }
-                var passenger = Travellers.data(seat.getValue());
-                int outfit = passenger == null ? 0 : passenger.purpose().ordinal();
-                views.add(new com.experiencedbutter.villagetransit.network.StructureSeatsPayload.SeatView(
-                        BlockPos.containing(world), outfit));
-            }
-            var payload = new com.experiencedbutter.villagetransit.network.StructureSeatsPayload(views);
-            for (net.minecraft.server.level.ServerPlayer player : level.players()) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
-            }
-        }
-    }
 
     public static void reconcile(ServerLevel level, VillageTransitData data) {
         long now = System.currentTimeMillis();

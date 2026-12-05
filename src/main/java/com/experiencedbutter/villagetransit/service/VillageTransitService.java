@@ -99,7 +99,6 @@ public final class VillageTransitService {
         }
         if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % 5L == 0L) {
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
-                com.experiencedbutter.villagetransit.aviation.AviationSeats.syncSeats(level, data);
                 com.experiencedbutter.villagetransit.aviation.AviationSeats.sampleClearance(level, data);
             }
         }
@@ -108,7 +107,6 @@ public final class VillageTransitService {
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
                 com.experiencedbutter.villagetransit.aviation.AviationSeats.reconcile(level, data);
                 com.experiencedbutter.villagetransit.aviation.AviationSplitWatch.poll(level, data);
-                com.experiencedbutter.villagetransit.aviation.AviationSeats.syncSeats(level, data);
             }
         }
         if (dirty) {
