@@ -36,6 +36,7 @@ public final class AviationSeats {
      * previously mis-placed spawn). Only entities near a player are inspected, which keeps it cheap.
      */
     private static void purgeOrphans(ServerLevel level, VillageTransitData data) {
+        boolean legacyEntitiesOff = !com.experiencedbutter.villagetransit.config.VTConfig.get().spawnSeatVillagers;
         for (net.minecraft.server.level.ServerPlayer player : level.players()) {
             for (net.minecraft.world.entity.npc.Villager npc : level.getEntitiesOfClass(
                     net.minecraft.world.entity.npc.Villager.class,
@@ -43,6 +44,11 @@ public final class AviationSeats {
                     com.experiencedbutter.villagetransit.train.SeatNpcs::isNpc)) {
                 var tag = npc.getPersistentData();
                 String structure = tag.getString(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_STRUCTURE);
+                if (legacyEntitiesOff && !structure.isBlank()) {
+                    // Travellers are drawn by the seat block entity now; leftover entities are invisible hitboxes.
+                    npc.discard();
+                    continue;
+                }
                 if (structure.isBlank()) {
                     // Train contraption villagers carry no structure tag; they are reconciled by SeatNpcs.
                     continue;
@@ -143,6 +149,11 @@ public final class AviationSeats {
             for (net.minecraft.world.entity.npc.Villager npc : nearby) {
                 var tag = npc.getPersistentData();
                 String structure = tag.getString(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_STRUCTURE);
+                if (!com.experiencedbutter.villagetransit.config.VTConfig.get().spawnSeatVillagers && !structure.isBlank()) {
+                    // Travellers are drawn by the seat block entity now; leftover entities are invisible hitboxes.
+                    npc.discard();
+                    continue;
+                }
                 if (structure.isBlank()) {
                     continue;
                 }

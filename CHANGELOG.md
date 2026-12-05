@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.60 — 2026-12-05
+
+### Fixed
+
+- **Leftover invisible hitboxes**: with `aeronautics.spawnSeatVillagers = false` every legacy seat villager entity is now
+  discarded instead of being kept for a traveller that is drawn by the seat block entity. Train seat villagers are
+  untouched (they carry no structure tag).
+
 ## 0.2.59 — 2026-12-05
 
 ### Added
