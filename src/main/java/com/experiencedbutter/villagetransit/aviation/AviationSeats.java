@@ -41,7 +41,7 @@ public final class AviationSeats {
                 var tag = npc.getPersistentData();
                 String structure = tag.getString(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_STRUCTURE);
                 if (structure.isBlank()) {
-                    npc.discard();
+                    // Train contraption villagers carry no structure tag; they are reconciled by SeatNpcs.
                     continue;
                 }
                 UUID id;

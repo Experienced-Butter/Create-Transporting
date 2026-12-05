@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.48 — 2026-12-05
+
+### Fixed
+
+- **Train seat villagers disappeared**: the aerial orphan purge treated any tagged villager without a structure id
+  as stale, which matched every Create train passenger. Villagers without a structure tag are now left to the
+  train reconciler.
+
 ## 0.2.47 — 2026-12-05
 
 ### Added (P5)
