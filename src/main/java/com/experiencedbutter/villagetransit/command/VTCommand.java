@@ -116,6 +116,44 @@ public final class VTCommand {
                                     context.getSource().sendSuccess(() -> Component.literal(message), false);
                                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[aviation] {}", message);
                                     return 1;
+                                })))                .then(Commands.literal("passengers")
+                        .then(Commands.argument("action", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(context -> {
+                                    String action = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "action");
+                                    var level = context.getSource().getLevel();
+                                    var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+                                    java.util.UUID id = com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE
+                                            .keySet().stream().findFirst().orElse(null);
+                                    if (id == null) {
+                                        context.getSource().sendFailure(Component.literal("passengers: no structure registered"));
+                                        return 0;
+                                    }
+                                    String message;
+                                    switch (action.toLowerCase()) {
+                                        case "pause" -> {
+                                            com.experiencedbutter.villagetransit.aviation.AviationPassengerState.pause(id);
+                                            message = "passengers: PAUSED";
+                                        }
+                                        case "resume" -> {
+                                            com.experiencedbutter.villagetransit.aviation.AviationPassengerState.resume(id);
+                                            message = "passengers: NORMAL";
+                                        }
+                                        case "clear" -> {
+                                            int moved = com.experiencedbutter.villagetransit.aviation.AviationPassengerState
+                                                    .clear(data, id);
+                                            message = "passengers: cleared " + moved + " traveller(s), no penalty";
+                                        }
+                                        default -> {
+                                            var state = com.experiencedbutter.villagetransit.aviation.AviationPassengerState.mode(id);
+                                            var manifest = data.peekManifest(id);
+                                            message = "passengers: mode=" + state + " onboard="
+                                                    + (manifest == null ? 0 : manifest.size());
+                                        }
+                                    }
+                                    String out = message;
+                                    context.getSource().sendSuccess(() -> Component.literal(out), false);
+                                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[aviation] {}", out);
+                                    return 1;
                                 })))                .then(Commands.literal("diag").executes(context -> {
                     var level = context.getSource().getLevel();
                     var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());

@@ -44,6 +44,9 @@ public final class AviationArrival {
         if (village == null || village.state != com.experiencedbutter.villagetransit.data.VillageStationState.ACTIVE) {
             return;
         }
+        if (!AviationPassengerState.allowsTransfer(structureId)) {
+            return;
+        }
         List<BlockPos> scanned = SableBridge.scanSeats(level, subLevel);
         if (scanned.isEmpty()) {
             if (VTConfig.get().logTransfers) {
@@ -114,6 +117,9 @@ public final class AviationArrival {
         if (village == null || village.state != com.experiencedbutter.villagetransit.data.VillageStationState.ACTIVE) {
             return 0;
         }
+        if (!AviationPassengerState.allowsTransfer(structureId)) {
+            return 0;
+        }
         List<BlockPos> scanned = SableBridge.scanSeats(level, subLevel);
         if (scanned.isEmpty()) {
             return 0;
@@ -121,6 +127,9 @@ public final class AviationArrival {
         List<TrainManifest.SeatKey> seats = new ArrayList<>(scanned.size());
         for (BlockPos pos : scanned) {
             seats.add(new TrainManifest.SeatKey(0, pos, TrainManifest.SeatKey.KIND_SUB_LEVEL));
+        }
+        if (!AviationPassengerState.allowsTransfer(structureId)) {
+            return 0;
         }
         TrainManifest manifest = data.manifest(structureId);
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);

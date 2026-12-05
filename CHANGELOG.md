@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.46 — 2026-12-05
+
+### Added (P5)
+
+- **Passenger mode per structure**: `/cvtransit passengers <list|pause|resume|clear>`.
+  `pause` stops boarding and alighting (useful while rebuilding), `resume` restores it, and `clear` sends every
+  traveller back to the nearest village waiting list with no penalty and no payout.
+
 ## 0.2.45 — 2026-12-05
 
 ### Added (P5)
