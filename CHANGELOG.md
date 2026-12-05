@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.43 — 2026-12-05
+
+### Added
+
+- **Full-cycle speed bonus is live**: the payout multiplies by `1 + aerial speedFactor` computed from the time
+  between undock and the next arrival (`aeronautics.speedBonus`, default 0.6), and logs
+  `[aviation] speed bonus x1.23 over 1200 blocks` when it applies.
+- **Vanished structures release their travellers**: if a structure id disappears (split, merged away, deleted)
+  for more than a minute, the travellers it carried return to the waiting list of the nearest lamp village
+  instead of being stranded (`[aviation] structure … vanished: returned N traveller(s) …`).
+
 ## 0.2.42 — 2026-12-05
 
 ### Fixed

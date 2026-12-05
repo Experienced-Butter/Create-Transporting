@@ -49,7 +49,9 @@ public final class VTConfig {
     private static final ModConfigSpec.IntValue AVIATION_FREE_DISTANCE = B
             .comment("No aviation payout for trips at or below this distance (blocks).")
             .defineInRange("aeronautics.freeDistance", 256, 0, 10000);
-    private static final ModConfigSpec.IntValue AVIATION_HOURLY_CAP = B
+    private static final ModConfigSpec.DoubleValue AVIATION_SPEED_BONUS = B
+            .comment("Maximum extra multiplier from a fast full-cycle flight (0 disables the speed bonus).")
+            .defineInRange("aeronautics.speedBonus", 0.6, 0.0, 5.0);    private static final ModConfigSpec.IntValue AVIATION_HOURLY_CAP = B
             .comment("Per-structure aviation payout cap per hour, in cents. 0 = unlimited (independent of the train cap).")
             .defineInRange("aeronautics.hourlyCapPerStructure", 0, 0, 10_000_000);    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
             .comment("Skip aviation payouts when the structure has no nameplate matching a player.")
@@ -292,6 +294,7 @@ public final class VTConfig {
         public final int aviationFreeDistance;
         public final boolean aviationRequireName;
         public final int aviationHourlyCap;
+        public final double aviationSpeedBonus;
         public final int censusRetryTicks;
         public final int censusRetryMaxTicks;
         public final int staleTimeoutMinutes;
@@ -375,6 +378,7 @@ public final class VTConfig {
             aviationFreeDistance = 256;
             aviationRequireName = true;
             aviationHourlyCap = 0;
+            aviationSpeedBonus = 0.6;
             censusRetryTicks = 200;
             censusRetryMaxTicks = 1200;
             staleTimeoutMinutes = 30;
@@ -459,6 +463,7 @@ public final class VTConfig {
             aviationFreeDistance = AVIATION_FREE_DISTANCE.get();
             aviationRequireName = AVIATION_REQUIRE_NAME.get();
             aviationHourlyCap = AVIATION_HOURLY_CAP.get();
+            aviationSpeedBonus = AVIATION_SPEED_BONUS.get();
             censusRetryTicks = CENSUS_RETRY_TICKS.get();
             censusRetryMaxTicks = CENSUS_RETRY_MAX_TICKS.get();
             staleTimeoutMinutes = STALE_TIMEOUT_MINUTES.get();

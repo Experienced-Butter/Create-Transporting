@@ -38,6 +38,8 @@ public final class AviationEconomy {
                                 net.minecraft.core.GlobalPos arrival, List<PassengerData> alighted) {
         VTConfig.Snapshot cfg = VTConfig.get();
         long gross = 0L;
+        double distanceSum = 0.0;
+        int count = 0;
         for (PassengerData passenger : alighted) {
             double distance = com.experiencedbutter.villagetransit.train.ArrivalSettlement
                     .distanceBetween(passenger.origin(), arrival, cfg);
@@ -45,12 +47,22 @@ public final class AviationEconomy {
                 continue;
             }
             // No fatigue for manual piloting; the full-cycle speed bonus lands in a later step.
+            distanceSum += distance;
+            count++;
             gross += Rewards.payout(passenger.purpose(), passenger.patience(), distance, 1.0, cfg);
         }
         if (gross <= 0) {
             return new Payout(0, 0, 0, null, 0);
         }
-        long total = Math.round(gross * cfg.aviationPremium);
+        UUID structureId = SableBridge.uniqueId(subLevel).orElse(null);
+        double averageDistance = count == 0 ? 0.0 : distanceSum / count;
+        double factor = speedFactor(structureId, server.overworld().getGameTime(), averageDistance,
+                cfg.aviationSpeedBonus);
+        long total = Math.round(gross * cfg.aviationPremium * factor);
+        if (cfg.logEconomy && factor > 1.0) {
+            CreateVillageTransit.LOGGER.info("[aviation] speed bonus x{} over {} blocks", String.format("%.2f", factor),
+                    String.format("%.0f", averageDistance));
+        }
         if (cfg.aviationHourlyCap > 0) {
             total = applyHourlyCap(subLevel, total, cfg.aviationHourlyCap);
         }

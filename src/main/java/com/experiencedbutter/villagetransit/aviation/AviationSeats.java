@@ -61,9 +61,61 @@ public final class AviationSeats {
             }
         }
     }
+    private static final Map<UUID, Long> MISSING_SINCE = new ConcurrentHashMap<>();
+    private static final long MISSING_GRACE_MS = 60_000L;
+
+    /**
+     * Releases travellers of a structure that no longer exists (split, merged away or deleted) back to the
+     * nearest platform lamp village, after a grace period so a temporary unload is not mistaken for a loss.
+     */
+    private static void releaseMissing(ServerLevel level, VillageTransitData data) {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<UUID, TrainManifest> entry : data.manifests()) {
+            UUID id = entry.getKey();
+            if (entry.getValue().isEmpty() || AviationArrival.find(level, id) != null) {
+                MISSING_SINCE.remove(id);
+                continue;
+            }
+            long since = MISSING_SINCE.computeIfAbsent(id, key -> now);
+            if (now - since < MISSING_GRACE_MS) {
+                continue;
+            }
+            var village = nearestVillage(data, id);
+            int moved = 0;
+            for (var stack : entry.getValue().seats().values()) {
+                if (Travellers.isTraveller(stack) && village != null) {
+                    village.passengers.add(stack.copy());
+                    moved++;
+                }
+            }
+            entry.getValue().seats().clear();
+            data.setDirty();
+            MISSING_SINCE.remove(id);
+            if (moved > 0) {
+                com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                        "[aviation] structure {} vanished: returned {} traveller(s) to the village waiting list",
+                        id.toString().substring(0, 8), moved);
+            }
+        }
+    }
+
+    private static com.experiencedbutter.villagetransit.data.StationRecord nearestVillage(VillageTransitData data,
+                                                                                         UUID structureId) {
+        for (Map.Entry<net.minecraft.core.GlobalPos, com.experiencedbutter.villagetransit.data.LampRecord> entry
+                : data.lampEntries()) {
+            if (entry.getValue().hasVillage()) {
+                var village = data.get(entry.getValue().village);
+                if (village != null) {
+                    return village;
+                }
+            }
+        }
+        return null;
+    }
     public static void reconcile(ServerLevel level, VillageTransitData data) {
         long now = System.currentTimeMillis();
         purgeOrphans(level, data);
+        releaseMissing(level, data);
         // The manifest is the source of truth for occupancy: a seat that never registered itself (or was
         // placed after assembly) still gets its villager this way.
         for (Map.Entry<UUID, TrainManifest> manifestEntry : data.manifests()) {
