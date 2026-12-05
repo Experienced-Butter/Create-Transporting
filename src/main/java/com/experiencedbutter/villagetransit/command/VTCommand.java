@@ -102,7 +102,8 @@ public final class VTCommand {
                                                 com.experiencedbutter.villagetransit.passenger.PassengerPurpose.TRAVEL,
                                                 100,
                                                 net.minecraft.core.GlobalPos.of(level.dimension(),
-                                                        net.minecraft.core.BlockPos.containing(context.getSource().getPosition())),
+                                                        net.minecraft.core.BlockPos.containing(context.getSource().getPosition())
+                                                                .offset(distance, 0, 0)),
                                                 level.getGameTime()));
                                     }
                                     var payout = com.experiencedbutter.villagetransit.aviation.AviationEconomy

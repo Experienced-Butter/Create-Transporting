@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.29 — 2026-12-05
+
+### Fixed
+
+- `/cvtransit payouttest <distance>` now places the synthetic travellers at the requested distance instead
+  of at the player's own position, so the command actually exercises the payout instead of returning 0.
+
 ## 0.2.28 — 2026-12-05
 
 ### Fixed
