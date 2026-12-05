@@ -179,7 +179,12 @@ public final class SeatNpcs {
         if (villager == null) {
             return;
         }
-        villager.moveTo(world.x, world.y + 0.05, world.z, 0, 0);
+        boolean plot = com.experiencedbutter.villagetransit.config.VTConfig.get().villagersInPlotSpace;
+        if (plot) {
+            villager.moveTo(local.getX() + 0.5, local.getY() + 0.05, local.getZ() + 0.5, 0, 0);
+        } else {
+            villager.moveTo(world.x, world.y + 0.05, world.z, 0, 0);
+        }
         villager.setNoAi(true);
         villager.setSilent(true);
         villager.setInvulnerable(true);
@@ -190,6 +195,10 @@ public final class SeatNpcs {
         villager.getPersistentData().putLong(NPC_LOCAL, local.asLong());
         dress(villager, level, data);
         level.addFreshEntity(villager);
+        if (plot && com.experiencedbutter.villagetransit.aviation.SableBridge.containing(villager).isEmpty()) {
+            // Sable did not take the entity, so plot space would leave it stranded far away.
+            villager.moveTo(world.x, world.y + 0.05, world.z, 0, 0);
+        }
         com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
                 "[aviation] npc spawned seat {} at {}, {}, {}",
                 local.toShortString(), String.format("%.2f", world.x), String.format("%.2f", world.y),

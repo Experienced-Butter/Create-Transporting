@@ -116,6 +116,33 @@ public final class VTCommand {
                                     context.getSource().sendSuccess(() -> Component.literal(message), false);
                                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[aviation] {}", message);
                                     return 1;
+                                })))                .then(Commands.literal("patience")
+                        .then(Commands.argument("value", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 10))
+                                .executes(context -> {
+                                    int value = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "value");
+                                    var level = context.getSource().getLevel();
+                                    var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+                                    int changed = 0;
+                                    for (var entry : data.manifests()) {
+                                        var manifest = entry.getValue();
+                                        for (var seat : manifest.seats().entrySet()) {
+                                            var stack = seat.getValue();
+                                            if (!com.experiencedbutter.villagetransit.passenger.Travellers.isTraveller(stack)) {
+                                                continue;
+                                            }
+                                            var passenger = com.experiencedbutter.villagetransit.passenger.Travellers.data(stack);
+                                            if (passenger != null) {
+                                                seat.setValue(com.experiencedbutter.villagetransit.passenger.Travellers.create(
+                                                        passenger.purpose(), value, passenger.origin(), passenger.bornTick()));
+                                                changed++;
+                                            }
+                                        }
+                                    }
+                                    data.setDirty();
+                                    String message = "patience: set " + changed + " traveller(s) to " + value;
+                                    context.getSource().sendSuccess(() -> Component.literal(message), false);
+                                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[aviation] {}", message);
+                                    return changed;
                                 })))                .then(Commands.literal("passengers")
                         .then(Commands.argument("action", com.mojang.brigadier.arguments.StringArgumentType.word())
                                 .executes(context -> {

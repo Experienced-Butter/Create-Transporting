@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.53 — 2026-12-05
+
+### Added / Fixed
+
+- **Seat villagers can ride with the structure**: `aeronautics.villagersInPlotSpace` (default on) spawns them in plot
+  space so Sable transforms them together with the hull. If Sable does not take the entity, it is moved back to world
+  space and the per-tick follow takes over, so the old behaviour is the automatic fallback.
+- `/cvtransit patience <0-10>` lowers every onboard traveller's patience, which makes them alight at the next stop —
+  the missing piece for verifying an alighting payout.
+
 ## 0.2.52 — 2026-12-05
 
 ### Fixed

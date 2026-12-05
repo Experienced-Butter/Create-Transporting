@@ -157,6 +157,10 @@ public final class AviationSeats {
                 if (target == null) {
                     continue;
                 }
+                if (SableBridge.containing(npc).isPresent()) {
+                    // Sable already carries this villager with the structure; do not fight it.
+                    continue;
+                }
                 double dx = target.x - npc.getX();
                 double dy = target.y + 0.05 - npc.getY();
                 double dz = target.z - npc.getZ();
