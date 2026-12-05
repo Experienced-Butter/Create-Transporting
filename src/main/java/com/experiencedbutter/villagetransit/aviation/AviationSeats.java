@@ -28,8 +28,42 @@ public final class AviationSeats {
     private AviationSeats() {
     }
 
+    /**
+     * Removes seat villagers whose traveller no longer exists (dropped stale seat, broken seat, or a
+     * previously mis-placed spawn). Only entities near a player are inspected, which keeps it cheap.
+     */
+    private static void purgeOrphans(ServerLevel level, VillageTransitData data) {
+        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
+            for (net.minecraft.world.entity.npc.Villager npc : level.getEntitiesOfClass(
+                    net.minecraft.world.entity.npc.Villager.class,
+                    player.getBoundingBox().inflate(96.0),
+                    com.experiencedbutter.villagetransit.train.SeatNpcs::isNpc)) {
+                var tag = npc.getPersistentData();
+                String structure = tag.getString(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_STRUCTURE);
+                if (structure.isBlank()) {
+                    npc.discard();
+                    continue;
+                }
+                UUID id;
+                try {
+                    id = UUID.fromString(structure);
+                } catch (IllegalArgumentException error) {
+                    npc.discard();
+                    continue;
+                }
+                TrainManifest manifest = data.peekManifest(id);
+                BlockPos local = BlockPos.of(tag.getLong(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_LOCAL));
+                var occupied = manifest == null ? null : manifest.seats()
+                        .get(new TrainManifest.SeatKey(0, local, TrainManifest.SeatKey.KIND_SUB_LEVEL));
+                if (occupied == null || !Travellers.isTraveller(occupied)) {
+                    npc.discard();
+                }
+            }
+        }
+    }
     public static void reconcile(ServerLevel level, VillageTransitData data) {
         long now = System.currentTimeMillis();
+        purgeOrphans(level, data);
         // The manifest is the source of truth for occupancy: a seat that never registered itself (or was
         // placed after assembly) still gets its villager this way.
         for (Map.Entry<UUID, TrainManifest> manifestEntry : data.manifests()) {

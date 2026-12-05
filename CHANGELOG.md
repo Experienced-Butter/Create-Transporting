@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.42 — 2026-12-05
+
+### Fixed
+
+- **Orphan seat villagers are removed**: any decorative villager near a player whose seat no longer carries a
+  traveller (dropped, broken or mis-placed) is discarded within two seconds, which clears floating villagers
+  left over from earlier builds and stops the "traveller is no longer here" message on a stale one.
+
 ## 0.2.41 — 2026-12-05
 
 ### Changed
