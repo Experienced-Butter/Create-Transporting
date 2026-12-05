@@ -116,6 +116,30 @@ public final class VTCommand {
                                     context.getSource().sendSuccess(() -> Component.literal(message), false);
                                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[aviation] {}", message);
                                     return 1;
+                                })))                .then(Commands.literal("wallet")
+                        .then(Commands.argument("player", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(context -> {
+                                    String name = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "player");
+                                    var server = context.getSource().getServer();
+                                    java.util.UUID id = null;
+                                    var online = server.getPlayerList().getPlayerByName(name);
+                                    if (online != null) {
+                                        id = online.getUUID();
+                                    } else {
+                                        id = server.getProfileCache().get(name)
+                                                .map(profile -> profile.getId()).orElse(null);
+                                    }
+                                    if (id == null) {
+                                        context.getSource().sendFailure(Component.literal("wallet: unknown player " + name));
+                                        return 0;
+                                    }
+                                    long balance = com.experiencedbutter.villagetransit.data.VillageTransitData
+                                            .get(server).balance(id);
+                                    String message = "wallet: " + name + " (" + id.toString().substring(0, 8)
+                                            + ") balance=" + balance;
+                                    context.getSource().sendSuccess(() -> Component.literal(message), false);
+                                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[econ] {}", message);
+                                    return 1;
                                 })))                .then(Commands.literal("seatrescan").executes(context -> {
                     var level = context.getSource().getLevel();
                     var centre = BlockPos.containing(context.getSource().getPosition());

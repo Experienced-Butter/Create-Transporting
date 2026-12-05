@@ -1,0 +1,60 @@
+package com.experiencedbutter.villagetransit.aviation;
+
+import com.experiencedbutter.villagetransit.data.TrainManifest;
+import com.experiencedbutter.villagetransit.data.VillageTransitData;
+import com.experiencedbutter.villagetransit.passenger.SeatBlockEntity;
+import com.experiencedbutter.villagetransit.passenger.Travellers;
+import com.experiencedbutter.villagetransit.train.SeatNpcs;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Keeps the decorative villagers of sub-level seats in sync with the manifest.
+ *
+ * <p>Docking only reconciles the structure that just arrived, so a seat placed or occupied while the
+ * vehicle sits still would never get its villager. This runs on a slow tick instead and is throttled per
+ * structure.</p>
+ */
+public final class AviationSeats {
+
+    private static final Map<UUID, Long> LAST = new ConcurrentHashMap<>();
+    private static final long INTERVAL_MS = 2_000L;
+
+    private AviationSeats() {
+    }
+
+    public static void reconcile(ServerLevel level, VillageTransitData data) {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<UUID, java.util.Set<BlockPos>> entry : SeatBlockEntity.BY_STRUCTURE.entrySet()) {
+            UUID id = entry.getKey();
+            Long last = LAST.get(id);
+            if (last != null && now - last < INTERVAL_MS) {
+                continue;
+            }
+            LAST.put(id, now);
+            TrainManifest manifest = data.peekManifest(id);
+            Object sub = AviationArrival.find(level, id);
+            if (sub == null) {
+                continue;
+            }
+            for (BlockPos seat : entry.getValue()) {
+                Vec3 world = SableBridge.toWorld(sub, seat).orElse(null);
+                if (world == null) {
+                    continue;
+                }
+                var stack = manifest == null ? null : manifest.seats()
+                        .get(new TrainManifest.SeatKey(0, seat, TrainManifest.SeatKey.KIND_SUB_LEVEL));
+                if (stack != null && Travellers.isTraveller(stack)) {
+                    SeatNpcs.spawnOnSeat(level, world, id, seat, Travellers.data(stack));
+                } else {
+                    SeatNpcs.clearSeat(level, world, seat);
+                }
+            }
+        }
+    }
+}

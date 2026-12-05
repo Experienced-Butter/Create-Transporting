@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.30 — 2026-12-05
+
+### Added / Fixed
+
+- **Seat villagers are reconciled every two seconds** instead of only while a structure is docked, so a
+  seat placed or occupied while the vehicle sits still immediately gets its villager.
+- `/cvtransit wallet <player>` prints a wallet balance through the profile cache, which makes payouts
+  verifiable for offline nameplate owners.
+- Riders on a structure are detected by seat proximity when Sable's containment lookup returns nothing,
+  so the owner/riders split works for players standing on a plot.
+
 ## 0.2.29 — 2026-12-05
 
 ### Fixed

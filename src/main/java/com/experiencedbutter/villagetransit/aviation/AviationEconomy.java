@@ -165,10 +165,25 @@ public final class AviationEconomy {
         if (id == null) {
             return riders;
         }
+        var seats = com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(id);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Object inside = SableBridge.containing(player).orElse(null);
             if (inside != null && SableBridge.uniqueId(inside).filter(id::equals).isPresent()) {
                 riders.add(player);
+                continue;
+            }
+            // Containment is unreliable for players standing on a plot, so fall back to proximity to a seat.
+            Object sub = com.experiencedbutter.villagetransit.aviation.AviationArrival
+                    .find(player.serverLevel(), id);
+            if (sub == null) {
+                continue;
+            }
+            for (net.minecraft.core.BlockPos seat : seats) {
+                var world = SableBridge.toWorld(sub, seat).orElse(null);
+                if (world != null && world.distanceToSqr(player.position()) < 36.0) {
+                    riders.add(player);
+                    break;
+                }
             }
         }
         return riders;
