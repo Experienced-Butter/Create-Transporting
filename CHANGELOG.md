@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.39 — 2026-12-05
+
+### Fixed
+
+- **Decorative villagers can no longer be damaged** by any source: `LivingIncomingDamageEvent` is cancelled
+  for every tagged seat villager, so players, explosions or environment cannot remove them (the traveller
+  they represent lives in the manifest regardless).
+- The sub-level container probe logs at DEBUG instead of INFO, so the server log stays readable.
+
 ## 0.2.38 — 2026-12-05
 
 ### Fixed
