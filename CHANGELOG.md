@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.55 — 2026-12-05
+
+### Added
+
+- **Wallet directory (name → uuid)**: wallets are keyed by uuid and the directory is filled from real logins and from
+  every credit, so `/cvtransit wallet <name>` resolves players on online-mode, offline-mode and multi-source servers
+  (AkiYggdrasil: Mojang + LittleSkin in one server).
+- **Client-only rendering switch**: `aesthetics.renderStructureVillagers` (default on) and
+  `aesthetics.renderSeatedVillagerModel`, registered as a CLIENT config so a dedicated server never loads them.
+
 ## 0.2.54 — 2026-12-05
 
 ### Fixed

@@ -97,6 +97,8 @@ public final class AviationEconomy {
             long each = riderPool / riders.size();
             long remainder = riderPool - each * riders.size();
             for (ServerPlayer rider : riders) {
+                com.experiencedbutter.villagetransit.data.WalletNames.remember(
+                        rider.getGameProfile().getName(), rider.getUUID());
                 long after = data.addBalance(rider.getUUID(), each);
                 if (cfg.logEconomy) {
                     CreateVillageTransit.LOGGER.info("[econ] credit rider {} +{} of {} -> {}",

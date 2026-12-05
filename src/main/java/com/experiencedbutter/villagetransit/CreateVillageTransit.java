@@ -34,6 +34,7 @@ public class CreateVillageTransit {
             // Client-only helper class: referencing it from here keeps client classes out of the
             // dedicated server's class path (the server crashed when this was inlined).
             com.experiencedbutter.villagetransit.client.ClientConfigScreen.register(container);
+            container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, com.experiencedbutter.villagetransit.client.VTClientConfig.SPEC);
         }
         VTConfig.register(container);
 
