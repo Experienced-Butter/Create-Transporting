@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.66 — 2026-12-05  (beta freeze)
+
+### Fixed / Finalised
+
+- Beta freeze: no further feature work on the aviation line; only bug fixes from here on.
+- Dead seat-spawn call sites are inert (the method returns immediately while `aeronautics.spawnSeatVillagers` is false);
+  they are documented in `ARCHIVE.md` instead of being deleted at freeze time, to keep the release diff reviewable.
+- Release notes for the beta are published as `release-materials/RELEASE-0.2.66.md`.
+
 ## 0.2.65 — 2026-12-05
 
 ### Added

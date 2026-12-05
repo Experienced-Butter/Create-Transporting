@@ -74,16 +74,7 @@ public final class AviationDocking {
                     var seatWorld = SableBridge.worldNearPlayers(live, seatEntry.getKey().local(), level).orElse(null);
                     if (seatWorld == null) {
                         continue;
-                    }
-                    if (com.experiencedbutter.villagetransit.passenger.Travellers.isTraveller(stack)) {
-                        com.experiencedbutter.villagetransit.train.SeatNpcs.spawnOnSeat(level, seatWorld,
-                                subLevel, seatEntry.getKey().local(),
-                                com.experiencedbutter.villagetransit.passenger.Travellers.data(stack));
-                    } else {
-                        com.experiencedbutter.villagetransit.train.SeatNpcs.clearSeat(level, seatWorld,
-                                seatEntry.getKey().local());
-                    }
-                }
+                    }                }
             }
             boolean log = VTConfig.get().logTransfers;
             if (log) {

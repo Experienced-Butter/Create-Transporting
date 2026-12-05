@@ -97,12 +97,7 @@ public final class AviationArrival {
         var world = SableBridge.worldNearPlayers(subLevel, BlockPos.ZERO, level).orElse(null);
         for (TrainManifest.SeatKey seat : seats) {
             ItemStack stack = manifest.seats().get(seat);
-            var seatWorld = SableBridge.worldNearPlayers(subLevel, seat.local(), level).orElse(null);
-            if (stack != null && Travellers.isTraveller(stack) && seatWorld != null) {
-                com.experiencedbutter.villagetransit.train.SeatNpcs.spawnOnSeat(level, seatWorld,
-                        structureId, seat.local(), Travellers.data(stack));
-            }
-        }
+            var seatWorld = SableBridge.worldNearPlayers(subLevel, seat.local(), level).orElse(null);        }
         data.setDirty();
         if (VTConfig.get().logTransfers) {
             CreateVillageTransit.LOGGER.info("[aviation] transfer structure {} at {} -> alighted {} boarded {} onboard {} waiting {}",

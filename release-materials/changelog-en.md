@@ -1,5 +1,361 @@
 # Changelog
 
+## 0.2.66 — 2026-12-05  (beta freeze)
+
+### Fixed / Finalised
+
+- Beta freeze: no further feature work on the aviation line; only bug fixes from here on.
+- Dead seat-spawn call sites are inert (the method returns immediately while `aeronautics.spawnSeatVillagers` is false);
+  they are documented in `ARCHIVE.md` instead of being deleted at freeze time, to keep the release diff reviewable.
+- Release notes for the beta are published as `release-materials/RELEASE-0.2.66.md`.
+
+## 0.2.65 — 2026-12-05
+
+### Added
+
+- **Softer route fatigue for aviation**: the shared route fatigue now applies at
+  `aeronautics.routeFatigueScale` (default **0.4**, trains use 1.0), so repeated identical flights lose value more gently
+  than the same route by rail. Every arrival registers the route, which is what makes the effect accumulate.
+
+## 0.2.64 — 2026-12-05
+
+### Changed (balance defaults)
+
+- `classification.groundPremium` default **1.25**: cars, boats and ground-effect craft get a real bonus so they are not
+  strictly worse than trains and aircraft.
+- `aeronautics.hourlyCapPerStructure` default **20000** instead of unlimited, which closes the "shuttle between two
+  adjacent stations" money loop. No riders on board still pays the owner 100%, by design: automated routes are the point.
+
+### Improved
+
+- The wallet name directory is persisted in the world data, so `/cvtransit wallet <name>` also resolves offline players
+  after a restart (it used to be rebuilt only by logins and credits).
+- Dropped the per-tick seat villager follow pass; travellers are drawn by the seat block entity, so nothing needs to
+  follow anything.
+
+## 0.2.63 — 2026-12-05
+
+### Changed
+
+- Payout log lines read `[aviation] payout class=ground|aircraft total … owner … riders …` so the vehicle class is
+  visible at a glance.
+
+## 0.2.62 — 2026-12-05
+
+### Removed
+
+- Retired the snapshot rendering channel (`structure_seats` payload, client cache, level-stage renderer) and the server
+  sync pass that fed it. Travellers are drawn by `SeatBlockEntityRenderer` only, so the network cost and the duplicated
+  rendering path are gone. Documented in `ARCHIVE.md`.
+
+## 0.2.61 — 2026-12-05
+
+### Added
+
+- **Vehicle class detection**: while travelling between stations each structure samples how high it sits above the nearest
+  supporting block (fluids count as support). At or below `classification.aircraftThreshold` (default 30) it is a
+  car/boat/ground-effect vehicle and earns `classification.groundPremium` (default 1.0, no speed bonus); above it it is an
+  aircraft and earns the aviation premium plus the speed bonus. Arrivals log
+  `[aviation] class=aircraft|ground clearance=… (threshold …)`.
+- `ARCHIVE.md` documents every retired implementation and why it was replaced.
+
+## 0.2.60 — 2026-12-05
+
+### Fixed
+
+- **Leftover invisible hitboxes**: with `aeronautics.spawnSeatVillagers = false` every legacy seat villager entity is now
+  discarded instead of being kept for a traveller that is drawn by the seat block entity. Train seat villagers are
+  untouched (they carry no structure tag).
+
+## 0.2.59 — 2026-12-05
+
+### Added
+
+- **Travellers are drawn by the seat itself** (`SeatBlockEntityRenderer`): the seat block entity stores the passenger's
+  appearance (synced through the normal block entity update packet) and a client renderer draws a villager model in the
+  seat's own coordinate space. Because it renders where the seat is, it moves with the structure natively — no entity, no
+  following, no lag, and nothing that can be killed or counted by the village census.
+- The old snapshot-based client renderer is retired (kept but disabled).
+
+## 0.2.58 — 2026-12-05
+
+### Fixed
+
+- **Seat snapshots are sent four times per second** (was once), and the client now eases each drawn villager toward the
+  newest position every tick instead of snapping — dragging a structure shows continuous motion.
+- **Heads no longer shake**: the rendered villager gets a fixed yaw, head yaw and body rotation each frame.
+
+## 0.2.57 — 2026-12-05
+
+### Added
+
+- **Client-side seat rendering**: the server pushes `structure_seats` snapshots and the client draws the travellers with
+  `EntityRenderDispatcher` at the same pose the hull is drawn with, so passengers follow a dragged structure without
+  lag. Controlled by `aesthetics.renderStructureVillagers`.
+- `aeronautics.spawnSeatVillagers` (default **off**): real villager entities on sub-level seats are no longer needed and
+  only kept for compatibility with packs that want them.
+
+### Compatibility notes
+
+- Existing worlds keep working: the ledger is add-only (`DataVersion = 1`), missing keys read as defaults, and unknown
+  keys are ignored on load. NeoForge appends new config entries to an existing file instead of rewriting it.
+
+## 0.2.56 — 2026-12-05
+
+### Added (work in progress)
+
+- Network payload `structure_seats` and the client-side `ClientSeatCache`, the transport layer for the upcoming
+  client-side seat renderer. Nothing draws yet; the sender and renderer land in the next step.
+
+## 0.2.55 — 2026-12-05
+
+### Added
+
+- **Wallet directory (name → uuid)**: wallets are keyed by uuid and the directory is filled from real logins and from
+  every credit, so `/cvtransit wallet <name>` resolves players on online-mode, offline-mode and multi-source servers
+  (AkiYggdrasil: Mojang + LittleSkin in one server).
+- **Client-only rendering switch**: `aesthetics.renderStructureVillagers` (default on) and
+  `aesthetics.renderSeatedVillagerModel`, registered as a CLIENT config so a dedicated server never loads them.
+
+## 0.2.54 — 2026-12-05
+
+### Fixed
+
+- **No more trailing villagers while a structure is dragged**: any detected motion hides its seat villagers for
+  800 ms after the structure last moved, so they simply reappear on the seats once it settles instead of chasing the
+  server pose (which always lags the client's prediction).
+
+## 0.2.53 — 2026-12-05
+
+### Added / Fixed
+
+- **Seat villagers can ride with the structure**: `aeronautics.villagersInPlotSpace` (default on) spawns them in plot
+  space so Sable transforms them together with the hull. If Sable does not take the entity, it is moved back to world
+  space and the per-tick follow takes over, so the old behaviour is the automatic fallback.
+- `/cvtransit patience <0-10>` lowers every onboard traveller's patience, which makes them alight at the next stop —
+  the missing piece for verifying an alighting payout.
+
+## 0.2.52 — 2026-12-05
+
+### Fixed
+
+- **Travellers were released to the village while the structure was merely unloaded** (server restart, nobody nearby):
+  the "vanished structure" timer no longer runs when no player is online, and the grace period is ten minutes instead
+  of one, so a reload cannot be mistaken for a destroyed vehicle.
+
+## 0.2.51 — 2026-12-05
+
+### Fixed
+
+- **Villagers no longer streak through the sky while a structure is dragged**: when the seat moves more than two
+  blocks between ticks the villager is hidden (the server pose lags the client prediction) and becomes visible
+  again once the structure settles.
+- Payouts log `[aviation] riders check: seats=N found=M` so a missing rider share can be diagnosed from the log.
+
+## 0.2.50 — 2026-12-05
+
+### Fixed
+
+- **Rider share was never paid**: a player sitting on the structure reports plot coordinates, so the distance test
+  against world-space seats never matched and every payout went 100% to the owner. Both coordinate spaces are
+  compared now, so `riders=N` and the 60/40 split work as designed.
+- **Villagers follow every tick with interpolated movement** (`setPos` + matching delta + `hurtMarked`) instead of
+  stepping every other tick, which removed the visible lag and the "running through the sky" artefact.
+
+## 0.2.49 — 2026-12-05
+
+### Fixed
+
+- **Decorative villagers follow a structure while it is being pushed around**: they are ordinary world entities, so
+  Sable does not carry them. A per-odd-tick pass now teleports each seat villager onto its (pose-mapped) seat, which
+  removes the "stays behind, then snaps once" behaviour. Sub-level lookups are cached per pass to keep it cheap.
+
+## 0.2.48 — 2026-12-05
+
+### Fixed
+
+- **Train seat villagers disappeared**: the aerial orphan purge treated any tagged villager without a structure id
+  as stale, which matched every Create train passenger. Villagers without a structure tag are now left to the
+  train reconciler.
+
+## 0.2.47 — 2026-12-05
+
+### Added (P5)
+
+- Merges are reported as `[merge] appeared=1 vanished=N` and every structure id records when it was first seen,
+  which is what the "older name wins" rule needs when two named structures are joined.
+
+## 0.2.46 — 2026-12-05
+
+### Added (P5)
+
+- **Passenger mode per structure**: `/cvtransit passengers <list|pause|resume|clear>`.
+  `pause` stops boarding and alighting (useful while rebuilding), `resume` restores it, and `clear` sends every
+  traveller back to the nearest village waiting list with no penalty and no payout.
+
+## 0.2.45 — 2026-12-05
+
+### Added (P5)
+
+- **Main-half election and nameplate inheritance**: `aeronautics.split.mainRule`
+  (`KEEP_UUID → HAS_NAME → MORE_BLOCKS → HAS_CONNECTOR → ORIGIN_ORDER`) decides which half keeps the name, and
+  `aeronautics.split.inheritNameMinutes` (default 5) lets the other halves show the old name temporarily before
+  it is cleared. Logged as `[split] <id> main=… name=… inherited=N`.
+
+## 0.2.44 — 2026-12-05
+
+### Added (P5)
+
+- **Split / merge detection**: Sable has no split event and hands out fresh structure ids, so the live id set is
+  snapshotted every second. When ids disappear while new ones appear, travellers are transferred to the new
+  structure wherever their seat positions still exist, and anything unplaceable returns to the nearest village
+  waiting list. Nothing is duplicated or lost; logged as
+  `[split] appeared=N vanished=M` and `[split] <id> -> transferred=X returned=Y`.
+
+## 0.2.43 — 2026-12-05
+
+### Added
+
+- **Full-cycle speed bonus is live**: the payout multiplies by `1 + aerial speedFactor` computed from the time
+  between undock and the next arrival (`aeronautics.speedBonus`, default 0.6), and logs
+  `[aviation] speed bonus x1.23 over 1200 blocks` when it applies.
+- **Vanished structures release their travellers**: if a structure id disappears (split, merged away, deleted)
+  for more than a minute, the travellers it carried return to the waiting list of the nearest lamp village
+  instead of being stranded (`[aviation] structure … vanished: returned N traveller(s) …`).
+
+## 0.2.42 — 2026-12-05
+
+### Fixed
+
+- **Orphan seat villagers are removed**: any decorative villager near a player whose seat no longer carries a
+  traveller (dropped, broken or mis-placed) is discarded within two seconds, which clears floating villagers
+  left over from earlier builds and stops the "traveller is no longer here" message on a stale one.
+
+## 0.2.41 — 2026-12-05
+
+### Changed
+
+- `/cvtransit diag` also lists every seat villager with its world position and the seat position it carries,
+  which makes a floating villager traceable to a specific coordinate mismatch.
+
+## 0.2.40 — 2026-12-05
+
+### Fixed
+
+- **Lamp connector binding now survives restarts**: `LampRecord.load` read `ConnPos` inside the
+  `StationDim` branch, so a lamp bound only to a docking connector lost that binding on every reload and
+  the docked-structure pipeline never ran.
+
+## 0.2.39 — 2026-12-05
+
+### Fixed
+
+- **Decorative villagers can no longer be damaged** by any source: `LivingIncomingDamageEvent` is cancelled
+  for every tagged seat villager, so players, explosions or environment cannot remove them (the traveller
+  they represent lives in the manifest regardless).
+- The sub-level container probe logs at DEBUG instead of INFO, so the server log stays readable.
+
+## 0.2.38 — 2026-12-05
+
+### Fixed
+
+- **Travellers parked on seats that no longer exist** (broken or replaced seats) produced villagers standing in
+  empty space and kept real seats empty. The reconciler now drops any manifest seat position that is not in
+  the live registry (`[aviation] dropped N traveller(s) …`), which frees the slot for the next boarding pass.
+
+## 0.2.37 — 2026-12-05
+
+### Added / Fixed
+
+- Seat world positions are now resolved by picking whichever candidate (raw plot position or the pose
+  mapping) lies closer to a nearby player, because a seat block entity can report either space and one
+  guess is always wrong. This is what put villagers in the void.
+- Seat occupancy lookup also tries the block entity's own position, so a traveller cannot be "missing"
+  while the seat is occupied.
+- Decorative villagers are healed and remain invulnerable after spawning.
+- `/cvtransit diag` prints registry seats, their resolved world positions and the manifest seat keys.
+
+## 0.2.36 — 2026-12-05
+
+### Fixed
+
+- **Seats placed after assembly now join the registry**: containment cannot resolve a block inside a plot,
+  so registration falls back to "which plot owns this chunk" (`structureAt`), and only accepts the answer
+  when exactly one structure claims it. Empty seats therefore become available for boarding instead of
+  being invisible to the manifest.
+
+## 0.2.35 — 2026-12-05
+
+### Fixed
+
+- **Villagers are reconciled from the manifest**, not only from the seat registry: a seat that never
+  registered itself (for example one placed after the structure was assembled) still shows its traveller
+  within two seconds, because occupancy is read from the manifest and positioned through `toWorld`.
+
+## 0.2.34 — 2026-12-05
+
+### Changed
+
+- `/cvtransit seatrescan` now also reports `onboard=N` next to the seat and traveller counts, which makes
+  "seat registered but empty" distinguishable from "no waiting travellers".
+
+## 0.2.33 — 2026-12-05
+
+### Added
+
+- **Boarding continues while docked**: every five seconds a docked structure tops up empty seats from the
+  village's waiting list, so a seat placed (or freed) after arrival is filled without another trip.
+  Logged as `[aviation] boarding while docked: +N onboard M waiting W`.
+
+## 0.2.32 — 2026-12-05
+
+### Changed
+
+- Aviation payouts log every wallet credit (`[econ] credit owner/rider …`) so the owner/riders split can be
+  verified from the log instead of inferring it from wallet reads.
+
+## 0.2.31 — 2026-12-05
+
+### Fixed
+
+- **Breaking a seat now frees it**: the block entity removes the manifest entry, discards its decorative
+  villager and marks the data dirty — but only when the block is really gone, because `setRemoved` also
+  runs on chunk unload where the traveller must survive. Placing a new seat at the same spot therefore
+  starts empty instead of showing the previous traveller.
+
+## 0.2.30 — 2026-12-05
+
+### Added / Fixed
+
+- **Seat villagers are reconciled every two seconds** instead of only while a structure is docked, so a
+  seat placed or occupied while the vehicle sits still immediately gets its villager.
+- `/cvtransit wallet <player>` prints a wallet balance through the profile cache, which makes payouts
+  verifiable for offline nameplate owners.
+- Riders on a structure are detected by seat proximity when Sable's containment lookup returns nothing,
+  so the owner/riders split works for players standing on a plot.
+
+## 0.2.29 — 2026-12-05
+
+### Fixed
+
+- `/cvtransit payouttest <distance>` now places the synthetic travellers at the requested distance instead
+  of at the player's own position, so the command actually exercises the payout instead of returning 0.
+
+## 0.2.28 — 2026-12-05
+
+### Fixed
+
+- Existing seat villagers are **repositioned onto their seat** instead of being left where an earlier
+  version parked them, so every occupied seat shows exactly one villager at the right block.
+
+## 0.2.27 — 2026-12-05
+
+### Fixed
+
+- **Only every second seat showed a villager**: the dedupe test asked "is any seat villager within 1.2 blocks",
+  and adjacent seats are one block apart, so half the seats were skipped. Villagers are now matched by
+  their structure id + seat position, and each spawn logs `[aviation] npc spawned seat … at x, y, z`.
+
 ## 0.2.26 — 2026-12-05
 
 ### Fixed
