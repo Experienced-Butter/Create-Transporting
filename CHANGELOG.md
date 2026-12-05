@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.67 — 2026-12-05
+
+### Fixed
+
+- **Log spam**: the sub-level container probe printed `[sable] container=… size=…` at INFO on every lookup (several times
+  per second), flooding the console. It is now DEBUG, and the split watcher skips its snapshot entirely while no player is
+  online.
+
 ## 0.2.66 — 2026-12-05  (beta freeze)
 
 ### Fixed / Finalised

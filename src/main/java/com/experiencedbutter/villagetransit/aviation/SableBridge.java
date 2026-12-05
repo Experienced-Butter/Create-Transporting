@@ -87,7 +87,7 @@ public final class SableBridge {
             }
             Method all = container.getClass().getMethod("getAllSubLevels");
             java.util.List<?> list = (java.util.List<?>) all.invoke(container);
-            AviationCompat.LOGGER.info("[sable] container={} size={}", container.getClass().getSimpleName(),
+            AviationCompat.LOGGER.debug("[sable] container={} size={}", container.getClass().getSimpleName(),
                     list == null ? -1 : list.size());
             return list == null ? java.util.List.of() : new java.util.ArrayList<>(list);
         } catch (Throwable error) {

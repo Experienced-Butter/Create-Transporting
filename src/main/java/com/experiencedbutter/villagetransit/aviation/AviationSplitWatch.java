@@ -46,6 +46,9 @@ public final class AviationSplitWatch {
     }
 
     public static void poll(ServerLevel level, VillageTransitData data) {
+        if (level.players().isEmpty()) {
+            return;
+        }
         Map<UUID, Snapshot> live = new HashMap<>();
         Map<UUID, Object> liveObjects = new HashMap<>();
         for (Object sub : SableBridge.allSubLevels(level)) {
