@@ -56,9 +56,12 @@ public final class AviationEconomy {
         }
         UUID structureId = SableBridge.uniqueId(subLevel).orElse(null);
         double averageDistance = count == 0 ? 0.0 : distanceSum / count;
-        double factor = speedFactor(structureId, server.overworld().getGameTime(), averageDistance,
-                cfg.aviationSpeedBonus);
-        long total = Math.round(gross * cfg.aviationPremium * factor);
+        boolean aircraft = AviationTrack.isAircraft(structureId, cfg.aircraftThreshold);
+        double premium = aircraft ? cfg.aviationPremium : cfg.groundPremium;
+        double factor = aircraft
+                ? speedFactor(structureId, server.overworld().getGameTime(), averageDistance, cfg.aviationSpeedBonus)
+                : 1.0;
+        long total = Math.round(gross * premium * factor);
         if (cfg.logEconomy && factor > 1.0) {
             CreateVillageTransit.LOGGER.info("[aviation] speed bonus x{} over {} blocks", String.format("%.2f", factor),
                     String.format("%.0f", averageDistance));
@@ -110,7 +113,7 @@ public final class AviationEconomy {
             }
         }
         if (cfg.logEconomy) {
-            CreateVillageTransit.LOGGER.info("[aviation] payout total {} owner {} riders {} ({})",
+            CreateVillageTransit.LOGGER.info("[aviation] payout total {} ({}) owner {} riders {} ({})", String.valueOf(aircraft).replace("true", "aircraft").replace("false", "ground"),
                     total, owner == null ? "-" : owner.getGameProfile().getName(), riderPool, riders.size());
         }
         return new Payout(total, ownerShare, riderPool, ownerId, riders.size());

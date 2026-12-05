@@ -205,6 +205,27 @@ public final class AviationSeats {
             }
         }
     }
+    /** Samples how high each travelling structure sits above its support, for car/boat vs aircraft classification. */
+    public static void sampleClearance(ServerLevel level, VillageTransitData data) {
+        for (Object sub : SableBridge.allSubLevels(level)) {
+            UUID id = SableBridge.uniqueId(sub).orElse(null);
+            if (id == null) {
+                continue;
+            }
+            var manifest = data.peekManifest(id);
+            if (manifest == null || manifest.isEmpty()) {
+                continue;
+            }
+            var seats = SeatBlockEntity.seatsOf(id);
+            if (seats.isEmpty()) {
+                continue;
+            }
+            var seatWorld = SableBridge.worldNearPlayers(sub, seats.iterator().next(), level).orElse(null);
+            if (seatWorld != null) {
+                AviationTrack.remember(id, AviationTrack.clearance(level, seatWorld));
+            }
+        }
+    }
     public static void syncSeats(ServerLevel level, VillageTransitData data) {
         if (level.players().isEmpty()) {
             return;

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.61 — 2026-12-05
+
+### Added
+
+- **Vehicle class detection**: while travelling between stations each structure samples how high it sits above the nearest
+  supporting block (fluids count as support). At or below `classification.aircraftThreshold` (default 30) it is a
+  car/boat/ground-effect vehicle and earns `classification.groundPremium` (default 1.0, no speed bonus); above it it is an
+  aircraft and earns the aviation premium plus the speed bonus. Arrivals log
+  `[aviation] class=aircraft|ground clearance=… (threshold …)`.
+- `ARCHIVE.md` documents every retired implementation and why it was replaced.
+
 ## 0.2.60 — 2026-12-05
 
 ### Fixed

@@ -85,7 +85,13 @@ public final class AviationArrival {
         }
 
         if (!gotOff.isEmpty()) {
+            boolean aircraft = AviationTrack.isAircraft(structureId, VTConfig.get().aircraftThreshold);
+            CreateVillageTransit.LOGGER.info("[aviation] class={} clearance={} (threshold {})",
+                    aircraft ? "aircraft" : "ground",
+                    String.format("%.1f", AviationTrack.maxClearance(structureId)),
+                    VTConfig.get().aircraftThreshold);
             AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff);
+            AviationTrack.reset(structureId);
         }
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
         var world = SableBridge.worldNearPlayers(subLevel, BlockPos.ZERO, level).orElse(null);

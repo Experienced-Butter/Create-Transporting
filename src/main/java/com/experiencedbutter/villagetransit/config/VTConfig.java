@@ -60,7 +60,12 @@ public final class VTConfig {
             .comment("Maximum extra multiplier from a fast full-cycle flight (0 disables the speed bonus).")
             .defineInRange("aeronautics.speedBonus", 0.6, 0.0, 5.0);    private static final ModConfigSpec.BooleanValue VILLAGERS_IN_PLOT = B
             .comment("Spawn seat villagers in plot space so Sable carries them with the structure (turn off to fall back to world space + per-tick follow).")
-            .define("aeronautics.villagersInPlotSpace", true);    private static final ModConfigSpec.BooleanValue SPAWN_SEAT_VILLAGERS = B
+            .define("aeronautics.villagersInPlotSpace", true);    private static final ModConfigSpec.IntValue AIRCRAFT_THRESHOLD = B
+            .comment("Clearance (blocks above the nearest supporting block, fluids included) above which a structure is treated as an aircraft instead of a car/boat.")
+            .defineInRange("classification.aircraftThreshold", 30, 1, 512);
+    private static final ModConfigSpec.DoubleValue GROUND_PREMIUM = B
+            .comment("Payout multiplier for cars, boats and ground-effect vehicles (they must not earn the flight premium).")
+            .defineInRange("classification.groundPremium", 1.0, 0.0, 10.0);    private static final ModConfigSpec.BooleanValue SPAWN_SEAT_VILLAGERS = B
             .comment("Spawn real villager entities on sub-level seats. Off by default: the client draws them instead, which does not lag behind the hull.")
             .define("aeronautics.spawnSeatVillagers", false);    private static final ModConfigSpec.IntValue AVIATION_HOURLY_CAP = B
             .comment("Per-structure aviation payout cap per hour, in cents. 0 = unlimited (independent of the train cap).")
@@ -307,6 +312,8 @@ public final class VTConfig {
         public final int aviationHourlyCap;
         public final boolean villagersInPlotSpace;
         public final boolean spawnSeatVillagers;
+        public final int aircraftThreshold;
+        public final double groundPremium;
         public final double aviationSpeedBonus;
         public final java.util.List<String> aviationMainRule;
         public final int aviationInheritNameMinutes;
@@ -395,6 +402,8 @@ public final class VTConfig {
             aviationHourlyCap = 0;
             villagersInPlotSpace = true;
             spawnSeatVillagers = false;
+            aircraftThreshold = 30;
+            groundPremium = 1.0;
             aviationSpeedBonus = 0.6;
             aviationMainRule = java.util.List.of("KEEP_UUID", "HAS_NAME", "MORE_BLOCKS", "HAS_CONNECTOR", "ORIGIN_ORDER");
             aviationInheritNameMinutes = 5;
@@ -484,6 +493,8 @@ public final class VTConfig {
             aviationHourlyCap = AVIATION_HOURLY_CAP.get();
             villagersInPlotSpace = VILLAGERS_IN_PLOT.get();
             spawnSeatVillagers = SPAWN_SEAT_VILLAGERS.get();
+            aircraftThreshold = AIRCRAFT_THRESHOLD.get();
+            groundPremium = GROUND_PREMIUM.get();
             aviationSpeedBonus = AVIATION_SPEED_BONUS.get();
             aviationMainRule = java.util.List.copyOf(AVIATION_MAIN_RULE.get());
             aviationInheritNameMinutes = AVIATION_INHERIT_NAME.get();
