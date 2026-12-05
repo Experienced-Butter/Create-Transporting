@@ -43,6 +43,11 @@ public class SeatBlockEntity extends BlockEntity {
             return;
         }
         Object subLevel = SableBridge.containing(this).orElse(null);
+        if (subLevel == null && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            // Blocks inside a plot are not resolvable through containment; fall back to the plot that
+            // owns this chunk, which is how a seat placed after assembly joins the registry.
+            subLevel = SableBridge.structureAt(serverLevel, worldPosition).orElse(null);
+        }
         if (subLevel == null) {
             return;
         }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.36 — 2026-12-05
+
+### Fixed
+
+- **Seats placed after assembly now join the registry**: containment cannot resolve a block inside a plot,
+  so registration falls back to "which plot owns this chunk" (`structureAt`), and only accepts the answer
+  when exactly one structure claims it. Empty seats therefore become available for boarding instead of
+  being invisible to the manifest.
+
 ## 0.2.35 — 2026-12-05
 
 ### Fixed

@@ -267,6 +267,40 @@ public final class SableBridge {
             return Optional.empty();
         }
     }
+    /**
+     * Finds the structure that owns a block position by asking each sub-level's plot whether it contains
+     * that chunk. Returns a value only when exactly one structure claims it, so a shared plot region can
+     * never be guessed wrong.
+     */
+    public static Optional<Object> structureAt(net.minecraft.server.level.ServerLevel level,
+                                               net.minecraft.core.BlockPos pos) {
+        if (!ready || level == null) {
+            return Optional.empty();
+        }
+        try {
+            var chunk = new net.minecraft.world.level.ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
+            Object match = null;
+            for (Object sub : allSubLevels(level)) {
+                Object plot = sub.getClass().getMethod("getPlot").invoke(sub);
+                if (plot == null) {
+                    continue;
+                }
+                Object contains = plot.getClass()
+                        .getMethod("contains", net.minecraft.world.level.ChunkPos.class)
+                        .invoke(plot, chunk);
+                if (Boolean.TRUE.equals(contains)) {
+                    if (match != null) {
+                        return Optional.empty();
+                    }
+                    match = sub;
+                }
+            }
+            return Optional.ofNullable(match);
+        } catch (Throwable error) {
+            AviationCompat.LOGGER.warn("[sable] structureAt failed: {}", error.toString());
+            return Optional.empty();
+        }
+    }
     /** World-space centre of the sub-level origin, best effort (used for distance display). */
     public static Optional<Object> logicalPose(Object subLevel) {
         if (!ready || subLevel == null) {
