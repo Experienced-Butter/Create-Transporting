@@ -96,6 +96,7 @@ public final class VillageTransitService {
             com.experiencedbutter.villagetransit.aviation.AviationDocking.poll(server, data);
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
                 com.experiencedbutter.villagetransit.aviation.AviationSeats.reconcile(level, data);
+                com.experiencedbutter.villagetransit.aviation.AviationSplitWatch.poll(level, data);
             }
         }
         if (dirty) {

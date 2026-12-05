@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.44 — 2026-12-05
+
+### Added (P5)
+
+- **Split / merge detection**: Sable has no split event and hands out fresh structure ids, so the live id set is
+  snapshotted every second. When ids disappear while new ones appear, travellers are transferred to the new
+  structure wherever their seat positions still exist, and anything unplaceable returns to the nearest village
+  waiting list. Nothing is duplicated or lost; logged as
+  `[split] appeared=N vanished=M` and `[split] <id> -> transferred=X returned=Y`.
+
 ## 0.2.43 — 2026-12-05
 
 ### Added
