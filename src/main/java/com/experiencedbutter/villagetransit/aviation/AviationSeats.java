@@ -156,7 +156,19 @@ public final class AviationSeats {
                 double dx = target.x - npc.getX();
                 double dy = target.y + 0.05 - npc.getY();
                 double dz = target.z - npc.getZ();
-                if (dx * dx + dy * dy + dz * dz > 0.0025) {
+                double jump = dx * dx + dy * dy + dz * dz;
+                if (jump > 4.0) {
+                    // The structure is being pushed: the server pose lags the client's prediction, so anything we
+                    // send here trails behind. Hide the villager until it settles instead of drawing a streak.
+                    if (!npc.isInvisible()) {
+                        npc.setInvisible(true);
+                    }
+                    continue;
+                }
+                if (npc.isInvisible()) {
+                    npc.setInvisible(false);
+                }
+                if (jump > 0.0025) {
                     // Move with a velocity so the client interpolates instead of seeing a hard teleport.
                     npc.setPos(target.x, target.y + 0.05, target.z);
                     npc.setDeltaMovement(dx, dy, dz);

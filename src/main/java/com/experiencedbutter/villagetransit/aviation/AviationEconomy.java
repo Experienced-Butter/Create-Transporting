@@ -69,6 +69,10 @@ public final class AviationEconomy {
         UUID ownerId = ownerFor(server, subLevel);
         ServerPlayer owner = ownerId == null ? null : server.getPlayerList().getPlayer(ownerId);
         List<ServerPlayer> riders = ridersOn(server, subLevel);
+        if (cfg.logEconomy) {
+            CreateVillageTransit.LOGGER.info("[aviation] riders check: seats={} found={}",
+                    com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(SableBridge.uniqueId(subLevel).orElse(null)).size(), riders.size());
+        }
 
         if (ownerId == null && cfg.aviationRequireName) {
             if (cfg.logEconomy) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.51 — 2026-12-05
+
+### Fixed
+
+- **Villagers no longer streak through the sky while a structure is dragged**: when the seat moves more than two
+  blocks between ticks the villager is hidden (the server pose lags the client prediction) and becomes visible
+  again once the structure settles.
+- Payouts log `[aviation] riders check: seats=N found=M` so a missing rider share can be diagnosed from the log.
+
 ## 0.2.50 — 2026-12-05
 
 ### Fixed
