@@ -329,6 +329,19 @@ public final class SableBridge {
         }
         return Optional.of(rawWins ? raw : mapped);
     }
+    /** Assigns the nameplate shown on a structure; an empty string clears it. */
+    public static boolean setName(Object subLevel, String name) {
+        if (!ready || subLevel == null) {
+            return false;
+        }
+        try {
+            subLevel.getClass().getMethod("setName", String.class).invoke(subLevel, name);
+            return true;
+        } catch (Throwable error) {
+            AviationCompat.LOGGER.warn("[sable] setName failed: {}", error.toString());
+            return false;
+        }
+    }
     /** World-space centre of the sub-level origin, best effort (used for distance display). */
     public static Optional<Object> logicalPose(Object subLevel) {
         if (!ready || subLevel == null) {

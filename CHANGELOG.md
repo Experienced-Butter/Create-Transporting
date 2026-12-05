@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.45 — 2026-12-05
+
+### Added (P5)
+
+- **Main-half election and nameplate inheritance**: `aeronautics.split.mainRule`
+  (`KEEP_UUID → HAS_NAME → MORE_BLOCKS → HAS_CONNECTOR → ORIGIN_ORDER`) decides which half keeps the name, and
+  `aeronautics.split.inheritNameMinutes` (default 5) lets the other halves show the old name temporarily before
+  it is cleared. Logged as `[split] <id> main=… name=… inherited=N`.
+
 ## 0.2.44 — 2026-12-05
 
 ### Added (P5)

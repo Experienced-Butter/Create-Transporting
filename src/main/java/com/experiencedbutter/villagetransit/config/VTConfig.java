@@ -49,7 +49,14 @@ public final class VTConfig {
     private static final ModConfigSpec.IntValue AVIATION_FREE_DISTANCE = B
             .comment("No aviation payout for trips at or below this distance (blocks).")
             .defineInRange("aeronautics.freeDistance", 256, 0, 10000);
-    private static final ModConfigSpec.DoubleValue AVIATION_SPEED_BONUS = B
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> AVIATION_MAIN_RULE = B
+            .comment("Order of rules deciding which half keeps the nameplate after a split.")
+            .defineListAllowEmpty("aeronautics.split.mainRule",
+                    java.util.List.of("KEEP_UUID", "HAS_NAME", "MORE_BLOCKS", "HAS_CONNECTOR", "ORIGIN_ORDER"),
+                    () -> "HAS_NAME", value -> value instanceof String);
+    private static final ModConfigSpec.IntValue AVIATION_INHERIT_NAME = B
+            .comment("Minutes a non-main half keeps the old nameplate (0 disables inheritance).")
+            .defineInRange("aeronautics.split.inheritNameMinutes", 5, 0, 1440);    private static final ModConfigSpec.DoubleValue AVIATION_SPEED_BONUS = B
             .comment("Maximum extra multiplier from a fast full-cycle flight (0 disables the speed bonus).")
             .defineInRange("aeronautics.speedBonus", 0.6, 0.0, 5.0);    private static final ModConfigSpec.IntValue AVIATION_HOURLY_CAP = B
             .comment("Per-structure aviation payout cap per hour, in cents. 0 = unlimited (independent of the train cap).")
@@ -295,6 +302,8 @@ public final class VTConfig {
         public final boolean aviationRequireName;
         public final int aviationHourlyCap;
         public final double aviationSpeedBonus;
+        public final java.util.List<String> aviationMainRule;
+        public final int aviationInheritNameMinutes;
         public final int censusRetryTicks;
         public final int censusRetryMaxTicks;
         public final int staleTimeoutMinutes;
@@ -379,6 +388,8 @@ public final class VTConfig {
             aviationRequireName = true;
             aviationHourlyCap = 0;
             aviationSpeedBonus = 0.6;
+            aviationMainRule = java.util.List.of("KEEP_UUID", "HAS_NAME", "MORE_BLOCKS", "HAS_CONNECTOR", "ORIGIN_ORDER");
+            aviationInheritNameMinutes = 5;
             censusRetryTicks = 200;
             censusRetryMaxTicks = 1200;
             staleTimeoutMinutes = 30;
@@ -464,6 +475,8 @@ public final class VTConfig {
             aviationRequireName = AVIATION_REQUIRE_NAME.get();
             aviationHourlyCap = AVIATION_HOURLY_CAP.get();
             aviationSpeedBonus = AVIATION_SPEED_BONUS.get();
+            aviationMainRule = java.util.List.copyOf(AVIATION_MAIN_RULE.get());
+            aviationInheritNameMinutes = AVIATION_INHERIT_NAME.get();
             censusRetryTicks = CENSUS_RETRY_TICKS.get();
             censusRetryMaxTicks = CENSUS_RETRY_MAX_TICKS.get();
             staleTimeoutMinutes = STALE_TIMEOUT_MINUTES.get();
