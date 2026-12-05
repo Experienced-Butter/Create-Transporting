@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.47 — 2026-12-05
+
+### Added (P5)
+
+- Merges are reported as `[merge] appeared=1 vanished=N` and every structure id records when it was first seen,
+  which is what the "older name wins" rule needs when two named structures are joined.
+
 ## 0.2.46 — 2026-12-05
 
 ### Added (P5)

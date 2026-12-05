@@ -37,6 +37,8 @@ public final class AviationSplitWatch {
     }
 
     private static Map<UUID, Snapshot> known = Map.of();
+    /** First tick each structure id was seen, used to keep the older name when two structures merge. */
+    private static final Map<UUID, Long> FIRST_SEEN = new ConcurrentHashMap<>();
     /** Structure id -> epoch millis when an inherited name must be dropped again. */
     private static final Map<UUID, Long> INHERITED = new ConcurrentHashMap<>();
 
@@ -60,11 +62,18 @@ public final class AviationSplitWatch {
         vanished.removeAll(live.keySet());
         Map<UUID, Snapshot> previous = known;
         known = live;
+        long nowTick = level.getGameTime();
+        for (UUID id : appeared) {
+            FIRST_SEEN.putIfAbsent(id, nowTick);
+        }
+        for (UUID id : vanished) {
+            FIRST_SEEN.remove(id);
+        }
 
         if (appeared.isEmpty() || vanished.isEmpty()) {
             return;
         }
-        CreateVillageTransit.LOGGER.info("[split] appeared={} vanished={}", appeared.size(), vanished.size());
+        CreateVillageTransit.LOGGER.info(appeared.size() == 1 && vanished.size() >= 2 ? "[merge] appeared={} vanished={}" : "[split] appeared={} vanished={}", appeared.size(), vanished.size());
         for (UUID oldId : vanished) {
             TrainManifest oldManifest = data.peekManifest(oldId);
             int moved = 0;
