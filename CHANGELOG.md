@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.52 — 2026-12-05
+
+### Fixed
+
+- **Travellers were released to the village while the structure was merely unloaded** (server restart, nobody nearby):
+  the "vanished structure" timer no longer runs when no player is online, and the grace period is ten minutes instead
+  of one, so a reload cannot be mistaken for a destroyed vehicle.
+
 ## 0.2.51 — 2026-12-05
 
 ### Fixed

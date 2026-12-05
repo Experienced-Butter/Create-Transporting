@@ -62,13 +62,17 @@ public final class AviationSeats {
         }
     }
     private static final Map<UUID, Long> MISSING_SINCE = new ConcurrentHashMap<>();
-    private static final long MISSING_GRACE_MS = 60_000L;
+    private static final long MISSING_GRACE_MS = 600_000L;
 
     /**
      * Releases travellers of a structure that no longer exists (split, merged away or deleted) back to the
      * nearest platform lamp village, after a grace period so a temporary unload is not mistaken for a loss.
      */
     private static void releaseMissing(ServerLevel level, VillageTransitData data) {
+        if (level.players().isEmpty()) {
+            // The structure cannot be enumerated without a nearby player, so nothing counts as missing.
+            return;
+        }
         long now = System.currentTimeMillis();
         for (Map.Entry<UUID, TrainManifest> entry : data.manifests()) {
             UUID id = entry.getKey();
