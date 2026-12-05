@@ -72,11 +72,13 @@ public final class LampRecord {
             var dim = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
                     net.minecraft.resources.ResourceLocation.parse(tag.getString("StationDim")));
             record.trainStationPos = GlobalPos.of(dim, BlockPos.of(tag.getLong("StationPos")));
+        }
+        // The connector slot is independent of the train station slot; reading it inside the StationDim
+        // branch silently dropped the binding on every reload.
         if (tag.contains("ConnPos")) {
             var connDim = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
                     net.minecraft.resources.ResourceLocation.parse(tag.getString("ConnDim")));
             record.connectorPos = GlobalPos.of(connDim, BlockPos.of(tag.getLong("ConnPos")));
-        }
         }
         if (tag.contains("StationId")) {
             record.trainStationId = NbtUtils.loadUUID(tag.get("StationId"));

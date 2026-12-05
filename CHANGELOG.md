@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.40 — 2026-12-05
+
+### Fixed
+
+- **Lamp connector binding now survives restarts**: `LampRecord.load` read `ConnPos` inside the
+  `StationDim` branch, so a lamp bound only to a docking connector lost that binding on every reload and
+  the docked-structure pipeline never ran.
+
 ## 0.2.39 — 2026-12-05
 
 ### Fixed
