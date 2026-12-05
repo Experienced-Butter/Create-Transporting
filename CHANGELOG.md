@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.64 — 2026-12-05
+
+### Changed (balance defaults)
+
+- `classification.groundPremium` default **1.25**: cars, boats and ground-effect craft get a real bonus so they are not
+  strictly worse than trains and aircraft.
+- `aeronautics.hourlyCapPerStructure` default **20000** instead of unlimited, which closes the "shuttle between two
+  adjacent stations" money loop. No riders on board still pays the owner 100%, by design: automated routes are the point.
+
+### Improved
+
+- The wallet name directory is persisted in the world data, so `/cvtransit wallet <name>` also resolves offline players
+  after a restart (it used to be rebuilt only by logins and credits).
+- Dropped the per-tick seat villager follow pass; travellers are drawn by the seat block entity, so nothing needs to
+  follow anything.
+
 ## 0.2.63 — 2026-12-05
 
 ### Changed

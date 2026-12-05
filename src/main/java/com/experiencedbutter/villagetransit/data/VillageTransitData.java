@@ -223,6 +223,14 @@ public final class VillageTransitData extends SavedData {
             lampList.add(entry);
         });
         tag.put("Lamps", lampList);
+        ListTag nameList = new ListTag();
+        com.experiencedbutter.villagetransit.data.WalletNames.snapshot().forEach((name, id) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("Name", name);
+            entry.putString("Id", id.toString());
+            nameList.add(entry);
+        });
+        tag.put("WalletNames", nameList);
 
         ListTag manifestList = new ListTag();
         manifests.forEach((trainId, manifest) -> {
@@ -278,6 +286,18 @@ public final class VillageTransitData extends SavedData {
             LampRecord record = LampRecord.load(entry);
             data.lamps.put(GlobalPos.of(dimension, record.pos), record);
         }
+
+        ListTag nameList = tag.getList("WalletNames", Tag.TAG_COMPOUND);
+        java.util.Map<String, java.util.UUID> stored = new java.util.HashMap<>();
+        for (int i = 0; i < nameList.size(); i++) {
+            CompoundTag entry = nameList.getCompound(i);
+            try {
+                stored.put(entry.getString("Name"), java.util.UUID.fromString(entry.getString("Id")));
+            } catch (IllegalArgumentException ignored) {
+                // ignore malformed entries from hand-edited data
+            }
+        }
+        com.experiencedbutter.villagetransit.data.WalletNames.restore(stored);
 
         ListTag manifestList = tag.getList("Manifests", Tag.TAG_COMPOUND);
         for (int i = 0; i < manifestList.size(); i++) {

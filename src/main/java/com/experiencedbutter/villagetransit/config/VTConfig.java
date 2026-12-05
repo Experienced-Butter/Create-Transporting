@@ -65,11 +65,11 @@ public final class VTConfig {
             .defineInRange("classification.aircraftThreshold", 30, 1, 512);
     private static final ModConfigSpec.DoubleValue GROUND_PREMIUM = B
             .comment("Payout multiplier for cars, boats and ground-effect vehicles (they must not earn the flight premium).")
-            .defineInRange("classification.groundPremium", 1.0, 0.0, 10.0);    private static final ModConfigSpec.BooleanValue SPAWN_SEAT_VILLAGERS = B
+            .defineInRange("classification.groundPremium", 1.25, 0.0, 10.0);    private static final ModConfigSpec.BooleanValue SPAWN_SEAT_VILLAGERS = B
             .comment("Spawn real villager entities on sub-level seats. Off by default: the client draws them instead, which does not lag behind the hull.")
             .define("aeronautics.spawnSeatVillagers", false);    private static final ModConfigSpec.IntValue AVIATION_HOURLY_CAP = B
             .comment("Per-structure aviation payout cap per hour, in cents. 0 = unlimited (independent of the train cap).")
-            .defineInRange("aeronautics.hourlyCapPerStructure", 0, 0, 10_000_000);    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
+            .defineInRange("aeronautics.hourlyCapPerStructure", 20000, 0, 10_000_000);    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
             .comment("Skip aviation payouts when the structure has no nameplate matching a player.")
             .define("aeronautics.requireNameplateOwner", true);    private static final ModConfigSpec.EnumValue<VillageCheckMode> CHECK_MODE = B
             .comment("How a village station decides that it sits inside a village.",
@@ -399,11 +399,11 @@ public final class VTConfig {
             aviationOwnerShare = 0.6;
             aviationFreeDistance = 256;
             aviationRequireName = true;
-            aviationHourlyCap = 0;
+            aviationHourlyCap = 20000;
             villagersInPlotSpace = true;
             spawnSeatVillagers = false;
             aircraftThreshold = 30;
-            groundPremium = 1.0;
+            groundPremium = 1.25;
             aviationSpeedBonus = 0.6;
             aviationMainRule = java.util.List.of("KEEP_UUID", "HAS_NAME", "MORE_BLOCKS", "HAS_CONNECTOR", "ORIGIN_ORDER");
             aviationInheritNameMinutes = 5;
