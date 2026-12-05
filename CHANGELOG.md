@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.63 — 2026-12-05
+
+### Changed
+
+- Payout log lines read `[aviation] payout class=ground|aircraft total … owner … riders …` so the vehicle class is
+  visible at a glance.
+
 ## 0.2.62 — 2026-12-05
 
 ### Removed

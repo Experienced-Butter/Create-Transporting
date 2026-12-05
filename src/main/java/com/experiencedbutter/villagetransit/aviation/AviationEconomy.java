@@ -113,7 +113,7 @@ public final class AviationEconomy {
             }
         }
         if (cfg.logEconomy) {
-            CreateVillageTransit.LOGGER.info("[aviation] payout total {} ({}) owner {} riders {} ({})", String.valueOf(aircraft).replace("true", "aircraft").replace("false", "ground"),
+            CreateVillageTransit.LOGGER.info("[aviation] payout class={} total {} owner {} riders {} ({})", aircraft ? "aircraft" : "ground",
                     total, owner == null ? "-" : owner.getGameProfile().getName(), riderPool, riders.size());
         }
         return new Payout(total, ownerShare, riderPool, ownerId, riders.size());
