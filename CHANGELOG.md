@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.65 — 2026-12-05
+
+### Added
+
+- **Softer route fatigue for aviation**: the shared route fatigue now applies at
+  `aeronautics.routeFatigueScale` (default **0.4**, trains use 1.0), so repeated identical flights lose value more gently
+  than the same route by rail. Every arrival registers the route, which is what makes the effect accumulate.
+
 ## 0.2.64 — 2026-12-05
 
 ### Changed (balance defaults)

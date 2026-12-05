@@ -49,7 +49,11 @@ public final class AviationEconomy {
             // No fatigue for manual piloting; the full-cycle speed bonus lands in a later step.
             distanceSum += distance;
             count++;
-            gross += Rewards.payout(passenger.purpose(), passenger.patience(), distance, 1.0, cfg);
+            double trainFactor = data.currentRouteFactor(passenger.origin(), arrival,
+                    server.overworld().getGameTime(), cfg);
+            double routeFactor = 1.0 - (1.0 - trainFactor) * cfg.aviationFatigueScale;
+            data.registerRouteArrival(passenger.origin(), arrival, server.overworld().getGameTime(), cfg);
+            gross += Rewards.payout(passenger.purpose(), passenger.patience(), distance, routeFactor, cfg);
         }
         if (gross <= 0) {
             return new Payout(0, 0, 0, null, 0);

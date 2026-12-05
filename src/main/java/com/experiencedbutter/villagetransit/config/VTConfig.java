@@ -60,7 +60,9 @@ public final class VTConfig {
             .comment("Maximum extra multiplier from a fast full-cycle flight (0 disables the speed bonus).")
             .defineInRange("aeronautics.speedBonus", 0.6, 0.0, 5.0);    private static final ModConfigSpec.BooleanValue VILLAGERS_IN_PLOT = B
             .comment("Spawn seat villagers in plot space so Sable carries them with the structure (turn off to fall back to world space + per-tick follow).")
-            .define("aeronautics.villagersInPlotSpace", true);    private static final ModConfigSpec.IntValue AIRCRAFT_THRESHOLD = B
+            .define("aeronautics.villagersInPlotSpace", true);    private static final ModConfigSpec.DoubleValue AVIATION_FATIGUE_SCALE = B
+            .comment("How strongly the shared route fatigue applies to aviation. 1.0 = same as trains, 0 = none.")
+            .defineInRange("aeronautics.routeFatigueScale", 0.4, 0.0, 1.0);    private static final ModConfigSpec.IntValue AIRCRAFT_THRESHOLD = B
             .comment("Clearance (blocks above the nearest supporting block, fluids included) above which a structure is treated as an aircraft instead of a car/boat.")
             .defineInRange("classification.aircraftThreshold", 30, 1, 512);
     private static final ModConfigSpec.DoubleValue GROUND_PREMIUM = B
@@ -314,6 +316,7 @@ public final class VTConfig {
         public final boolean spawnSeatVillagers;
         public final int aircraftThreshold;
         public final double groundPremium;
+        public final double aviationFatigueScale;
         public final double aviationSpeedBonus;
         public final java.util.List<String> aviationMainRule;
         public final int aviationInheritNameMinutes;
@@ -404,6 +407,7 @@ public final class VTConfig {
             spawnSeatVillagers = false;
             aircraftThreshold = 30;
             groundPremium = 1.25;
+            aviationFatigueScale = 0.4;
             aviationSpeedBonus = 0.6;
             aviationMainRule = java.util.List.of("KEEP_UUID", "HAS_NAME", "MORE_BLOCKS", "HAS_CONNECTOR", "ORIGIN_ORDER");
             aviationInheritNameMinutes = 5;
@@ -495,6 +499,7 @@ public final class VTConfig {
             spawnSeatVillagers = SPAWN_SEAT_VILLAGERS.get();
             aircraftThreshold = AIRCRAFT_THRESHOLD.get();
             groundPremium = GROUND_PREMIUM.get();
+            aviationFatigueScale = AVIATION_FATIGUE_SCALE.get();
             aviationSpeedBonus = AVIATION_SPEED_BONUS.get();
             aviationMainRule = java.util.List.copyOf(AVIATION_MAIN_RULE.get());
             aviationInheritNameMinutes = AVIATION_INHERIT_NAME.get();
