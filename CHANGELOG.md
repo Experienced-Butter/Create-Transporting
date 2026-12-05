@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.34 — 2026-12-05
+
+### Changed
+
+- `/cvtransit seatrescan` now also reports `onboard=N` next to the seat and traveller counts, which makes
+  "seat registered but empty" distinguishable from "no waiting travellers".
+
 ## 0.2.33 — 2026-12-05
 
 ### Added

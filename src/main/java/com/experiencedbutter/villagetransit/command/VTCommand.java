@@ -203,7 +203,13 @@ public final class VTCommand {
                         }
                     }                    String message = "seatrescan: seats seen=" + found
                             + " structures=" + com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.size()
-                            + " travellers=" + spawned + " cleared=" + removed + " purged=" + purged;
+                            + " travellers=" + spawned + " cleared=" + removed + " purged=" + purged
+                            + " onboard=" + (data.peekManifest(java.util.UUID.fromString(
+                                    com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.keySet()
+                                            .stream().findFirst().map(java.util.UUID::toString).orElse("00000000-0000-0000-0000-000000000000"))) == null
+                                    ? 0
+                                    : data.peekManifest(com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.keySet()
+                                            .stream().findFirst().orElse(null)).size());
                     context.getSource().sendSuccess(() -> Component.literal(message), false);
                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[sable] {}", message);
                     return found;
