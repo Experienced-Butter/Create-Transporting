@@ -112,6 +112,54 @@ public final class AviationSeats {
         }
         return null;
     }
+    /**
+     * Keeps decorative villagers glued to their seat every other tick.
+     *
+     * <p>They are ordinary world entities, so Sable does not carry them while a structure is pushed around;
+     * without this they would stay behind and only snap back when the two-second reconcile runs.</p>
+     */
+    public static void follow(ServerLevel level, VillageTransitData data) {
+        if (level.players().isEmpty()) {
+            return;
+        }
+        Map<UUID, Object> live = new java.util.HashMap<>();
+        for (Object sub : SableBridge.allSubLevels(level)) {
+            SableBridge.uniqueId(sub).ifPresent(id -> live.put(id, sub));
+        }
+        if (live.isEmpty()) {
+            return;
+        }
+        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
+            var nearby = level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                    player.getBoundingBox().inflate(128.0),
+                    com.experiencedbutter.villagetransit.train.SeatNpcs::isNpc);
+            for (net.minecraft.world.entity.npc.Villager npc : nearby) {
+                var tag = npc.getPersistentData();
+                String structure = tag.getString(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_STRUCTURE);
+                if (structure.isBlank()) {
+                    continue;
+                }
+                Object sub;
+                try {
+                    sub = live.get(UUID.fromString(structure));
+                } catch (IllegalArgumentException error) {
+                    continue;
+                }
+                if (sub == null) {
+                    continue;
+                }
+                BlockPos local = BlockPos.of(tag.getLong(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_LOCAL));
+                Vec3 target = SableBridge.toWorld(sub, local).orElse(null);
+                if (target == null) {
+                    continue;
+                }
+                if (npc.position().distanceToSqr(target.x, target.y + 0.05, target.z) > 0.04) {
+                    npc.teleportTo(target.x, target.y + 0.05, target.z);
+                    npc.setDeltaMovement(0, 0, 0);
+                }
+            }
+        }
+    }
     public static void reconcile(ServerLevel level, VillageTransitData data) {
         long now = System.currentTimeMillis();
         purgeOrphans(level, data);

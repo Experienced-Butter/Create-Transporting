@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.49 — 2026-12-05
+
+### Fixed
+
+- **Decorative villagers follow a structure while it is being pushed around**: they are ordinary world entities, so
+  Sable does not carry them. A per-odd-tick pass now teleports each seat villager onto its (pose-mapped) seat, which
+  removes the "stays behind, then snaps once" behaviour. Sub-level lookups are cached per pass to keep it cheap.
+
 ## 0.2.48 — 2026-12-05
 
 ### Fixed

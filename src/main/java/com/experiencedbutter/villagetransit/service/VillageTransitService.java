@@ -92,6 +92,11 @@ public final class VillageTransitService {
         }
 
         com.experiencedbutter.villagetransit.train.TrainTracker.tick(server, data);
+        if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % 2L == 0L) {
+            for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+                com.experiencedbutter.villagetransit.aviation.AviationSeats.follow(level, data);
+            }
+        }
         if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % 20L == 0L) {
             com.experiencedbutter.villagetransit.aviation.AviationDocking.poll(server, data);
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
