@@ -1,126 +1,123 @@
+# Create: Village Transit
+
+**A Create addon that turns village travelling into a real economy: stations, platform lamps, passengers, nameplate ownership and income.**
+
+Version 0.2.66 (Beta) · Minecraft 1.21.1 · NeoForge · Create 6.0.10+ · Create: Aeronautics optional
+
+---
+
+## What it is
+
+Villagers want to travel. You give them stations, platforms and a vehicle, and they pay for the ride.
+
+Place a **village station** and a **platform lamp**, connect the lamp to a train station or to a docking connector, and the loop starts: villagers gather at the platform, board when a vehicle arrives, get off at their destination, and the fare is shared between the vehicle's owner and the players who came along.
+
+No vehicle needed to begin: stations, lamps and waiting villagers work on their own. Trains and Aeronautics vehicles are what turn it into an income.
+
+---
+
+## What you can do
+
+**Run a village station.** Villagers and their needs are picked up automatically; different passengers want different things — travel, trade or a new home — and they will not wait forever.
+
+**Set up a platform.** One lamp links a village to a second target: a Create train station, or (with Aeronautics) a docking connector. The lamp tells you at a glance whether everything is connected.
+
+**Carry passengers by rail or by air.** Seats fill up when a vehicle stops. An occupied seat belongs to its passenger — you can look at the passenger to see where they came from and what they want, and you cannot take their seat.
+
+**Fly your own routes.** With Create: Aeronautics, park a craft at a connector and it counts as a station stop. Passengers ride along, are drawn on their seats, and stay with the hull even while you push it around with a physics staff.
+
+**Claim a vehicle with a nameplate.** The name on your craft decides who earns: the owner gets the larger share (even while offline), and everyone standing on board splits the rest. Bring no players and the owner keeps it all — automatic routes are a perfectly good business.
+
+**Keep things tidy.** A passenger-mode control lets you pause boarding while rebuilding, or send everyone home without a penalty.
+
+---
+
+## Good to know
+
+- **Vehicles are classified on the way.** A craft that stays near the ground (or the water) is treated as a car, boat or ground-effect vehicle; one that climbs high is treated as an aircraft. The two are rewarded differently, so a road vehicle is never judged by aircraft speed.
+- **Every setting is adjustable**, from fares and the owner's share to how much a repeated route loses value over time.
+- **Servers of any kind work.** Online-mode, offline-mode and multi-login servers (Mojang + third-party accounts) all keep separate, persistent wallets.
+- **Your existing world is safe.** Upgrading from 0.1.x keeps saved data and your edited config.
+
+---
+
+## Requirements
+
+| | |
+|---|---|
+| Minecraft | 1.21.1 |
+| Loader | NeoForge |
+| Required | Create 6.0.10 or newer |
+| Optional | Create: Aeronautics (Sable) — without it the mod simply offers the village + train experience |
+| Client | The mod on the client is only needed to see passengers rendered on physical structures |
+
+---
+
+## Beta notes
+
+- Splitting and merging structures is implemented but has not yet been exercised on a busy server.
+- Passenger rendering on physical structures requires the mod on the client side.
+- Please report issues with the log lines that start with `[aviation]`, `[split]` or `[merge]`, or the crash report file.
+
+---
+
 # Create: Village Transit · 机械动力：通勤运输
 
-> **让你的村庄真正「通勤」起来。** 村庄站点、站台路灯、旅客上下车、铭牌认领与收益分账，
-> 以及为 Create: Aeronautics（Sable 物理结构）准备的完整载客与结算体系。
+**让村民真正「出行」的 Create 附属模组：站点、站台路灯、旅客、铭牌认领与收益分账。**
 
-**当前版本：0.2.66（Beta）** · Minecraft 1.21.1 · NeoForge · 可选前置：Create: Aeronautics
+版本 0.2.66（Beta）· Minecraft 1.21.1 · NeoForge · 需要 Create 6.0.10+ · 航空学可选
 
 ---
 
 ## 这是什么
 
-这是一个把「村民出行」做成一套完整经济循环的 Create 附属模组：
+村民想出门。你给他们站点、站台和载具，他们为这一趟付钱。
 
-1. 村庄自动成为**站点**（统计村民、床位、工作方块），村民会生成「出行需求」；
-2. 你在站台放一盏**站台路灯**，把它绑定到村庄站点与列车站点（或航空学的对接连接器）；
-3. 载具到站、旅客上车、离开、到站、下车、结算——全程自动化，收益进入**铭牌拥有者**与**乘客**的钱包。
+放下一个**村庄站点**和一盏**站台路灯**，把路灯连到列车站点（装了航空学也可以连到对接连接器），循环就开始了：村民在站台聚集，载具到站时上车，到达目的地后下车，车费由**载具拥有者**和**同行的玩家**分掉。
 
-没有载具也能玩：只放站点和路灯，村庄会自己积累旅客；有 Create 列车或航空学结构时，运输与收益链路才真正跑起来。
+没有载具也能先玩：站点、路灯和候车的村民本身就能运转；列车与航空学载具负责把它变成一份收入。
 
 ---
 
-## 核心玩法
+## 你能做什么
 
-### 1. 村庄站点
-- 自动扫描村庄（半径可配），统计村民 / 床位 / 工作方块，判定站点是否有效；
-- 村民会按目的（出行 / 交易 / 迁居）生成旅客，进入候车名单，耐心耗尽会离开；
-- 相邻站点有最小间距限制（可配），避免刷站。
+**经营一个村庄站点。** 村民与需求会自动统计；旅客有不同的目的——出行、交易、迁居——他们不会无限期等待。
 
-### 2. 站台路灯
-- 一盏路灯绑定「村庄站点 + 第二个目标」；
-- 第二个目标可以是 **Create 列车站点**，装了航空学时也可以是**对接连接器**（二选一，互斥）；
-- 绑定成功会有提示、世界内框选预览；GUI 会随环境变化（有航空学显示「列车站点 / 对接连接器」与「已对接」状态）。
+**搭好一个站台。** 一盏路灯把村庄与第二个目标连起来：Create 列车站点，或（装了航空学时）对接连接器。路灯会直接告诉你是否接好了。
 
-### 3. 列车运输
-- 载具到站后按座位逐一下车、上车，座位被旅客占用时玩家无法入座，右键可查看旅客信息；
-- 车卡座位上会渲染装饰村民（可配置关闭）。
+**用列车或飞机载客。** 载具停靠时座位会自动上下客。被旅客占用的座位属于他——你可以查看他是谁、从哪来、想做什么，但坐不上去。
 
-### 4. 物理结构运输（航空学）
-- 对接连接器 `LOCKED` 即触发到站：扫描结构内座垫 → 下车 / 上车 → 结算；
-- **乘客渲染**：由座垫方块实体直接渲染，随结构同帧移动，拖动时不会滞后；
-- **载具分类**：行驶途中采样「离正下方支撑面（含水）的最大高度」，
-  ≤ `classification.aircraftThreshold`（默认 30）判定为**车 / 船 / 地效飞行器**，超过则判定为**航空器**；
-- 两类载具使用不同的收益倍率，避免用飞机的标准要求汽车。
+**自己开航线。** 装了 Create: Aeronautics 后，把载具停在连接器上就算一次「到站」。旅客会跟着你飞，坐在他们的座位上；即使用物理手杖推动船体，他们也和船体一起移动。
 
-### 5. 铭牌与分账
-- 物理结构的铭牌名字（`SubLevel#getName()`）即认领人；
-- 到站结算时：**60% 给铭牌拥有者（离线也入账）**，**40% 由站在结构上的玩家均分**；
-- 结构上没有任何玩家时，**100% 归拥有者**——鼓励自动化航线；
-- 未命名结构默认不结算（可配置关闭该限制）。
+**给载具命名，确定收入归属。** 铭牌上的名字决定谁收钱：拥有者拿大头（离线也照样入账），站在结构上的玩家分剩下的。船上没人时全部归拥有者——自动化航线是完全正当的生意。
 
-### 6. 拆分 / 合并 / 载客状态
-- Sable 没有拆分事件且会分配新 UUID，模组用每秒快照推断：
-  旅客按**座位坐标**过继给新结构，匹配不上的回最近村庄候车名单（不复制、不丢失）；
-- 主体判定按 `aeronautics.split.mainRule`（`KEEP_UUID → HAS_NAME → MORE_BLOCKS → HAS_CONNECTOR → ORIGIN_ORDER`），
-  非主体可临时继承铭牌（默认 5 分钟）；
-- `/cvtransit passengers pause|resume|clear` 可暂停上下客或**无惩罚清空**旅客（改造载具时用）。
+**需要时能按下暂停。** 载客状态可以暂停上下客（改造载具时用），也可以让所有旅客无惩罚地回站。
 
 ---
 
-## 收益公式（全部可配）
+## 值得知道的几点
 
-```
-收益 = 基础(目的) × 距离曲线 × 耐心 × 载具溢价 × 速度系数(仅航空) × 路线疲劳
-```
-
-| 参数 | 默认 | 说明 |
-|---|---|---|
-| `aeronautics.premium` | 1.5 | 航空器溢价 |
-| `classification.groundPremium` | 1.25 | 车 / 船 / 地效飞行器溢价 |
-| `aeronautics.speedBonus` | 0.6 | 全流程速度系数上限（更快往返 → 更高收益，最多 1.6×） |
-| `aeronautics.routeFatigueScale` | 0.4 | 航空的路线疲劳强度（列车为 1.0） |
-| `aeronautics.hourlyCapPerStructure` | 20000 | 单个物理结构每小时收益上限 |
-| `aeronautics.freeDistance` | 256 | 航空短途死区（格） |
-| `aeronautics.ownerShare` | 0.6 | 主人分账比例 |
-| `aeronautics.requireNameplateOwner` | true | 未命名结构不结算 |
+- **载具会被自动分类。** 贴着地面（或水面）跑的算车 / 船 / 地效飞行器，飞得高的算航空器；两类收益不同，公路载具不会被按飞机的标准衡量。
+- **所有数值都可调**，从车费、拥有者分成，到同一条线路重复跑时收益衰减的强度。
+- **各种服务器都能用。** 正版、离线、以及正版 + 第三方账号混登的服务器，钱包各自独立且持久保存。
+- **存档安全。** 从 0.1.x 升级会保留存档数据和你改过的配置。
 
 ---
 
-## 命令
+## 需求
 
-| 命令 | 作用 |
-|---|---|
-| `/cvtransit sable [半径]` | 航空学状态、结构列表、铭牌、登记座位数 |
-| `/cvtransit dock <x y z>` | 查看对接连接器状态与所属结构 |
-| `/cvtransit dockbind <路灯> <连接器>` | 把路灯第二槽绑定到对接连接器 |
-| `/cvtransit links` | 查看所有路灯的绑定与状态 |
-| `/cvtransit status` | 村庄站点状态、旅客数量 |
-| `/cvtransit passengers <list|pause|resume|clear>` | 载客状态管理 |
-| `/cvtransit seatrescan` | 重建座位登记并对账乘客外观 |
-| `/cvtransit wallet <玩家名>` | 查询钱包（支持离线与多认证源） |
-| `/cvtransit payouttest <距离>` | 用合成旅客验证结算与分账 |
-
----
-
-## 依赖与兼容
-
-| 项 | 说明 |
+| | |
 |---|---|
 | Minecraft | 1.21.1 |
-| 加载器 | NeoForge 21.1.x |
-| 必需 | Create 6.0.10+ |
-| 可选 | Create: Aeronautics（Sable 2.0.6+）——缺失时模组自动降级为「村庄 + 列车」功能，不报错 |
-| 服务器 | 专用服 / 客户端均可用；渲染相关类只在客户端加载 |
-| 多认证源 | 兼容 AkiYggdrasil 等多源登录服务器（钱包按 UUID 记账，并持久化名字目录） |
-| 升级 | 0.1.x 存档与配置可直接沿用：数据只增字段、配置只追加键 |
+| 加载器 | NeoForge |
+| 必需 | Create 6.0.10 或更新 |
+| 可选 | Create: Aeronautics（Sable）——没有它时模组自动只提供村庄 + 列车玩法 |
+| 客户端 | 只有想看到物理结构上的乘客时才需要客户端安装 |
 
 ---
 
-## 已知限制（Beta）
+## Beta 说明
 
-- 拆分 / 合并逻辑已实现，但**尚未在服务器规模下长期验证**；
-- 物理结构上的乘客渲染需要客户端安装本模组（服务端无渲染）；
-- 钱包名字目录首次运行时为空，靠登录与分账逐步建立（0.2.64 起持久化，重启不丢）；
-- 旅客渲染依赖 **Create: Simulated / Sable** 的位姿接口，若上游大改需同步适配。
-
----
-
-## 反馈
-
-Beta 期间请附带以下日志片段，能极大加速定位：
-
-- `[aviation] docked …` / `[aviation] transfer …` / `[aviation] payout class=…`
-- `[split]` / `[merge]`
-- 崩溃时的 `crash-reports/` 文件
-
-欢迎在 CurseForge 评论区或 GitHub Issues 反馈。
+- 结构的拆分与合并已实现，但还没有在繁忙服务器上长期验证；
+- 物理结构上的乘客渲染需要客户端安装本模组；
+- 反馈时请附上以 `[aviation]`、`[split]`、`[merge]` 开头的日志行，或崩溃报告文件。
