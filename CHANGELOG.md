@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.50 — 2026-12-05
+
+### Fixed
+
+- **Rider share was never paid**: a player sitting on the structure reports plot coordinates, so the distance test
+  against world-space seats never matched and every payout went 100% to the owner. Both coordinate spaces are
+  compared now, so `riders=N` and the 60/40 split work as designed.
+- **Villagers follow every tick with interpolated movement** (`setPos` + matching delta + `hurtMarked`) instead of
+  stepping every other tick, which removed the visible lag and the "running through the sky" artefact.
+
 ## 0.2.49 — 2026-12-05
 
 ### Fixed

@@ -199,8 +199,11 @@ public final class AviationEconomy {
                 continue;
             }
             for (net.minecraft.core.BlockPos seat : seats) {
-                var world = SableBridge.toWorld(sub, seat).orElse(null);
-                if (world != null && world.distanceToSqr(player.position()) < 36.0) {
+                // A player sitting inside a plot may report plot coordinates, so test both spaces.
+                var world = SableBridge.worldNearPlayers(sub, seat, player.serverLevel()).orElse(null);
+                var plot = net.minecraft.world.phys.Vec3.atCenterOf(seat);
+                if ((world != null && world.distanceToSqr(player.position()) < 36.0)
+                        || plot.distanceToSqr(player.position()) < 36.0) {
                     riders.add(player);
                     break;
                 }

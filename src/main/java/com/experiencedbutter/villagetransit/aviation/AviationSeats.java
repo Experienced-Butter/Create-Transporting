@@ -153,9 +153,15 @@ public final class AviationSeats {
                 if (target == null) {
                     continue;
                 }
-                if (npc.position().distanceToSqr(target.x, target.y + 0.05, target.z) > 0.04) {
-                    npc.teleportTo(target.x, target.y + 0.05, target.z);
-                    npc.setDeltaMovement(0, 0, 0);
+                double dx = target.x - npc.getX();
+                double dy = target.y + 0.05 - npc.getY();
+                double dz = target.z - npc.getZ();
+                if (dx * dx + dy * dy + dz * dz > 0.0025) {
+                    // Move with a velocity so the client interpolates instead of seeing a hard teleport.
+                    npc.setPos(target.x, target.y + 0.05, target.z);
+                    npc.setDeltaMovement(dx, dy, dz);
+                    npc.hasImpulse = true;
+                    npc.hurtMarked = true;
                 }
             }
         }
