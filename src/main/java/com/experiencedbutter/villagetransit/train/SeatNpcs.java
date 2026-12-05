@@ -161,8 +161,17 @@ public final class SeatNpcs {
             }
         });
         if (existing[0]) {
-            com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
-                    "[aviation] npc seat {} already has a villager", local.toShortString());
+            // Keep the villager but make sure it stands on its seat; earlier versions could park it at a
+            // wrong spot, and a stale position must not survive.
+            level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(world, world).inflate(3.0),
+                    SeatNpcs::isNpc).forEach(villager -> {
+                var tag = villager.getPersistentData();
+                if (structureId.toString().equals(tag.getString(NPC_STRUCTURE))
+                        && tag.getLong(NPC_LOCAL) == local.asLong()) {
+                    villager.moveTo(world.x, world.y + 0.05, world.z, villager.getYRot(), 0);
+                    villager.setDeltaMovement(0, 0, 0);
+                }
+            });
             return;
         }
         Villager villager = EntityType.VILLAGER.create(level);

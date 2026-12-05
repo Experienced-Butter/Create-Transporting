@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.28 — 2026-12-05
+
+### Fixed
+
+- Existing seat villagers are **repositioned onto their seat** instead of being left where an earlier
+  version parked them, so every occupied seat shows exactly one villager at the right block.
+
 ## 0.2.27 — 2026-12-05
 
 ### Fixed
