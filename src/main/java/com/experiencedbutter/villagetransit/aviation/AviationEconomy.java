@@ -71,13 +71,21 @@ public final class AviationEconomy {
             riderPool = 0;
         }
         if (ownerId != null && ownerShare > 0) {
-            data.addBalance(ownerId, ownerShare);
+            long after = data.addBalance(ownerId, ownerShare);
+            if (cfg.logEconomy) {
+                CreateVillageTransit.LOGGER.info("[econ] credit owner {} +{} -> {}", ownerId.toString().substring(0, 8),
+                        ownerShare, after);
+            }
         }
         if (riderPool > 0 && !riders.isEmpty()) {
             long each = riderPool / riders.size();
             long remainder = riderPool - each * riders.size();
             for (ServerPlayer rider : riders) {
-                data.addBalance(rider.getUUID(), each);
+                long after = data.addBalance(rider.getUUID(), each);
+                if (cfg.logEconomy) {
+                    CreateVillageTransit.LOGGER.info("[econ] credit rider {} +{} of {} -> {}",
+                            rider.getGameProfile().getName(), each, riderPool, after);
+                }
             }
             if (ownerId != null && remainder > 0) {
                 data.addBalance(ownerId, remainder);

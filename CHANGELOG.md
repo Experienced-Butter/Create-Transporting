@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.32 — 2026-12-05
+
+### Changed
+
+- Aviation payouts log every wallet credit (`[econ] credit owner/rider …`) so the owner/riders split can be
+  verified from the log instead of inferring it from wallet reads.
+
 ## 0.2.31 — 2026-12-05
 
 ### Fixed
