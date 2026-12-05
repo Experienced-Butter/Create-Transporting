@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.38 — 2026-12-05
+
+### Fixed
+
+- **Travellers parked on seats that no longer exist** (broken or replaced seats) produced villagers standing in
+  empty space and kept real seats empty. The reconciler now drops any manifest seat position that is not in
+  the live registry (`[aviation] dropped N traveller(s) …`), which frees the slot for the next boarding pass.
+
 ## 0.2.37 — 2026-12-05
 
 ### Added / Fixed

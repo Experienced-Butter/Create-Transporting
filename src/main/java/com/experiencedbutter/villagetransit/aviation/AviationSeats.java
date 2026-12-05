@@ -47,9 +47,17 @@ public final class AviationSeats {
             if (sub == null) {
                 continue;
             }
+            java.util.Set<BlockPos> registered = SeatBlockEntity.BY_STRUCTURE.getOrDefault(id, java.util.Set.of());
+            java.util.List<TrainManifest.SeatKey> stale = new java.util.ArrayList<>();
             for (Map.Entry<TrainManifest.SeatKey, net.minecraft.world.item.ItemStack> seatEntry
                     : manifest.seats().entrySet()) {
                 if (seatEntry.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+                    continue;
+                }
+                if (!registered.isEmpty() && !registered.contains(seatEntry.getKey().local())) {
+                    // The seat no longer exists (broken or replaced); a traveller parked there would show up
+                    // as a villager in empty space.
+                    stale.add(seatEntry.getKey());
                     continue;
                 }
                 if (!Travellers.isTraveller(seatEntry.getValue())) {
@@ -61,6 +69,16 @@ public final class AviationSeats {
                 }
                 SeatNpcs.spawnOnSeat(level, world, id, seatEntry.getKey().local(),
                         Travellers.data(seatEntry.getValue()));
+            }
+            if (!stale.isEmpty()) {
+                for (TrainManifest.SeatKey key : stale) {
+                    manifest.seats().remove(key);
+                }
+                data.setDirty();
+                if (com.experiencedbutter.villagetransit.config.VTConfig.get().logTransfers) {
+                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                            "[aviation] dropped {} traveller(s) sitting on seats that no longer exist", stale.size());
+                }
             }
         }
         for (Map.Entry<UUID, java.util.Set<BlockPos>> entry : SeatBlockEntity.BY_STRUCTURE.entrySet()) {
