@@ -30,6 +30,39 @@ public final class AviationSeats {
 
     public static void reconcile(ServerLevel level, VillageTransitData data) {
         long now = System.currentTimeMillis();
+        // The manifest is the source of truth for occupancy: a seat that never registered itself (or was
+        // placed after assembly) still gets its villager this way.
+        for (Map.Entry<UUID, TrainManifest> manifestEntry : data.manifests()) {
+            TrainManifest manifest = manifestEntry.getValue();
+            if (manifest.isEmpty()) {
+                continue;
+            }
+            UUID id = manifestEntry.getKey();
+            Long lastSeen = LAST.get(id);
+            if (lastSeen != null && now - lastSeen < INTERVAL_MS) {
+                continue;
+            }
+            LAST.put(id, now);
+            Object sub = AviationArrival.find(level, id);
+            if (sub == null) {
+                continue;
+            }
+            for (Map.Entry<TrainManifest.SeatKey, net.minecraft.world.item.ItemStack> seatEntry
+                    : manifest.seats().entrySet()) {
+                if (seatEntry.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+                    continue;
+                }
+                if (!Travellers.isTraveller(seatEntry.getValue())) {
+                    continue;
+                }
+                Vec3 world = SableBridge.toWorld(sub, seatEntry.getKey().local()).orElse(null);
+                if (world == null) {
+                    continue;
+                }
+                SeatNpcs.spawnOnSeat(level, world, id, seatEntry.getKey().local(),
+                        Travellers.data(seatEntry.getValue()));
+            }
+        }
         for (Map.Entry<UUID, java.util.Set<BlockPos>> entry : SeatBlockEntity.BY_STRUCTURE.entrySet()) {
             UUID id = entry.getKey();
             Long last = LAST.get(id);

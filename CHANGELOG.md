@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.35 — 2026-12-05
+
+### Fixed
+
+- **Villagers are reconciled from the manifest**, not only from the seat registry: a seat that never
+  registered itself (for example one placed after the structure was assembled) still shows its traveller
+  within two seconds, because occupancy is read from the manifest and positioned through `toWorld`.
+
 ## 0.2.34 — 2026-12-05
 
 ### Changed
