@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class AviationSeats {
 
     private static final Map<UUID, Long> LAST = new ConcurrentHashMap<>();
+    /** Structure id -> epoch millis until which its villagers stay hidden because it is moving. */
+    private static final Map<UUID, Long> MOVING_UNTIL = new ConcurrentHashMap<>();
     private static final long INTERVAL_MS = 2_000L;
 
     private AviationSeats() {
@@ -165,7 +167,12 @@ public final class AviationSeats {
                 double dy = target.y + 0.05 - npc.getY();
                 double dz = target.z - npc.getZ();
                 double jump = dx * dx + dy * dy + dz * dz;
-                if (jump > 4.0) {
+                if (jump > 0.0025) {
+                    // Any motion means the server pose trails the client's prediction; show nothing until the
+                    // structure has been still for a moment.
+                    MOVING_UNTIL.merge(UUID.fromString(structure), System.currentTimeMillis() + 800L, Math::max);
+                }
+                if (MOVING_UNTIL.getOrDefault(UUID.fromString(structure), 0L) > System.currentTimeMillis()) {
                     // The structure is being pushed: the server pose lags the client's prediction, so anything we
                     // send here trails behind. Hide the villager until it settles instead of drawing a streak.
                     if (!npc.isInvisible()) {

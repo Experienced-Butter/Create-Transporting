@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.54 — 2026-12-05
+
+### Fixed
+
+- **No more trailing villagers while a structure is dragged**: any detected motion hides its seat villagers for
+  800 ms after the structure last moved, so they simply reappear on the seats once it settles instead of chasing the
+  server pose (which always lags the client's prediction).
+
 ## 0.2.53 — 2026-12-05
 
 ### Added / Fixed
