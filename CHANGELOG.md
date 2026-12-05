@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.58 — 2026-12-05
+
+### Fixed
+
+- **Seat snapshots are sent four times per second** (was once), and the client now eases each drawn villager toward the
+  newest position every tick instead of snapping — dragging a structure shows continuous motion.
+- **Heads no longer shake**: the rendered villager gets a fixed yaw, head yaw and body rotation each frame.
+
 ## 0.2.57 — 2026-12-05
 
 ### Added

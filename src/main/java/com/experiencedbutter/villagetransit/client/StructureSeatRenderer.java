@@ -23,6 +23,11 @@ public final class StructureSeatRenderer {
     }
 
     @SubscribeEvent
+    public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        ClientSeatCache.tick();
+    }
+
+    @SubscribeEvent
     public static void onStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             return;
@@ -45,19 +50,25 @@ public final class StructureSeatRenderer {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var seat : seats) {
             var pos = seat.pos();
+            var smooth = seat.smooth();
             Villager villager = EntityType.VILLAGER.create(level);
             if (villager == null) {
                 continue;
             }
-            villager.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            villager.setPos(smooth.x, smooth.y, smooth.z);
+            villager.setYRot(0.0F);
+            villager.setYHeadRot(0.0F);
+            villager.yBodyRot = 0.0F;
+            villager.yHeadRotO = 0.0F;
+            villager.yBodyRotO = 0.0F;
             villager.setNoAi(true);
             villager.setInvisible(false);
             int light = LevelRenderer.getLightColor(level, pos);
             pose.pushPose();
             minecraft.getEntityRenderDispatcher().render(villager,
-                    pos.getX() + 0.5 - camera.x,
-                    pos.getY() - camera.y,
-                    pos.getZ() + 0.5 - camera.z,
+                    smooth.x - camera.x,
+                    smooth.y - camera.y,
+                    smooth.z - camera.z,
                     0.0F, partial, pose, buffers, light);
             pose.popPose();
         }
