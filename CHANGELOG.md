@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.33 — 2026-12-05
+
+### Added
+
+- **Boarding continues while docked**: every five seconds a docked structure tops up empty seats from the
+  village's waiting list, so a seat placed (or freed) after arrival is filled without another trip.
+  Logged as `[aviation] boarding while docked: +N onboard M waiting W`.
+
 ## 0.2.32 — 2026-12-05
 
 ### Changed

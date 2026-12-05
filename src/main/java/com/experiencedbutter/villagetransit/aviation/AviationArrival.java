@@ -101,6 +101,38 @@ public final class AviationArrival {
         }
     }
 
+    /**
+     * Fills empty seats while a structure stays docked; arrivals alone would leave a seat placed after
+     * docking empty until the next trip.
+     */
+    public static int boardWhileDocked(ServerLevel level, VillageTransitData data, LampRecord lamp,
+                                       UUID structureId, Object subLevel) {
+        if (lamp == null || !lamp.hasVillage()) {
+            return 0;
+        }
+        StationRecord village = data.get(lamp.village);
+        if (village == null || village.state != com.experiencedbutter.villagetransit.data.VillageStationState.ACTIVE) {
+            return 0;
+        }
+        List<BlockPos> scanned = SableBridge.scanSeats(level, subLevel);
+        if (scanned.isEmpty()) {
+            return 0;
+        }
+        List<TrainManifest.SeatKey> seats = new ArrayList<>(scanned.size());
+        for (BlockPos pos : scanned) {
+            seats.add(new TrainManifest.SeatKey(0, pos, TrainManifest.SeatKey.KIND_SUB_LEVEL));
+        }
+        TrainManifest manifest = data.manifest(structureId);
+        int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
+        if (boarded > 0) {
+            data.setDirty();
+            if (VTConfig.get().logTransfers) {
+                CreateVillageTransit.LOGGER.info("[aviation] boarding while docked: +{} onboard {} waiting {}",
+                        boarded, manifest.size(), village.passengers.size());
+            }
+        }
+        return boarded;
+    }
     /** Finds the live sub-level object for an id so its plot can be scanned. */
     public static Object find(ServerLevel level, UUID structureId) {
         for (Object sub : SableBridge.allSubLevels(level)) {

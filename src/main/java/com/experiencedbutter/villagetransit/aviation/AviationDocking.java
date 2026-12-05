@@ -47,7 +47,15 @@ public final class AviationDocking {
                 continue;
             }
             UUID subLevel = DockBridge.dockedSubLevel(be).orElse(null);
-            if (subLevel == null || !SEEN.add(key)) {
+            if (subLevel == null) {
+                continue;
+            }
+            if (!SEEN.add(key)) {
+                // Still docked: keep filling seats that were placed or freed after the arrival.
+                Object dockedSub = AviationArrival.find(level, subLevel);
+                if (dockedSub != null && level.getGameTime() % 100L == 0L) {
+                    AviationArrival.boardWhileDocked(level, data, lamp, subLevel, dockedSub);
+                }
                 continue;
             }
             Object live = AviationArrival.find(level, subLevel);
