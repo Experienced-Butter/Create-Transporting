@@ -142,6 +142,17 @@ public final class VTCommand {
                             }
                         }
                     }
+                    var centrePos = BlockPos.containing(context.getSource().getPosition());
+                    for (net.minecraft.world.entity.npc.Villager npc : level.getEntitiesOfClass(
+                            net.minecraft.world.entity.npc.Villager.class,
+                            new net.minecraft.world.phys.AABB(centrePos).inflate(96.0),
+                            com.experiencedbutter.villagetransit.train.SeatNpcs::isNpc)) {
+                        text.append(" | npc ").append(String.format("%.1f,%.1f,%.1f", npc.getX(), npc.getY(), npc.getZ()))
+                                .append(" seat ")
+                                .append(BlockPos.of(npc.getPersistentData()
+                                        .getLong(com.experiencedbutter.villagetransit.train.SeatNpcs.NPC_LOCAL))
+                                        .toShortString());
+                    }
                     String out = text.toString();
                     context.getSource().sendSuccess(() -> Component.literal(out), false);
                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[sable] {}", out);

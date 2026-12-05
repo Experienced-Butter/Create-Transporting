@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.41 — 2026-12-05
+
+### Changed
+
+- `/cvtransit diag` also lists every seat villager with its world position and the seat position it carries,
+  which makes a floating villager traceable to a specific coordinate mismatch.
+
 ## 0.2.40 — 2026-12-05
 
 ### Fixed
