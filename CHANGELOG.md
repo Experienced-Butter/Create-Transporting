@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.31 — 2026-12-05
+
+### Fixed
+
+- **Breaking a seat now frees it**: the block entity removes the manifest entry, discards its decorative
+  villager and marks the data dirty — but only when the block is really gone, because `setRemoved` also
+  runs on chunk unload where the traveller must survive. Placing a new seat at the same spot therefore
+  starts empty instead of showing the previous traveller.
+
 ## 0.2.30 — 2026-12-05
 
 ### Added / Fixed

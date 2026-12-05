@@ -68,6 +68,26 @@ public class SeatBlockEntity extends BlockEntity {
         for (Set<BlockPos> seats : BY_STRUCTURE.values()) {
             seats.remove(worldPosition);
         }
+        // Only a broken seat frees its traveller: setRemoved also runs on chunk unload, where the block
+        // is still ours and the manifest must survive.
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                && !(level.getBlockState(worldPosition).getBlock() instanceof PassengerSeatBlock)
+                && structureId != null) {
+            var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(serverLevel.getServer());
+            var manifest = data.peekManifest(structureId);
+            if (manifest != null) {
+                manifest.seats().remove(new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(
+                        0, worldPosition.immutable(),
+                        com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL));
+                data.setDirty();
+            }
+            var sub = com.experiencedbutter.villagetransit.aviation.AviationArrival.find(serverLevel, structureId);
+            if (sub != null) {
+                com.experiencedbutter.villagetransit.aviation.SableBridge.toWorld(sub, worldPosition)
+                        .ifPresent(world -> com.experiencedbutter.villagetransit.train.SeatNpcs
+                                .clearSeat(serverLevel, world, worldPosition));
+            }
+        }
         super.setRemoved();
     }
 }
