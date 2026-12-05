@@ -30,3 +30,26 @@
 - 开发客户端（`gradlew runClientQuick`）在 Sable 2.0.6 + NeoForge 21.1.228 下会因属性烘焙崩溃，故改用 `client-smoke`；
 - 物理结构的方块坐标位于绘图区（百万级），所有对外表现必须经 `SableBridge.toWorld` 转换；
 - 座位识别依赖座垫方块实体，**升级前已放置的座垫需执行一次 `seatrescan`**（或拆放一次）。
+## 分体 / 合并验证（0.2.44+）
+
+Sable 没有拆分事件，实现用「每秒快照比对」推断：
+
+1. 记下当前 `cvtransit sable 24` 的结构 id 与 `seats`；
+2. 用机械动力/航空学的**拆分**方式把载具切开（例如用切割或分离工具）；
+3. 1 秒内日志应出现：
+   ```
+   [split] appeared=2 vanished=1
+   [split] <旧id> main=<主体id> name=cctv_cgtn inherited=1 inheritedFor=5min
+   [split] <旧id> -> transferred=X returned=Y
+   ```
+4. 检查两半：座位上的旅客跟着座位走，未匹配上的回站（`returned`）；
+5. 合并时日志前缀为 `[merge] appeared=1 vanished=N`。
+
+## 载客状态（0.2.46+）
+
+| 命令 | 效果 |
+|---|---|
+| `/cvtransit passengers list` | 查看当前结构模式与在车人数 |
+| `/cvtransit passengers pause` | 暂停上下客（改造载具时用） |
+| `/cvtransit passengers resume` | 恢复正常 |
+| `/cvtransit passengers clear` | 全部旅客无惩罚回站，模式恢复 NORMAL |
