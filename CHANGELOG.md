@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.56 — 2026-12-05
+
+### Added (work in progress)
+
+- Network payload `structure_seats` and the client-side `ClientSeatCache`, the transport layer for the upcoming
+  client-side seat renderer. Nothing draws yet; the sender and renderer land in the next step.
+
 ## 0.2.55 — 2026-12-05
 
 ### Added
