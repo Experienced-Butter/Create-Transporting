@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.27 — 2026-12-05
+
+### Fixed
+
+- **Only every second seat showed a villager**: the dedupe test asked "is any seat villager within 1.2 blocks",
+  and adjacent seats are one block apart, so half the seats were skipped. Villagers are now matched by
+  their structure id + seat position, and each spawn logs `[aviation] npc spawned seat … at x, y, z`.
+
 ## 0.2.26 — 2026-12-05
 
 ### Fixed

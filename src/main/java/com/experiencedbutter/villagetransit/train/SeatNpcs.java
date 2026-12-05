@@ -149,8 +149,20 @@ public final class SeatNpcs {
         if (structureId == null) {
             return;
         }
-        if (!level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(world, world).inflate(1.2),
-                SeatNpcs::isNpc).isEmpty()) {
+        // Dedupe per seat, not per position: neighbouring seats are one block apart, so a proximity check
+        // silently dropped every second seat.
+        boolean[] existing = {false};
+        level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(world, world).inflate(3.0),
+                SeatNpcs::isNpc).forEach(villager -> {
+            var tag = villager.getPersistentData();
+            if (structureId.toString().equals(tag.getString(NPC_STRUCTURE))
+                    && tag.getLong(NPC_LOCAL) == local.asLong()) {
+                existing[0] = true;
+            }
+        });
+        if (existing[0]) {
+            com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                    "[aviation] npc seat {} already has a villager", local.toShortString());
             return;
         }
         Villager villager = EntityType.VILLAGER.create(level);
@@ -167,6 +179,10 @@ public final class SeatNpcs {
         villager.getPersistentData().putLong(NPC_LOCAL, local.asLong());
         dress(villager, level, data);
         level.addFreshEntity(villager);
+        com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                "[aviation] npc spawned seat {} at {}, {}, {}",
+                local.toShortString(), String.format("%.2f", world.x), String.format("%.2f", world.y),
+                String.format("%.2f", world.z));
     }
 
     /** Removes the decorative villager of a seat that no longer carries a traveller. */
