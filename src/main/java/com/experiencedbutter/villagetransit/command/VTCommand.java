@@ -116,7 +116,37 @@ public final class VTCommand {
                                     context.getSource().sendSuccess(() -> Component.literal(message), false);
                                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[aviation] {}", message);
                                     return 1;
-                                })))                .then(Commands.literal("wallet")
+                                })))                .then(Commands.literal("diag").executes(context -> {
+                    var level = context.getSource().getLevel();
+                    var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+                    StringBuilder text = new StringBuilder("diag:");
+                    for (var entry : com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.entrySet()) {
+                        var id = entry.getKey();
+                        var manifest = data.peekManifest(id);
+                        text.append(" struct=").append(id.toString().substring(0, 8))
+                                .append(" registry=").append(entry.getValue().size())
+                                .append(" onboard=").append(manifest == null ? 0 : manifest.size());
+                        Object sub = com.experiencedbutter.villagetransit.aviation.AviationArrival.find(level, id);
+                        for (var seat : entry.getValue()) {
+                            var resolved = sub == null ? null
+                                    : com.experiencedbutter.villagetransit.aviation.SableBridge
+                                    .worldNearPlayers(sub, seat, level).orElse(null);
+                            text.append(" | seat ").append(seat.toShortString()).append(" -> ")
+                                    .append(resolved == null ? "?" : String.format("%.1f,%.1f,%.1f", resolved.x, resolved.y, resolved.z));
+                        }
+                        if (manifest != null) {
+                            for (var seat : manifest.seats().keySet()) {
+                                if (seat.kind() == com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+                                    text.append(" | manifest ").append(seat.local().toShortString());
+                                }
+                            }
+                        }
+                    }
+                    String out = text.toString();
+                    context.getSource().sendSuccess(() -> Component.literal(out), false);
+                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[sable] {}", out);
+                    return 1;
+                }))                .then(Commands.literal("wallet")
                         .then(Commands.argument("player", com.mojang.brigadier.arguments.StringArgumentType.word())
                                 .executes(context -> {
                                     String name = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "player");

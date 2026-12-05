@@ -129,6 +129,7 @@ public final class SeatNpcs {
         villager.setSilent(true);
         villager.setInvulnerable(true);
         villager.setPersistenceRequired();
+        villager.setHealth(villager.getMaxHealth());
         villager.getPersistentData().putBoolean(TAG, true);
         villager.getPersistentData().putString(SEAT, seat);
         dress(villager, level, data);
@@ -183,6 +184,7 @@ public final class SeatNpcs {
         villager.setSilent(true);
         villager.setInvulnerable(true);
         villager.setPersistenceRequired();
+        villager.setHealth(villager.getMaxHealth());
         villager.getPersistentData().putBoolean(TAG, true);
         villager.getPersistentData().putString(NPC_STRUCTURE, structureId.toString());
         villager.getPersistentData().putLong(NPC_LOCAL, local.asLong());

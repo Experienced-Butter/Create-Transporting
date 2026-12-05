@@ -55,7 +55,7 @@ public final class AviationSeats {
                 if (!Travellers.isTraveller(seatEntry.getValue())) {
                     continue;
                 }
-                Vec3 world = SableBridge.toWorld(sub, seatEntry.getKey().local()).orElse(null);
+                Vec3 world = SableBridge.worldNearPlayers(sub, seatEntry.getKey().local(), level).orElse(null);
                 if (world == null) {
                     continue;
                 }
@@ -76,7 +76,7 @@ public final class AviationSeats {
                 continue;
             }
             for (BlockPos seat : entry.getValue()) {
-                Vec3 world = SableBridge.toWorld(sub, seat).orElse(null);
+                Vec3 world = SableBridge.worldNearPlayers(sub, seat, level).orElse(null);
                 if (world == null) {
                     continue;
                 }

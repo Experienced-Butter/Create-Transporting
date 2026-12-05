@@ -71,7 +71,7 @@ public final class AviationDocking {
                         continue;
                     }
                     var stack = seatEntry.getValue();
-                    var seatWorld = SableBridge.toWorld(live, seatEntry.getKey().local()).orElse(null);
+                    var seatWorld = SableBridge.worldNearPlayers(live, seatEntry.getKey().local(), level).orElse(null);
                     if (seatWorld == null) {
                         continue;
                     }

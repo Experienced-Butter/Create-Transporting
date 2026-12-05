@@ -301,6 +301,34 @@ public final class SableBridge {
             return Optional.empty();
         }
     }
+    /**
+     * Picks the world position for a seat by choosing whichever candidate sits closest to a nearby player.
+     *
+     * <p>A block entity inside a plot may report either plot or world coordinates depending on how Sable
+     * translated it, and one of the two guesses is always wrong. The player standing on the structure is
+     * the reliable reference: the correct candidate is the one next to them.</p>
+     */
+    public static Optional<net.minecraft.world.phys.Vec3> worldNearPlayers(Object subLevel,
+                                                                         net.minecraft.core.BlockPos pos,
+                                                                         net.minecraft.server.level.ServerLevel level) {
+        net.minecraft.world.phys.Vec3 raw = net.minecraft.world.phys.Vec3.atCenterOf(pos);
+        Optional<net.minecraft.world.phys.Vec3> converted = toWorld(subLevel, pos);
+        if (converted.isEmpty()) {
+            return Optional.of(raw);
+        }
+        net.minecraft.world.phys.Vec3 mapped = converted.get();
+        double best = Double.MAX_VALUE;
+        boolean rawWins = false;
+        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
+            double toMapped = player.position().distanceToSqr(mapped);
+            double toRaw = player.position().distanceToSqr(raw);
+            best = Math.min(best, Math.min(toMapped, toRaw));
+            if (toRaw < toMapped) {
+                rawWins = true;
+            }
+        }
+        return Optional.of(rawWins ? raw : mapped);
+    }
     /** World-space centre of the sub-level origin, best effort (used for distance display). */
     public static Optional<Object> logicalPose(Object subLevel) {
         if (!ready || subLevel == null) {

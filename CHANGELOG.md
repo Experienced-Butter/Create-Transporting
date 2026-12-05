@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.37 — 2026-12-05
+
+### Added / Fixed
+
+- Seat world positions are now resolved by picking whichever candidate (raw plot position or the pose
+  mapping) lies closer to a nearby player, because a seat block entity can report either space and one
+  guess is always wrong. This is what put villagers in the void.
+- Seat occupancy lookup also tries the block entity's own position, so a traveller cannot be "missing"
+  while the seat is occupied.
+- Decorative villagers are healed and remain invulnerable after spawning.
+- `/cvtransit diag` prints registry seats, their resolved world positions and the manifest seat keys.
+
 ## 0.2.36 — 2026-12-05
 
 ### Fixed

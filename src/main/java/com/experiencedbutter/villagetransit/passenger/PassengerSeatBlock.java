@@ -44,6 +44,11 @@ public class PassengerSeatBlock extends SeatBlock implements net.minecraft.world
                     var key = new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(0,
                             pos.immutable(), com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL);
                     var occupant = manifest.seats().get(key);
+                    if (occupant == null && seatEntity != null) {
+                        occupant = manifest.seats().get(new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(
+                                0, seatEntity.getBlockPos(),
+                                com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL));
+                    }
                     if (occupant != null && com.experiencedbutter.villagetransit.passenger.Travellers.isTraveller(occupant)) {
                         player.displayClientMessage(net.minecraft.network.chat.Component
                                 .translatable("message.create_village_transit.seat_occupied"), true);
