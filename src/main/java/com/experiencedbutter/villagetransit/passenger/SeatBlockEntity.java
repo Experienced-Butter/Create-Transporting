@@ -23,6 +23,8 @@ public class SeatBlockEntity extends BlockEntity {
 
     /** Structure this seat belongs to, resolved once at registration. */
     private java.util.UUID structureId;
+    /** Appearance of the traveller sitting here: 0 = empty, 1 = travel, 2 = trade, 3 = relocate. */
+    private int outfit;
 
     /** Structure id -> seat positions inside it. */
     public static final Map<UUID, Set<BlockPos>> BY_STRUCTURE = new ConcurrentHashMap<>();
@@ -55,6 +57,62 @@ public class SeatBlockEntity extends BlockEntity {
         SableBridge.uniqueId(subLevel).ifPresent(id ->
                 BY_STRUCTURE.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
                         .add(worldPosition.immutable()));
+    }
+
+    public int outfit() {
+        return outfit;
+    }
+
+    /** Server side: refresh the appearance from the ledger so the client renderer knows what to draw. */
+    public void refreshOutfit() {
+        if (level == null || level.isClientSide || structureId == null) {
+            return;
+        }
+        var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+        var manifest = data.peekManifest(structureId);
+        int next = 0;
+        if (manifest != null) {
+            var stack = manifest.seats().get(new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(
+                    0, worldPosition, com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL));
+            if (stack != null) {
+                var passenger = com.experiencedbutter.villagetransit.passenger.Travellers.data(stack);
+                if (passenger != null) {
+                    next = passenger.purpose().ordinal() + 1;
+                }
+            }
+        }
+        if (next != outfit) {
+            outfit = next;
+            setChanged();
+            if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            }
+        }
+    }
+
+    @Override
+    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putInt("Outfit", outfit);
+        if (structureId != null) {
+            tag.putUUID("Structure", structureId);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        outfit = tag.getInt("Outfit");
+    }
+
+    @Override
+    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
 
     public java.util.UUID structureId() {

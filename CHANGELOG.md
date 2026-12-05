@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.59 — 2026-12-05
+
+### Added
+
+- **Travellers are drawn by the seat itself** (`SeatBlockEntityRenderer`): the seat block entity stores the passenger's
+  appearance (synced through the normal block entity update packet) and a client renderer draws a villager model in the
+  seat's own coordinate space. Because it renders where the seat is, it moves with the structure natively — no entity, no
+  following, no lag, and nothing that can be killed or counted by the village census.
+- The old snapshot-based client renderer is retired (kept but disabled).
+
 ## 0.2.58 — 2026-12-05
 
 ### Fixed

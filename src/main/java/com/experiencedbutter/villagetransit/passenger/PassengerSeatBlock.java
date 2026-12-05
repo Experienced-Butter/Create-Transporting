@@ -27,6 +27,20 @@ public class PassengerSeatBlock extends SeatBlock implements net.minecraft.world
         return new SeatBlockEntity(pos, state);
     }
 
+    @Override
+    public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            net.minecraft.world.level.Level level, BlockState state,
+            net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        if (level.isClientSide) {
+            return null;
+        }
+        return (tickLevel, pos, tickState, blockEntity) -> {
+            if (blockEntity instanceof SeatBlockEntity seat && tickLevel.getGameTime() % 20L == 0L) {
+                seat.refreshOutfit();
+            }
+        };
+    }
+
     public PassengerSeatBlock(Properties properties, DyeColor color) {
         super(properties, color);
     }

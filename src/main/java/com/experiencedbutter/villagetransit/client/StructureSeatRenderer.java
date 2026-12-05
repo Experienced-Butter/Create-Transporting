@@ -29,6 +29,10 @@ public final class StructureSeatRenderer {
 
     @SubscribeEvent
     public static void onStage(RenderLevelStageEvent event) {
+        // Superseded by SeatBlockEntityRenderer, which draws inside the seat's own coordinate space.
+        if (true) {
+            return;
+        }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             return;
         }
