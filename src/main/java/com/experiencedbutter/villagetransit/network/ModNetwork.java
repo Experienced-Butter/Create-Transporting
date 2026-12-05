@@ -15,6 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.neoforged.fml.loading.FMLEnvironment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,9 +30,18 @@ public final class ModNetwork {
         registrar.playToClient(StationDataPayload.TYPE, StationDataPayload.STREAM_CODEC, ModNetwork::handleData);
         registrar.playToServer(StationActionPayload.TYPE, StationActionPayload.STREAM_CODEC, ModNetwork::handleAction);
         registrar.playToClient(LampDataPayload.TYPE, LampDataPayload.STREAM_CODEC, ModNetwork::handleLampData);
+        registrar.playToClient(StructureSeatsPayload.TYPE, StructureSeatsPayload.STREAM_CODEC,
+                ModNetwork::handleStructureSeats);
         registrar.playToServer(LampBindPayload.TYPE, LampBindPayload.STREAM_CODEC, ModNetwork::handleLampBind);
     }
 
+    private static void handleStructureSeats(StructureSeatsPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                com.experiencedbutter.villagetransit.client.ClientSeatCache.put(payload);
+            }
+        });
+    }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) {

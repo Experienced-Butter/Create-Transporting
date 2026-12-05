@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.57 — 2026-12-05
+
+### Added
+
+- **Client-side seat rendering**: the server pushes `structure_seats` snapshots and the client draws the travellers with
+  `EntityRenderDispatcher` at the same pose the hull is drawn with, so passengers follow a dragged structure without
+  lag. Controlled by `aesthetics.renderStructureVillagers`.
+- `aeronautics.spawnSeatVillagers` (default **off**): real villager entities on sub-level seats are no longer needed and
+  only kept for compatibility with packs that want them.
+
+### Compatibility notes
+
+- Existing worlds keep working: the ledger is add-only (`DataVersion = 1`), missing keys read as defaults, and unknown
+  keys are ignored on load. NeoForge appends new config entries to an existing file instead of rewriting it.
+
 ## 0.2.56 — 2026-12-05
 
 ### Added (work in progress)

@@ -147,7 +147,7 @@ public final class SeatNpcs {
     public static void spawnOnSeat(ServerLevel level, net.minecraft.world.phys.Vec3 world,
                                    java.util.UUID structureId, net.minecraft.core.BlockPos local,
                                    com.experiencedbutter.villagetransit.passenger.PassengerData data) {
-        if (structureId == null) {
+        if (structureId == null || !com.experiencedbutter.villagetransit.config.VTConfig.get().spawnSeatVillagers) {
             return;
         }
         // Dedupe per seat, not per position: neighbouring seats are one block apart, so a proximity check
