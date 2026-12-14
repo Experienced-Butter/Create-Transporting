@@ -107,5 +107,7 @@
   "block.create_village_transit.passenger_seat_brown": "旅客座垫（棕色）",
   "block.create_village_transit.passenger_seat_green": "旅客座垫（绿色）",
   "block.create_village_transit.passenger_seat_red": "旅客座垫（红色）",
-  "block.create_village_transit.passenger_seat_black": "旅客座垫（黑色）"
+  "block.create_village_transit.passenger_seat_black": "旅客座垫（黑色）",
+  "block.create_village_transit.food_shelf": "食物置物台",
+  "message.create_village_transit.food_full": "你现在太饱了，吃不下这个。"
 }

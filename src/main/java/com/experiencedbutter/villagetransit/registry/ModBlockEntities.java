@@ -35,6 +35,11 @@ public final class ModBlockEntities {
                 return BlockEntityType.Builder.of(com.experiencedbutter.villagetransit.passenger.SeatBlockEntity::new, blocks)
                         .build(null);
             });
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.food.FoodShelfBlockEntity>> FOOD_SHELF =
+            BLOCK_ENTITIES.register("food_shelf", () -> BlockEntityType.Builder
+                    .of(com.experiencedbutter.villagetransit.food.FoodShelfBlockEntity::new, ModBlocks.FOOD_SHELF.get())
+                    .build(null));
+
     private ModBlockEntities() {
     }
 }

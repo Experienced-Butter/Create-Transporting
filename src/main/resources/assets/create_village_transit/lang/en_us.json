@@ -107,5 +107,7 @@
     "gui.create_village_transit.trade.mode.deposit":  "Mode: deposit",
     "gui.create_village_transit.trade.mode.withdraw":  "Mode: withdraw",
     "gui.create_village_transit.trade.powered":  "Powered",
-    "gui.create_village_transit.trade.unpowered":  "No signal"
+    "gui.create_village_transit.trade.unpowered":  "No signal",
+  "block.create_village_transit.food_shelf": "Food Shelf",
+  "message.create_village_transit.food_full": "You are too full to eat this."
 }

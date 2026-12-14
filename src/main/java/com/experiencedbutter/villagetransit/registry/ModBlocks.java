@@ -74,6 +74,14 @@ public final class ModBlocks {
         return PASSENGER_SEATS.get(color);
     }
 
+    public static final DeferredBlock<com.experiencedbutter.villagetransit.food.FoodShelfBlock> FOOD_SHELF = BLOCKS.register(
+            "food_shelf",
+            () -> new com.experiencedbutter.villagetransit.food.FoodShelfBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_ORANGE)
+                    .strength(2.0F, 4.0F)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
+
     private ModBlocks() {
     }
 }

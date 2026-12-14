@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "create:depot" },
+    { "item": "minecraft:bread" }
+  ],
+  "result": { "id": "create_village_transit:food_shelf", "count": 1 }
+}

@@ -22,6 +22,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> PLATFORM_LAMP =
             ITEMS.registerSimpleBlockItem("platform_lamp", ModBlocks.PLATFORM_LAMP);
 
+    public static final DeferredItem<BlockItem> FOOD_SHELF =
+            ITEMS.registerSimpleBlockItem("food_shelf", ModBlocks.FOOD_SHELF);
+
     public static final DeferredItem<BlockItem> TRADE_STATION =
             ITEMS.registerSimpleBlockItem("trade_station", ModBlocks.TRADE_STATION);
 
