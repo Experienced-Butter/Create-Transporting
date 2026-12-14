@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "top": "create:block/depot_top",
+    "top": "create_village_transit:block/food_shelf_top",
     "side": "create:block/depot_side",
     "bottom": "create:block/andesite_casing"
   }

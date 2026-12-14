@@ -122,3 +122,59 @@ jar {
         ])
     }
 }
+
+// ---------------------------------------------------------------------------
+// Recolours Create's depot top texture at build time (orange-yellow frame).
+// Never copy Create's assets into the repository: the source pixels are read
+// from the official Create jar dependency and only the derived texture is
+// written to build/generated/recolored.
+// ---------------------------------------------------------------------------
+def recoloredDir = layout.buildDirectory.dir('generated/recolored')
+sourceSets.main.resources.srcDir(recoloredDir)
+
+tasks.register('recolorCreateTextures') {
+    outputs.dir(recoloredDir)
+    doLast {
+        def createJar = configurations.compileClasspath.files.find { it.name.startsWith('create-') && it.name.endsWith('.jar') }
+        if (createJar == null) {
+            throw new GradleException('Create jar not found on compileClasspath')
+        }
+        def outDir = recoloredDir.get().asFile
+        def zip = new java.util.zip.ZipFile(createJar)
+        try {
+            def entry = zip.getEntry('assets/create/textures/block/depot_top.png')
+            if (entry == null) {
+                throw new GradleException('depot_top.png missing from Create jar')
+            }
+            def img = javax.imageio.ImageIO.read(zip.getInputStream(entry))
+            for (int y = 0; y < img.getHeight(); y++) {
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int argb = img.getRGB(x, y)
+                    int r = (argb >> 16) & 0xFF
+                    int g = (argb >> 8) & 0xFF
+                    int b = argb & 0xFF
+                    int max = Math.max(r, Math.max(g, b))
+                    int min = Math.min(r, Math.min(g, b))
+                    double lum = 0.299d * r + 0.587d * g + 0.114d * b
+                    if (max - min <= 24 && lum >= 95.0d) {
+                        // neutral light-grey frame pixels -> orange-yellow, keeping the original shading
+                        double k = Math.min(1.0d, lum / 128.0d)
+                        int nr = (int) Math.round(Math.min(255.0d, 255.0d * k))
+                        int ng = (int) Math.round(Math.min(255.0d, 170.0d * k))
+                        int nb = (int) Math.round(Math.min(255.0d, 48.0d * k))
+                        img.setRGB(x, y, (int) ((argb & 0xFF000000L) | (nr << 16) | (ng << 8) | nb))
+                    }
+                }
+            }
+            def outFile = new File(outDir, 'assets/create_village_transit/textures/block/food_shelf_top.png')
+            outFile.parentFile.mkdirs()
+            javax.imageio.ImageIO.write(img, 'png', outFile)
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+tasks.named('processResources') {
+    dependsOn tasks.named('recolorCreateTextures')
+}
