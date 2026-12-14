@@ -13,10 +13,8 @@ import com.experiencedbutter.villagetransit.train.SeatBoarding;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -24,11 +22,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * P3: boarding and alighting for a docked physical structure.
+ * Boarding and alighting for a docked physical structure.
  *
- * <p>Seats live in the structure's plot, so the seat list comes from {@link SableBridge#scanSeats}.
- * Money is intentionally not touched here yet (P4 adds the aviation payout rules); this step only
- * moves travellers on and off and logs what happened so it can be verified in game.</p>
+ * <p>Seats come from the seat block-entity registry ({@link SableBridge#scanSeats}); the manifest is the source
+ * of truth for who is on board. Alighting travellers are paid out by {@link AviationEconomy}.</p>
  */
 public final class AviationArrival {
 
@@ -44,7 +41,7 @@ public final class AviationArrival {
         if (village == null || village.state != com.experiencedbutter.villagetransit.data.VillageStationState.ACTIVE) {
             return;
         }
-        if (!AviationPassengerState.allowsTransfer(structureId)) {
+        if (!AviationPassengerState.allowsTransfer(data, structureId)) {
             return;
         }
         List<BlockPos> scanned = SableBridge.scanSeats(level, subLevel);
@@ -54,14 +51,11 @@ public final class AviationArrival {
             }
             return;
         }
-        List<TrainManifest.SeatKey> seats = new ArrayList<>(scanned.size());
-        for (BlockPos pos : scanned) {
-            seats.add(new TrainManifest.SeatKey(0, pos, TrainManifest.SeatKey.KIND_SUB_LEVEL));
-        }
+        List<TrainManifest.SeatKey> seats = toSeatKeys(scanned);
         TrainManifest manifest = data.manifest(structureId);
 
         int alighted = 0;
-        java.util.List<PassengerData> gotOff = new java.util.ArrayList<>();
+        List<PassengerData> gotOff = new ArrayList<>();
         for (Iterator<Map.Entry<TrainManifest.SeatKey, ItemStack>> it = manifest.seats().entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();
             if (entry.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
@@ -85,19 +79,10 @@ public final class AviationArrival {
         }
 
         if (!gotOff.isEmpty()) {
-            boolean aircraft = AviationTrack.isAircraft(structureId, VTConfig.get().aircraftThreshold);
-            CreateVillageTransit.LOGGER.info("[aviation] class={} clearance={} (threshold {})",
-                    aircraft ? "aircraft" : "ground",
-                    String.format("%.1f", AviationTrack.maxClearance(structureId)),
-                    VTConfig.get().aircraftThreshold);
-            AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff);
+            AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff, now);
             AviationTrack.reset(structureId);
         }
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
-        var world = SableBridge.worldNearPlayers(subLevel, BlockPos.ZERO, level).orElse(null);
-        for (TrainManifest.SeatKey seat : seats) {
-            ItemStack stack = manifest.seats().get(seat);
-            var seatWorld = SableBridge.worldNearPlayers(subLevel, seat.local(), level).orElse(null);        }
         data.setDirty();
         if (VTConfig.get().logTransfers) {
             CreateVillageTransit.LOGGER.info("[aviation] transfer structure {} at {} -> alighted {} boarded {} onboard {} waiting {}",
@@ -118,20 +103,14 @@ public final class AviationArrival {
         if (village == null || village.state != com.experiencedbutter.villagetransit.data.VillageStationState.ACTIVE) {
             return 0;
         }
-        if (!AviationPassengerState.allowsTransfer(structureId)) {
+        if (!AviationPassengerState.allowsTransfer(data, structureId)) {
             return 0;
         }
         List<BlockPos> scanned = SableBridge.scanSeats(level, subLevel);
         if (scanned.isEmpty()) {
             return 0;
         }
-        List<TrainManifest.SeatKey> seats = new ArrayList<>(scanned.size());
-        for (BlockPos pos : scanned) {
-            seats.add(new TrainManifest.SeatKey(0, pos, TrainManifest.SeatKey.KIND_SUB_LEVEL));
-        }
-        if (!AviationPassengerState.allowsTransfer(structureId)) {
-            return 0;
-        }
+        List<TrainManifest.SeatKey> seats = toSeatKeys(scanned);
         TrainManifest manifest = data.manifest(structureId);
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
         if (boarded > 0) {
@@ -143,22 +122,21 @@ public final class AviationArrival {
         }
         return boarded;
     }
-    /** Finds the live sub-level object for an id so its plot can be scanned. */
-    public static Object find(ServerLevel level, UUID structureId) {
-        for (Object sub : SableBridge.allSubLevels(level)) {
-            if (SableBridge.uniqueId(sub).filter(structureId::equals).isPresent()) {
-                return sub;
-            }
+
+    private static List<TrainManifest.SeatKey> toSeatKeys(List<BlockPos> scanned) {
+        List<TrainManifest.SeatKey> seats = new ArrayList<>(scanned.size());
+        for (BlockPos pos : scanned) {
+            seats.add(new TrainManifest.SeatKey(0, pos, TrainManifest.SeatKey.KIND_SUB_LEVEL));
         }
-        return null;
+        return seats;
+    }
+
+    /** Finds the live sub-level object for an id (per-tick indexed lookup). */
+    public static Object find(ServerLevel level, UUID structureId) {
+        return SubLevelIndex.find(level, structureId);
     }
 
     private static String shortId(UUID id) {
         return id.toString().substring(0, 8);
-    }
-
-    @SuppressWarnings("unused")
-    private static boolean isSeat(BlockState state) {
-        return state.getBlock() instanceof com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock;
     }
 }

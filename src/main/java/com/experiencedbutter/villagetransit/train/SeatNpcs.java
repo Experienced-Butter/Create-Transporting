@@ -137,83 +137,11 @@ public final class SeatNpcs {
         entity.addSittingPassenger(villager, index);
     }
 
-    /** Outfit follows the purpose, the villager type follows the biome the traveller came from. */
-    /** Spawns the decorative villager for a seat that sits on a Sable sub-level (a plain block). */
-    /** Tag holding the structure id a sub-level seat villager belongs to. */
+    /** Tag holding the structure id a sub-level seat villager belongs to (legacy cleanup only). */
     public static final String NPC_STRUCTURE = "create_village_transit_structure";
-    /** Tag holding the plot position of the seat, packed by BlockPos#asLong. */
+    /** Tag holding the plot position of the seat, packed by BlockPos#asLong (legacy cleanup only). */
     public static final String NPC_LOCAL = "create_village_transit_local";
 
-    public static void spawnOnSeat(ServerLevel level, net.minecraft.world.phys.Vec3 world,
-                                   java.util.UUID structureId, net.minecraft.core.BlockPos local,
-                                   com.experiencedbutter.villagetransit.passenger.PassengerData data) {
-        if (structureId == null || !com.experiencedbutter.villagetransit.config.VTConfig.get().spawnSeatVillagers) {
-            return;
-        }
-        // Dedupe per seat, not per position: neighbouring seats are one block apart, so a proximity check
-        // silently dropped every second seat.
-        boolean[] existing = {false};
-        level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(world, world).inflate(3.0),
-                SeatNpcs::isNpc).forEach(villager -> {
-            var tag = villager.getPersistentData();
-            if (structureId.toString().equals(tag.getString(NPC_STRUCTURE))
-                    && tag.getLong(NPC_LOCAL) == local.asLong()) {
-                existing[0] = true;
-            }
-        });
-        if (existing[0]) {
-            // Keep the villager but make sure it stands on its seat; earlier versions could park it at a
-            // wrong spot, and a stale position must not survive.
-            level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(world, world).inflate(3.0),
-                    SeatNpcs::isNpc).forEach(villager -> {
-                var tag = villager.getPersistentData();
-                if (structureId.toString().equals(tag.getString(NPC_STRUCTURE))
-                        && tag.getLong(NPC_LOCAL) == local.asLong()) {
-                    villager.moveTo(world.x, world.y + 0.05, world.z, villager.getYRot(), 0);
-                    villager.setDeltaMovement(0, 0, 0);
-                }
-            });
-            return;
-        }
-        Villager villager = EntityType.VILLAGER.create(level);
-        if (villager == null) {
-            return;
-        }
-        boolean plot = com.experiencedbutter.villagetransit.config.VTConfig.get().villagersInPlotSpace;
-        if (plot) {
-            villager.moveTo(local.getX() + 0.5, local.getY() + 0.05, local.getZ() + 0.5, 0, 0);
-        } else {
-            villager.moveTo(world.x, world.y + 0.05, world.z, 0, 0);
-        }
-        villager.setNoAi(true);
-        villager.setSilent(true);
-        villager.setInvulnerable(true);
-        villager.setPersistenceRequired();
-        villager.setHealth(villager.getMaxHealth());
-        villager.getPersistentData().putBoolean(TAG, true);
-        villager.getPersistentData().putString(NPC_STRUCTURE, structureId.toString());
-        villager.getPersistentData().putLong(NPC_LOCAL, local.asLong());
-        dress(villager, level, data);
-        level.addFreshEntity(villager);
-        if (plot && com.experiencedbutter.villagetransit.aviation.SableBridge.containing(villager).isEmpty()) {
-            // Sable did not take the entity, so plot space would leave it stranded far away.
-            villager.moveTo(world.x, world.y + 0.05, world.z, 0, 0);
-        }
-        com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
-                "[aviation] npc spawned seat {} at {}, {}, {}",
-                local.toShortString(), String.format("%.2f", world.x), String.format("%.2f", world.y),
-                String.format("%.2f", world.z));
-    }
-
-    /** Removes the decorative villager of a seat that no longer carries a traveller. */
-    public static void clearSeat(ServerLevel level, net.minecraft.world.phys.Vec3 world, BlockPos local) {
-        for (Villager villager : level.getEntitiesOfClass(Villager.class,
-                new net.minecraft.world.phys.AABB(world, world).inflate(1.2), SeatNpcs::isNpc)) {
-            if (villager.getPersistentData().getLong(NPC_LOCAL) == local.asLong()) {
-                villager.discard();
-            }
-        }
-    }
     private static void dress(Villager villager, ServerLevel level, PassengerData data) {
         VillagerProfession profession = VillagerProfession.NONE;
         if (data != null) {

@@ -6,6 +6,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,25 +15,36 @@ import java.util.UUID;
  * Reflection-only bridge to Sable / Create: Simulated.
  *
  * <p>Deliberately contains no imported Sable types: the mod builds and runs without those jars.
- * If a method cannot be resolved the bridge reports unavailable and every caller degrades to the
- * train-only path.</p>
- *
- * <p>Verified against Sable 2.0.6 and Create: Simulated 1.3.2 by {@code javap}.</p>
+ * Every reflective lookup is cached once in {@link #init()} or on first use — callers are on hot paths and
+ * must never pay for {@code Class.forName} / {@code getMethod} again.</p>
  */
 public final class SableBridge {
 
     private static boolean ready;
-    /** Seat scans are expensive and can be dangerous; cache them per structure for a minute. */
-    private static final java.util.Map<java.util.UUID, java.util.List<net.minecraft.core.BlockPos>> SEAT_CACHE =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Map<java.util.UUID, long[]> SEAT_CACHE_TIME = new java.util.concurrent.ConcurrentHashMap<>();
+    private static Object helperRef;
 
     private static Method getContainingBe;       // ActiveSableCompanion#getContaining(BlockEntity)
     private static Method getContainingEntity;   // ActiveSableCompanion#getContaining(Entity)
     private static Method getContainingLevelPos; // ActiveSableCompanion#getContaining(Level, Vec3i)
     private static Method subLevelGetUniqueId;   // SubLevel#getUniqueId()
     private static Method subLevelGetName;       // SubLevel#getName()
+    private static Method subLevelSetName;       // SubLevel#setName(String)
     private static Method subLevelLogicalPose;   // SubLevel#logicalPose()
+
+    // Pose accessors (resolved lazily from the concrete Pose3d class).
+    private static volatile Method posePosition;
+    private static volatile Method poseOrientation;
+    private static volatile Method poseRotationPoint;
+    private static volatile Method poseScale;
+
+    // LevelPlot accessors.
+    private static volatile Method plotContainsChunk;
+    private static volatile Method subLevelGetPlot;
+
+    // Container accessors.
+    private static Class<?> holderType;
+    private static Method holderGetContainer;
+    private static volatile Method containerGetAll;
 
     private SableBridge() {
     }
@@ -39,7 +52,7 @@ public final class SableBridge {
     public static boolean init() {
         try {
             Class<?> sable = Class.forName("dev.ryanhcode.sable.Sable");
-            Object helper = sable.getField("HELPER").get(null);
+            helperRef = sable.getField("HELPER").get(null);
             Class<?> companion = Class.forName("dev.ryanhcode.sable.ActiveSableCompanion");
             getContainingBe = companion.getMethod("getContaining", BlockEntity.class);
             getContainingEntity = companion.getMethod("getContaining", Entity.class);
@@ -47,8 +60,16 @@ public final class SableBridge {
             Class<?> subLevel = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
             subLevelGetUniqueId = subLevel.getMethod("getUniqueId");
             subLevelGetName = subLevel.getMethod("getName");
+            subLevelSetName = subLevel.getMethod("setName", String.class);
             subLevelLogicalPose = subLevel.getMethod("logicalPose");
-            helperRef = helper;
+            subLevelGetPlot = subLevel.getMethod("getPlot");
+            try {
+                holderType = Class.forName("dev.ryanhcode.sable.mixinterface.plot.SubLevelContainerHolder");
+                holderGetContainer = holderType.getMethod("sable$getPlotContainer");
+            } catch (Throwable noHolder) {
+                holderType = null;
+                holderGetContainer = null;
+            }
             ready = true;
             return true;
         } catch (Throwable missing) {
@@ -57,125 +78,52 @@ public final class SableBridge {
         }
     }
 
-    private static Object helperRef;
-
-    private static Method containerGet;
-    private static Method allSubLevels;
-
-    /** Cheap: returns the structures the server currently holds (no block scanning). */
-    /**
-     * Cheap: returns the structures the server currently holds (no block scanning).
-     *
-     * <p>Deliberately avoids {@code SubLevelContainer}: that class has a {@code ClientLevel}
-     * overload and merely loading it aborts on a dedicated server. The container is taken from the
-     * level itself through Sable's mixin interface instead.</p>
-     */
-    public static java.util.List<Object> allSubLevels(net.minecraft.server.level.ServerLevel level) {
-        if (!ready) {
-            return java.util.List.of();
-        }
-        try {
-            Class<?> holderType = Class.forName("dev.ryanhcode.sable.mixinterface.plot.SubLevelContainerHolder");
-            if (!holderType.isInstance(level)) {
-                return java.util.List.of();
-            }
-            Method getContainer = holderType.getMethod("sable$getPlotContainer");
-            Object container = getContainer.invoke(level);
-            if (container == null) {
-                AviationCompat.LOGGER.info("[sable] no plot container for this level");
-                return java.util.List.of();
-            }
-            Method all = container.getClass().getMethod("getAllSubLevels");
-            java.util.List<?> list = (java.util.List<?>) all.invoke(container);
-            AviationCompat.LOGGER.debug("[sable] container={} size={}", container.getClass().getSimpleName(),
-                    list == null ? -1 : list.size());
-            return list == null ? java.util.List.of() : new java.util.ArrayList<>(list);
-        } catch (Throwable error) {
-            AviationCompat.LOGGER.warn("[sable] enumeration failed: {}", error.toString());
-            return java.util.List.of();
-        }
-    }
-    /**
-     * Scans a sub-level's own plot chunks for our passenger seats.
-     *
-     * <p>Blocks of an assembled structure live in plot coordinates, so a world-space scan never
-     * finds them. Chunk and section iteration is bounded (at most 256 chunks) and skips empty
-     * sections, which keeps a vehicle-sized structure cheap.</p>
-     */
-    public static java.util.List<net.minecraft.core.BlockPos> scanSeats(net.minecraft.server.level.ServerLevel level,
-                                                                        Object subLevel) {
-        java.util.List<net.minecraft.core.BlockPos> seats = new java.util.ArrayList<>();
-        if (!ready || subLevel == null) {
-            return seats;
-        }
-        // Primary source: the seat block entities register themselves through Sable's O(1) containment
-        // lookup, so no plot block is ever read (that path crashed servers).
-        java.util.Optional<java.util.UUID> registered = uniqueId(subLevel);
-        if (registered.isPresent()) {
-            var tracked = com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(registered.get());
-            if (!tracked.isEmpty()) {
-                seats.addAll(tracked);
-                return seats;
-            }
-        }
-        // DISABLED: reading blocks inside a plot crashed dedicated servers (out-of-range chunk
-        // generation). Seat detection moves to a BlockEntity registry; keep this path off.
-        if (true) {
-            return seats;
-        }
-        java.util.UUID cacheId = uniqueId(subLevel).orElse(null);
-        if (cacheId != null) {
-            long now = System.currentTimeMillis();
-            long[] stamp = SEAT_CACHE_TIME.get(cacheId);
-            java.util.List<net.minecraft.core.BlockPos> cached = SEAT_CACHE.get(cacheId);
-            if (cached != null && stamp != null && now - stamp[0] < 60_000L) {
-                return cached;
-            }
-        }
-        try {
-            Object plot = subLevel.getClass().getMethod("getPlot").invoke(subLevel);
-            if (plot == null) {
-                return seats;
-            }
-            Object accessor = plot.getClass().getMethod("getEmbeddedLevelAccessor").invoke(plot);
-            if (!(accessor instanceof net.minecraft.world.level.BlockGetter getter)) {
-                return seats;
-            }
-            net.minecraft.core.BlockPos centre = (net.minecraft.core.BlockPos)
-                    plot.getClass().getMethod("getCenterBlock").invoke(plot);
-            int radius = 10;
-            java.lang.reflect.Method containsChunk = plot.getClass().getMethod("contains", net.minecraft.world.level.ChunkPos.class);
-            java.util.Map<Long, Boolean> allowedChunks = new java.util.HashMap<>();
-            long deadline = System.nanoTime() + 20_000_000L;
-            scan:
-            for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(
-                    centre.offset(-radius, -radius, -radius), centre.offset(radius, radius, radius))) {
-                if (System.nanoTime() > deadline) {
-                    AviationCompat.LOGGER.warn("[sable] seat scan hit its 20ms budget, returning {} so far", seats.size());
-                    break scan;
-                }
-                long chunkKey = (((long) (p.getX() >> 4)) << 32) ^ ((p.getZ() >> 4) & 0xFFFFFFFFL);
-                Boolean owned = allowedChunks.get(chunkKey);
-                if (owned == null) {
-                    owned = (Boolean) containsChunk.invoke(plot,
-                            new net.minecraft.world.level.ChunkPos(p.getX() >> 4, p.getZ() >> 4));
-                    allowedChunks.put(chunkKey, owned);
-                }
-                if (!owned) {
-                    continue;
-                }
-                if (getter.getBlockState(p).getBlock() instanceof com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock) {
-                    seats.add(p.immutable());
-                }
-            }
-            AviationCompat.LOGGER.info("[sable] plot scan centre {} radius {} -> seats {}", centre.toShortString(), radius, seats.size());
-        } catch (Throwable error) {
-            AviationCompat.LOGGER.warn("[sable] seat scan failed: {}", error.toString());
-        }
-        return seats;
-    }
     public static boolean ready() {
         return ready;
+    }
+
+    /**
+     * Raw enumeration of the structures the server currently holds. Callers on tick paths should go through
+     * {@link SubLevelIndex}, which caches this once per tick and per level.
+     */
+    public static List<Object> allSubLevels(net.minecraft.server.level.ServerLevel level) {
+        if (!ready || holderType == null || holderGetContainer == null) {
+            return List.of();
+        }
+        try {
+            if (!holderType.isInstance(level)) {
+                return List.of();
+            }
+            Object container = holderGetContainer.invoke(level);
+            if (container == null) {
+                return List.of();
+            }
+            Method all = containerGetAll;
+            if (all == null) {
+                all = container.getClass().getMethod("getAllSubLevels");
+                containerGetAll = all;
+            }
+            Object raw = all.invoke(container);
+            if (!(raw instanceof List<?> list) || list.isEmpty()) {
+                return List.of();
+            }
+            return new ArrayList<>(list);
+        } catch (Throwable error) {
+            AviationCompat.LOGGER.warn("[sable] enumeration failed: {}", error.toString());
+            return List.of();
+        }
+    }
+
+    /**
+     * Seats of a structure: the registry filled by the seat block entities. (Block scanning inside a plot
+     * crashed dedicated servers and was removed; see ARCHIVE.md.)
+     */
+    public static List<BlockPos> scanSeats(net.minecraft.server.level.ServerLevel level, Object subLevel) {
+        Optional<UUID> registered = uniqueId(subLevel);
+        if (registered.isEmpty()) {
+            return List.of();
+        }
+        return new ArrayList<>(com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(registered.get()));
     }
 
     /** The Sable sub-level containing this block entity, or empty when unassembled / unavailable. */
@@ -235,13 +183,35 @@ public final class SableBridge {
         }
     }
 
+    /** Assigns the nameplate shown on a structure; an empty string clears it. */
+    public static boolean setName(Object subLevel, String name) {
+        if (!ready || subLevel == null) {
+            return false;
+        }
+        try {
+            subLevelSetName.invoke(subLevel, name);
+            return true;
+        } catch (Throwable error) {
+            AviationCompat.LOGGER.warn("[sable] setName failed: {}", error.toString());
+            return false;
+        }
+    }
+
+    private static void resolvePoseMethods(Object pose) throws NoSuchMethodException {
+        Class<?> type = pose.getClass();
+        posePosition = type.getMethod("position");
+        poseOrientation = type.getMethod("orientation");
+        poseRotationPoint = type.getMethod("rotationPoint");
+        poseScale = type.getMethod("scale");
+    }
+
     /**
      * Converts a block position inside a sub-level's plot into world space.
      *
-     * <p>Seats, villagers and messages must all use world coordinates; the plot coordinates (millions
-     * of blocks away) are only valid inside the structure.</p>
+     * <p>Seats, messages and distance checks all use world coordinates; the plot coordinates (millions of
+     * blocks away) are only valid inside the structure.</p>
      */
-    public static Optional<net.minecraft.world.phys.Vec3> toWorld(Object subLevel, net.minecraft.core.BlockPos local) {
+    public static Optional<net.minecraft.world.phys.Vec3> toWorld(Object subLevel, BlockPos local) {
         if (!ready || subLevel == null) {
             return Optional.empty();
         }
@@ -250,10 +220,17 @@ public final class SableBridge {
             if (pose == null) {
                 return Optional.empty();
             }
-            var position = (org.joml.Vector3dc) pose.getClass().getMethod("position").invoke(pose);
-            var orientation = (org.joml.Quaterniondc) pose.getClass().getMethod("orientation").invoke(pose);
-            var pivot = (org.joml.Vector3dc) pose.getClass().getMethod("rotationPoint").invoke(pose);
-            var scale = (org.joml.Vector3dc) pose.getClass().getMethod("scale").invoke(pose);
+            if (posePosition == null) {
+                synchronized (SableBridge.class) {
+                    if (posePosition == null) {
+                        resolvePoseMethods(pose);
+                    }
+                }
+            }
+            var position = (org.joml.Vector3dc) posePosition.invoke(pose);
+            var orientation = (org.joml.Quaterniondc) poseOrientation.invoke(pose);
+            var pivot = (org.joml.Vector3dc) poseRotationPoint.invoke(pose);
+            var scale = (org.joml.Vector3dc) poseScale.invoke(pose);
             var point = new org.joml.Vector3d(
                     local.getX() + 0.5 - pivot.x(),
                     local.getY() + 0.5 - pivot.y(),
@@ -267,28 +244,30 @@ public final class SableBridge {
             return Optional.empty();
         }
     }
+
     /**
      * Finds the structure that owns a block position by asking each sub-level's plot whether it contains
-     * that chunk. Returns a value only when exactly one structure claims it, so a shared plot region can
-     * never be guessed wrong.
+     * that chunk. Returns a value only when exactly one structure claims it.
      */
-    public static Optional<Object> structureAt(net.minecraft.server.level.ServerLevel level,
-                                               net.minecraft.core.BlockPos pos) {
+    public static Optional<Object> structureAt(net.minecraft.server.level.ServerLevel level, BlockPos pos) {
         if (!ready || level == null) {
             return Optional.empty();
         }
         try {
             var chunk = new net.minecraft.world.level.ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
+            Method contains = plotContainsChunk;
             Object match = null;
             for (Object sub : allSubLevels(level)) {
-                Object plot = sub.getClass().getMethod("getPlot").invoke(sub);
+                Object plot = subLevelGetPlot.invoke(sub);
                 if (plot == null) {
                     continue;
                 }
-                Object contains = plot.getClass()
-                        .getMethod("contains", net.minecraft.world.level.ChunkPos.class)
-                        .invoke(plot, chunk);
-                if (Boolean.TRUE.equals(contains)) {
+                if (contains == null) {
+                    contains = plot.getClass().getMethod("contains", net.minecraft.world.level.ChunkPos.class);
+                    plotContainsChunk = contains;
+                }
+                Object claimed = contains.invoke(plot, chunk);
+                if (Boolean.TRUE.equals(claimed)) {
                     if (match != null) {
                         return Optional.empty();
                     }
@@ -301,15 +280,15 @@ public final class SableBridge {
             return Optional.empty();
         }
     }
+
     /**
      * Picks the world position for a seat by choosing whichever candidate sits closest to a nearby player.
      *
      * <p>A block entity inside a plot may report either plot or world coordinates depending on how Sable
-     * translated it, and one of the two guesses is always wrong. The player standing on the structure is
-     * the reliable reference: the correct candidate is the one next to them.</p>
+     * translated it, and one of the two guesses is always wrong. A nearby player is the reliable reference.
+     * With no players online the pose mapping is used.</p>
      */
-    public static Optional<net.minecraft.world.phys.Vec3> worldNearPlayers(Object subLevel,
-                                                                         net.minecraft.core.BlockPos pos,
+    public static Optional<net.minecraft.world.phys.Vec3> worldNearPlayers(Object subLevel, BlockPos pos,
                                                                          net.minecraft.server.level.ServerLevel level) {
         net.minecraft.world.phys.Vec3 raw = net.minecraft.world.phys.Vec3.atCenterOf(pos);
         Optional<net.minecraft.world.phys.Vec3> converted = toWorld(subLevel, pos);
@@ -317,32 +296,23 @@ public final class SableBridge {
             return Optional.of(raw);
         }
         net.minecraft.world.phys.Vec3 mapped = converted.get();
-        double best = Double.MAX_VALUE;
         boolean rawWins = false;
+        boolean anyPlayer = false;
         for (net.minecraft.server.level.ServerPlayer player : level.players()) {
+            anyPlayer = true;
             double toMapped = player.position().distanceToSqr(mapped);
             double toRaw = player.position().distanceToSqr(raw);
-            best = Math.min(best, Math.min(toMapped, toRaw));
             if (toRaw < toMapped) {
                 rawWins = true;
             }
         }
+        if (!anyPlayer) {
+            return Optional.of(mapped);
+        }
         return Optional.of(rawWins ? raw : mapped);
     }
-    /** Assigns the nameplate shown on a structure; an empty string clears it. */
-    public static boolean setName(Object subLevel, String name) {
-        if (!ready || subLevel == null) {
-            return false;
-        }
-        try {
-            subLevel.getClass().getMethod("setName", String.class).invoke(subLevel, name);
-            return true;
-        } catch (Throwable error) {
-            AviationCompat.LOGGER.warn("[sable] setName failed: {}", error.toString());
-            return false;
-        }
-    }
-    /** World-space centre of the sub-level origin, best effort (used for distance display). */
+
+    /** World-space posed object of the sub-level, best effort. */
     public static Optional<Object> logicalPose(Object subLevel) {
         if (!ready || subLevel == null) {
             return Optional.empty();

@@ -58,9 +58,7 @@ public final class VTConfig {
             .comment("Minutes a non-main half keeps the old nameplate (0 disables inheritance).")
             .defineInRange("aeronautics.split.inheritNameMinutes", 5, 0, 1440);    private static final ModConfigSpec.DoubleValue AVIATION_SPEED_BONUS = B
             .comment("Maximum extra multiplier from a fast full-cycle flight (0 disables the speed bonus).")
-            .defineInRange("aeronautics.speedBonus", 0.6, 0.0, 5.0);    private static final ModConfigSpec.BooleanValue VILLAGERS_IN_PLOT = B
-            .comment("Spawn seat villagers in plot space so Sable carries them with the structure (turn off to fall back to world space + per-tick follow).")
-            .define("aeronautics.villagersInPlotSpace", true);    private static final ModConfigSpec.DoubleValue AVIATION_FATIGUE_SCALE = B
+            .defineInRange("aeronautics.speedBonus", 0.6, 0.0, 5.0);    private static final ModConfigSpec.DoubleValue AVIATION_FATIGUE_SCALE = B
             .comment("How strongly the shared route fatigue applies to aviation. 1.0 = same as trains, 0 = none.")
             .defineInRange("aeronautics.routeFatigueScale", 0.4, 0.0, 1.0);    private static final ModConfigSpec.IntValue AIRCRAFT_THRESHOLD = B
             .comment("Clearance (blocks above the nearest supporting block, fluids included) above which a structure is treated as an aircraft instead of a car/boat.")
@@ -312,7 +310,6 @@ public final class VTConfig {
         public final int aviationFreeDistance;
         public final boolean aviationRequireName;
         public final int aviationHourlyCap;
-        public final boolean villagersInPlotSpace;
         public final boolean spawnSeatVillagers;
         public final int aircraftThreshold;
         public final double groundPremium;
@@ -403,7 +400,6 @@ public final class VTConfig {
             aviationFreeDistance = 256;
             aviationRequireName = true;
             aviationHourlyCap = 20000;
-            villagersInPlotSpace = true;
             spawnSeatVillagers = false;
             aircraftThreshold = 30;
             groundPremium = 1.25;
@@ -495,7 +491,6 @@ public final class VTConfig {
             aviationFreeDistance = AVIATION_FREE_DISTANCE.get();
             aviationRequireName = AVIATION_REQUIRE_NAME.get();
             aviationHourlyCap = AVIATION_HOURLY_CAP.get();
-            villagersInPlotSpace = VILLAGERS_IN_PLOT.get();
             spawnSeatVillagers = SPAWN_SEAT_VILLAGERS.get();
             aircraftThreshold = AIRCRAFT_THRESHOLD.get();
             groundPremium = GROUND_PREMIUM.get();

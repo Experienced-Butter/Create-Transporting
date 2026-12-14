@@ -20,7 +20,6 @@ public final class AviationTrack {
 
     /** structure id -> largest clearance seen since the last arrival, in blocks. */
     private static final Map<UUID, Double> MAX_CLEARANCE = new ConcurrentHashMap<>();
-    private static final Map<UUID, Integer> SAMPLES = new ConcurrentHashMap<>();
 
     private AviationTrack() {
     }
@@ -30,7 +29,6 @@ public final class AviationTrack {
             return;
         }
         MAX_CLEARANCE.merge(structureId, clearance, Math::max);
-        SAMPLES.merge(structureId, 1, Integer::sum);
     }
 
     /** Largest clearance recorded since the last arrival (0 when nothing was sampled). */
@@ -42,10 +40,14 @@ public final class AviationTrack {
         return maxClearance(structureId) > threshold;
     }
 
+    /** Drops samples of structures that no longer exist. */
+    public static void retain(java.util.Set<UUID> keep) {
+        MAX_CLEARANCE.keySet().retainAll(keep);
+    }
+
     public static void reset(UUID structureId) {
         if (structureId != null) {
             MAX_CLEARANCE.remove(structureId);
-            SAMPLES.remove(structureId);
         }
     }
 

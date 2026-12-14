@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.68 — 2026-12-14
+
+### Changed (maintenance release, server-only update compatible)
+
+- **Server-only update**: no network payload, registry entry, command or client class changed. A 0.2.67 client can
+  connect to a 0.2.68 server without updating the mod.
+- Removed the per-tick `AviationSeats.follow` pass and the dead sub-level villager spawn/clear code; travellers are drawn
+  by the seat block entity.
+- `SableBridge` caches every reflective lookup once at init (no more `Class.forName` / `getMethod` per call).
+- New `SubLevelIndex`: one structure enumeration per level per tick, shared by docking, seats, split watch, clearance
+  sampling and rider detection (also removes the O(n) `find` scans).
+- Unified all aviation timers on game ticks (speed bonus, hourly cap, route fatigue, vanished-structure grace, inherited
+  name expiry); hourly cap window is 72 000 ticks.
+- Static state maps (`SeatBlockEntity.BY_STRUCTURE`, `AviationTrack`, `AviationEconomy`, `AviationSeats.MISSING_SINCE`,
+  route fatigue) are pruned periodically for structures that no longer exist.
+- Paused passenger mode is persisted in world data (`PausedStructures`) and survives restarts.
+- Split/merge watch re-baselines after a period with no players online instead of reporting a false split/merge.
+- Offline nameplate owners are resolved through the persisted wallet name directory first (works for third-party
+  Yggdrasil accounts), then the profile cache.
+- Economy decision maths extracted to `AviationRules` and covered by 8 new unit tests (31 tests total).
+- Removed unused config key `aeronautics.villagersInPlotSpace`; `seatrescan` command simplified.
+
 ## 0.2.67 — 2026-12-05
 
 ### Fixed

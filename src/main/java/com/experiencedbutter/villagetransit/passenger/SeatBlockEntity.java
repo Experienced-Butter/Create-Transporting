@@ -144,12 +144,6 @@ public class SeatBlockEntity extends BlockEntity {
                         com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL));
                 data.setDirty();
             }
-            var sub = com.experiencedbutter.villagetransit.aviation.AviationArrival.find(serverLevel, structureId);
-            if (sub != null) {
-                com.experiencedbutter.villagetransit.aviation.SableBridge.toWorld(sub, worldPosition)
-                        .ifPresent(world -> com.experiencedbutter.villagetransit.train.SeatNpcs
-                                .clearSeat(serverLevel, world, worldPosition));
-            }
         }
         super.setRemoved();
     }

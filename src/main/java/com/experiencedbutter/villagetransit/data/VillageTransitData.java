@@ -41,6 +41,8 @@ public final class VillageTransitData extends SavedData {
     private final Map<GlobalPos, LampRecord> lamps = new LinkedHashMap<>();
     private final Map<UUID, TrainManifest> manifests = new LinkedHashMap<>();
     private final Map<UUID, Long> wallets = new LinkedHashMap<>();
+    /** Structures whose boarding/alighting is paused (passenger-mode tool); persisted so a restart keeps it. */
+    private final java.util.Set<UUID> pausedStructures = new java.util.LinkedHashSet<>();
     /** Key: "dim|posA|posB" with the two village positions sorted, unordered pair. */
     private final Map<String, double[]> routeFatigue = new LinkedHashMap<>();
     private final Map<String, Long> routeFatigueTick = new LinkedHashMap<>();
@@ -202,6 +204,31 @@ public final class VillageTransitData extends SavedData {
         setDirty();
     }
 
+    /**
+     * Drops route-fatigue entries that have decayed below a negligible level, so a long-running server with many
+     * distinct routes does not keep them forever.
+     */
+    public void pruneRouteFatigue(long now, VTConfig.Snapshot cfg) {
+        if (routeFatigue.isEmpty()) {
+            return;
+        }
+        double halfLifeTicks = Math.max(1.0, cfg.routeFatigueHalfLifeSeconds * 20.0);
+        java.util.Iterator<Map.Entry<String, double[]>> it = routeFatigue.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, double[]> entry = it.next();
+            long last = routeFatigueTick.getOrDefault(entry.getKey(), now);
+            double decayed = entry.getValue()[0] * Math.pow(0.5, Math.max(0L, now - last) / halfLifeTicks);
+            if (decayed < 0.01) {
+                it.remove();
+                routeFatigueTick.remove(entry.getKey());
+            }
+        }
+    }
+
+    public java.util.Set<UUID> pausedStructures() {
+        return pausedStructures;
+    }
+
     // ------------------------------------------------------------------ persistence
 
     @Override
@@ -258,6 +285,14 @@ public final class VillageTransitData extends SavedData {
             fatigueList.add(entry);
         });
         tag.put("RouteFatigue", fatigueList);
+
+        ListTag pausedList = new ListTag();
+        pausedStructures.forEach(id -> {
+            CompoundTag entry = new CompoundTag();
+            entry.put("Id", NbtUtils.createUUID(id));
+            pausedList.add(entry);
+        });
+        tag.put("PausedStructures", pausedList);
 
         return tag;
     }
@@ -319,6 +354,15 @@ public final class VillageTransitData extends SavedData {
             CompoundTag entry = fatigueList.getCompound(i);
             data.routeFatigue.put(entry.getString("Pair"), new double[] {entry.getDouble("Fatigue")});
             data.routeFatigueTick.put(entry.getString("Pair"), entry.getLong("Tick"));
+        }
+
+        ListTag pausedList = tag.getList("PausedStructures", Tag.TAG_COMPOUND);
+        for (int i = 0; i < pausedList.size(); i++) {
+            try {
+                data.pausedStructures.add(NbtUtils.loadUUID(pausedList.getCompound(i).get("Id")));
+            } catch (RuntimeException ignored) {
+                // malformed entry from hand-edited data
+            }
         }
 
         return data;

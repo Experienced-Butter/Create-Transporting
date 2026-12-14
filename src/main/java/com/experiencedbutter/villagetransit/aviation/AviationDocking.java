@@ -13,8 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * P3: watches lamps that are bound to a docking connector and reports when a physical structure is
- * docked. Boarding/payout for sub-levels is layered on top of this once the seat scan lands.
+ * Watches lamps that are bound to a docking connector and reports when a physical structure is docked.
  */
 public final class AviationDocking {
 
@@ -24,6 +23,7 @@ public final class AviationDocking {
     }
 
     public static void poll(MinecraftServer server, VillageTransitData data) {
+        long now = server.overworld().getGameTime();
         for (var entry : data.lampEntries()) {
             LampRecord lamp = entry.getValue();
             if (!lamp.hasConnector()) {
@@ -42,42 +42,25 @@ public final class AviationDocking {
             if (!"LOCKED".equals(state)) {
                 // Undocking starts the clock for the full-cycle speed bonus.
                 SEEN.remove(key);
-                DockBridge.dockedSubLevel(be).ifPresent(id ->
-                        AviationEconomy.noteUndock(id, level.getGameTime()));
+                DockBridge.dockedSubLevel(be).ifPresent(id -> AviationEconomy.noteUndock(id, now));
                 continue;
             }
             UUID subLevel = DockBridge.dockedSubLevel(be).orElse(null);
             if (subLevel == null) {
                 continue;
             }
+            Object live = SubLevelIndex.find(level, subLevel);
             if (!SEEN.add(key)) {
                 // Still docked: keep filling seats that were placed or freed after the arrival.
-                Object dockedSub = AviationArrival.find(level, subLevel);
-                if (dockedSub != null && level.getGameTime() % 100L == 0L) {
-                    AviationArrival.boardWhileDocked(level, data, lamp, subLevel, dockedSub);
+                if (live != null && now % 100L == 0L) {
+                    AviationArrival.boardWhileDocked(level, data, lamp, subLevel, live);
                 }
                 continue;
             }
-            Object live = AviationArrival.find(level, subLevel);
             if (live != null) {
-                AviationArrival.handle(level, data, lamp, subLevel, live,
-                        level.getGameTime());
+                AviationArrival.handle(level, data, lamp, subLevel, live, now);
             }
-            // Keep the visual passengers in sync with the manifest for sub-level seats.
-            var manifest = data.peekManifest(subLevel);
-            if (manifest != null) {
-                for (var seatEntry : manifest.seats().entrySet()) {
-                    if (seatEntry.getKey().kind() != com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL) {
-                        continue;
-                    }
-                    var stack = seatEntry.getValue();
-                    var seatWorld = SableBridge.worldNearPlayers(live, seatEntry.getKey().local(), level).orElse(null);
-                    if (seatWorld == null) {
-                        continue;
-                    }                }
-            }
-            boolean log = VTConfig.get().logTransfers;
-            if (log) {
+            if (VTConfig.get().logTransfers) {
                 CreateVillageTransit.LOGGER.info("[aviation] docked at lamp {} structure {} village {}",
                         entry.getKey().pos().toShortString(),
                         subLevel.toString().substring(0, 8),

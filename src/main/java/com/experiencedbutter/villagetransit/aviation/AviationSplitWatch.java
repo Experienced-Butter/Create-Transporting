@@ -45,19 +45,32 @@ public final class AviationSplitWatch {
     private AviationSplitWatch() {
     }
 
+    /** Set when a poll was skipped because no player was online; the next poll only rebuilds the baseline. */
+    private static boolean needsResync;
+
     public static void poll(ServerLevel level, VillageTransitData data) {
+        Map<UUID, Object> liveObjects = SubLevelIndex.byId(level);
         if (level.players().isEmpty()) {
+            if (!liveObjects.isEmpty()) {
+                needsResync = true;
+            }
             return;
         }
         Map<UUID, Snapshot> live = new HashMap<>();
-        Map<UUID, Object> liveObjects = new HashMap<>();
-        for (Object sub : SableBridge.allSubLevels(level)) {
-            SableBridge.uniqueId(sub).ifPresent(id -> {
-                live.put(id, new Snapshot(SableBridge.name(sub).orElse(""), SeatBlockEntity.seatsOf(id).size()));
-                liveObjects.put(id, sub);
-            });
+        for (Map.Entry<UUID, Object> entry : liveObjects.entrySet()) {
+            live.put(entry.getKey(), new Snapshot(SableBridge.name(entry.getValue()).orElse(""),
+                    SeatBlockEntity.seatsOf(entry.getKey()).size()));
         }
-        clearExpiredInheritance(liveObjects);
+        clearExpiredInheritance(liveObjects, level.getGameTime());
+
+        if (needsResync) {
+            // Structures may have loaded, unloaded or changed while nobody was looking; do not report a split/merge
+            // across that gap, just re-baseline.
+            needsResync = false;
+            known = live;
+            live.keySet().forEach(id -> FIRST_SEEN.putIfAbsent(id, level.getGameTime()));
+            return;
+        }
 
         Set<UUID> appeared = new HashSet<>(live.keySet());
         appeared.removeAll(known.keySet());
@@ -114,7 +127,7 @@ public final class AviationSplitWatch {
             if (!oldName.isBlank() && main != null) {
                 SableBridge.setName(liveObjects.get(main), oldName);
                 int inherited = 0;
-                long expiry = System.currentTimeMillis() + VTConfig.get().aviationInheritNameMinutes * 60_000L;
+                long expiry = level.getGameTime() + VTConfig.get().aviationInheritNameMinutes * 1_200L;
                 if (VTConfig.get().aviationInheritNameMinutes > 0) {
                     for (UUID other : appeared) {
                         if (!other.equals(main)) {
@@ -178,8 +191,7 @@ public final class AviationSplitWatch {
         return false;
     }
 
-    private static void clearExpiredInheritance(Map<UUID, Object> liveObjects) {
-        long now = System.currentTimeMillis();
+    private static void clearExpiredInheritance(Map<UUID, Object> liveObjects, long now) {
         for (var iterator = INHERITED.entrySet().iterator(); iterator.hasNext(); ) {
             var entry = iterator.next();
             if (entry.getValue() > now) {

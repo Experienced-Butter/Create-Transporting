@@ -31,3 +31,10 @@ etwork/StructureSeatsPayload`、`client/ClientSeatCache`、`client/StructureSeat
 | `useWithoutItem` 拦截玩家就座 | Create 走 `useItemOn`，已改到该签名 |
 | `LampRecord.load` 把 `ConnPos` 读在 `StationDim` 分支里 | 已独立读出（0.2.40） |
 | 结构消失 60 秒即回收旅客 | 无玩家在线不计时，宽限 10 分钟（0.2.52） |
+## 5. v0.2.68 清理记录
+
+- `AviationSeats.follow` / `MOVING_UNTIL` / `LAST` 已删除（0.2.59 起乘客由座垫方块实体渲染）。
+- `SeatNpcs.spawnOnSeat` / `clearSeat` 已删除；仅保留 `NPC_STRUCTURE` / `NPC_LOCAL` 标签常量用于清理旧存档遗留实体。
+- `SableBridge.scanSeats` 的绘图区扫描分支已彻底移除，只读座位登记表。
+- 配置键 `aeronautics.villagersInPlotSpace` 已移除（仅旧实体生成路径使用）。
+- `AviationPassengerState` 的暂停不再是内存状态，改为持久化在 `VillageTransitData.pausedStructures`。
