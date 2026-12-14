@@ -48,6 +48,11 @@ public class FoodDispenserBlockEntity extends BlockEntity {
         super.setRemoved();
     }
 
+    public static java.util.Collection<FoodDispenserBlockEntity> loadedIn(Level level) {
+        var map = ALL_BY_DIM.get(level.dimension());
+        return map == null ? java.util.List.of() : java.util.List.copyOf(map.values());
+    }
+
     public static java.util.List<FoodDispenserBlockEntity> boundTo(Level level, int targetType, BlockPos targetPos) {
         var map = ALL_BY_DIM.get(level.dimension());
         if (map == null || map.isEmpty()) {

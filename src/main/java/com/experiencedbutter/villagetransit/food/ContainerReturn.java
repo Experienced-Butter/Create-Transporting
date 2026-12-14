@@ -86,6 +86,31 @@ public final class ContainerReturn {
         }
     }
 
+    /** All block entities in the loaded plot chunks of a Sable structure (safe enumeration, no block scans). */
+    public static java.util.List<BlockEntity> structureBlockEntities(ServerLevel level, UUID structureId) {
+        java.util.List<BlockEntity> result = new java.util.ArrayList<>();
+        if (structureId == null) {
+            return result;
+        }
+        Object sub = SubLevelIndex.find(level, structureId);
+        if (sub == null) {
+            return result;
+        }
+        try {
+            resolve();
+            Object plot = getPlot.invoke(sub);
+            Collection<?> holders = (Collection<?>) getLoadedChunks.invoke(plot);
+            for (Object holder : holders) {
+                Object chunkObject = getChunk.invoke(holder);
+                if (chunkObject instanceof LevelChunk chunk) {
+                    result.addAll(chunk.getBlockEntities().values());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return result;
+    }
+
     private static void resolve() throws Exception {
         if (getPlot != null) {
             return;
@@ -109,7 +134,7 @@ public final class ContainerReturn {
         }
     }
 
-    private static boolean insertIntoVault(BlockEntity be, ItemStack stack) {
+    public static boolean insertIntoVault(BlockEntity be, ItemStack stack) {
         try {
             var field = be.getClass().getDeclaredField("inventory");
             field.setAccessible(true);
