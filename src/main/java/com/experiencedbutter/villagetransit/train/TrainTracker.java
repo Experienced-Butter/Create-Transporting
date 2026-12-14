@@ -112,7 +112,7 @@ public final class TrainTracker {
                         data.setDirty();
                     }
                 }
-                if (now % 200L == 0L) {
+                if (now % com.experiencedbutter.villagetransit.food.FoodFeeding.FEED_INTERVAL_TICKS == 0L) {
                     TrainManifest feedManifest = data.peekManifest(train.id);
                     boolean moving;
                     try {

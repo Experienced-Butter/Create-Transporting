@@ -9,6 +9,9 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class FoodFeeding {
 
+    /** Traveller feeding period while travelling: 10 seconds. */
+    public static final int FEED_INTERVAL_TICKS = 200;
+
     private FoodFeeding() {
     }
 
