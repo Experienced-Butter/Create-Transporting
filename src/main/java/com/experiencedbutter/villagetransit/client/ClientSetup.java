@@ -20,5 +20,9 @@ public final class ClientSetup {
                 (net.minecraft.world.level.block.entity.BlockEntityType<com.experiencedbutter.villagetransit.passenger.SeatBlockEntity>)
                         (net.minecraft.world.level.block.entity.BlockEntityType<?>) ModBlockEntities.PASSENGER_SEAT.get(),
                 SeatBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(
+                (net.minecraft.world.level.block.entity.BlockEntityType<com.experiencedbutter.villagetransit.food.FoodShelfBlockEntity>)
+                        (net.minecraft.world.level.block.entity.BlockEntityType<?>) com.experiencedbutter.villagetransit.registry.ModBlockEntities.FOOD_SHELF.get(),
+                FoodShelfRenderer::new);
     }
 }
