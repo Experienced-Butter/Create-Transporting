@@ -47,6 +47,19 @@ public final class TrainManifest {
         return layout;
     }
 
+    /** Accumulated meal score per seat, paid out on top of the normal reward when the traveller gets off. */
+    private final Map<SeatKey, Integer> mealBonus = new LinkedHashMap<>();
+    /** Containers (bottles, bowls) owed back to the train's storage by the next arrival. */
+    private final java.util.List<ItemStack> pendingContainers = new java.util.ArrayList<>();
+
+    public Map<SeatKey, Integer> mealBonus() {
+        return mealBonus;
+    }
+
+    public java.util.List<ItemStack> pendingContainers() {
+        return pendingContainers;
+    }
+
     public java.util.List<SeatKey> shelfLayout() {
         return shelfLayout;
     }
@@ -102,6 +115,21 @@ public final class TrainManifest {
             shelfTag.add(entry);
         });
         tag.put("Shelves", shelfTag);
+        ListTag bonusTag = new ListTag();
+        mealBonus.forEach((key, value) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("Carriage", key.carriage());
+            entry.putInt("Kind", key.kind());
+            entry.putLong("Seat", key.local().asLong());
+            entry.putInt("Value", value);
+            bonusTag.add(entry);
+        });
+        tag.put("MealBonus", bonusTag);
+        ListTag containers = new ListTag();
+        for (ItemStack stack : pendingContainers) {
+            containers.add(stack.save(registries));
+        }
+        tag.put("PendingContainers", containers);
         return tag;
     }
 
@@ -134,6 +162,19 @@ public final class TrainManifest {
             if (!stack.isEmpty()) {
                 manifest.shelves.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
                         entry.getInt("Kind")), stack);
+            }
+        }
+        ListTag bonusTag = tag.getList("MealBonus", Tag.TAG_COMPOUND);
+        for (int i = 0; i < bonusTag.size(); i++) {
+            CompoundTag entry = bonusTag.getCompound(i);
+            manifest.mealBonus.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
+                    entry.getInt("Kind")), entry.getInt("Value"));
+        }
+        ListTag containers = tag.getList("PendingContainers", Tag.TAG_COMPOUND);
+        for (int i = 0; i < containers.size(); i++) {
+            ItemStack stack = ItemStack.parseOptional(registries, containers.getCompound(i));
+            if (!stack.isEmpty()) {
+                manifest.pendingContainers.add(stack);
             }
         }
         return manifest;

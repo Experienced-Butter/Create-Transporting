@@ -73,6 +73,10 @@ public final class ArrivalSettlement {
             if (distance > cfg.freeDistance) {
                 double routeFactor = data.currentRouteFactor(passenger.origin(), villageKey, now, cfg);
                 total += Rewards.payout(after.purpose(), after.patience(), distance, routeFactor, cfg);
+                Integer meal = manifest.mealBonus().remove(entry.getKey());
+                if (meal != null) {
+                    total += meal;
+                }
             }
             origins.add(passenger.origin());
             iterator.remove();
