@@ -92,7 +92,7 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
             boolean onVehicle = shelf.structureId() != null || !(level instanceof net.minecraft.server.level.ServerLevel);
             FoodProfile profile = onVehicle ? FoodRegistry.profile(held) : null;
             if (profile != null && FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
-                FoodEating.eat(player, profile);
+                FoodEating.eat(player, profile, held);
                 ItemStack container = FoodEating.containerOf(profile);
                 if (!container.isEmpty()) {
                     boolean stored = false;

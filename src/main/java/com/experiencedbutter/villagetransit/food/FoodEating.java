@@ -16,8 +16,21 @@ public final class FoodEating {
     }
 
     public static void eat(Player player, FoodProfile profile) {
+        eat(player, profile, ItemStack.EMPTY);
+    }
+
+    public static void eat(Player player, FoodProfile profile, ItemStack stack) {
         player.getFoodData().eat(profile.nutrition(), profile.saturation());
-        if (profile.hasCodeDrivenEffects()) {
+        String adapter = profile.effectAdapter();
+        if ("honey".equals(adapter)) {
+            player.removeEffect(net.minecraft.world.effect.MobEffects.POISON);
+            return;
+        }
+        if ("milk".equals(adapter)) {
+            player.removeAllEffects();
+            return;
+        }
+        if ("vinery_apply_effects".equals(adapter) && invokeCodeEffect(player, stack)) {
             return;
         }
         for (FoodEffect effect : profile.effects()) {
@@ -31,6 +44,28 @@ public final class FoodEating {
                         effect.durationTicks(), effect.amplifier()));
             }
         }
+    }
+
+    /** Calls a mod's own code-driven effect hook (Vinery's protected applyEffects(ItemStack, Level, LivingEntity)). */
+    private static boolean invokeCodeEffect(Player player, ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        try {
+            for (Class<?> type = stack.getItem().getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+                try {
+                    var method = type.getDeclaredMethod("applyEffects", ItemStack.class,
+                            net.minecraft.world.level.Level.class, net.minecraft.world.entity.LivingEntity.class);
+                    method.setAccessible(true);
+                    method.invoke(stack.getItem(), stack.copy(), player.level(), player);
+                    return true;
+                } catch (NoSuchMethodException next) {
+                    // keep walking up the hierarchy
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     /** Builds the container stack to hand back after eating, or EMPTY when there is none. */
