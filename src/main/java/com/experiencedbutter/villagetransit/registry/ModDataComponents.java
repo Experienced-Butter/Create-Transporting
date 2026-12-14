@@ -18,6 +18,12 @@ public final class ModDataComponents {
                     .persistent(PassengerData.CODEC)
                     .networkSynchronized(PassengerData.STREAM_CODEC));
 
+    /** Marker component on a food portion wrapped for storage in a Create item vault. */
+    public static final Supplier<DataComponentType<net.minecraft.util.Unit>> PACKAGED =
+            DATA_COMPONENTS.registerComponentType("packaged", builder -> builder
+                    .persistent(com.mojang.serialization.Codec.unit(net.minecraft.util.Unit.INSTANCE))
+                    .networkSynchronized(net.minecraft.network.codec.StreamCodec.unit(net.minecraft.util.Unit.INSTANCE)));
+
     private ModDataComponents() {
     }
 }

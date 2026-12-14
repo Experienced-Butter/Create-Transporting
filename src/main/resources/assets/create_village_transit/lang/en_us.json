@@ -109,5 +109,6 @@
     "gui.create_village_transit.trade.powered":  "Powered",
     "gui.create_village_transit.trade.unpowered":  "No signal",
   "block.create_village_transit.food_shelf": "Food Shelf",
-  "message.create_village_transit.food_full": "You are too full to eat this."
+  "message.create_village_transit.food_full": "You are too full to eat this.",
+  "item.create_village_transit.packaged_food": "Packaged %s"
 }
