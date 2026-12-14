@@ -66,14 +66,19 @@ public class FoodShelfBlock extends BaseEntityBlock {
                 shelf.setHeld(ItemStack.EMPTY);
                 return ItemInteractionResult.CONSUME;
             }
-            FoodProfile profile = FoodRegistry.profile(held);
+            // Eating from the shelf is a vehicle feature; in the world the shelf behaves like a plain depot.
+            boolean onVehicle = shelf.structureId() != null || !(level instanceof net.minecraft.server.level.ServerLevel);
+            FoodProfile profile = onVehicle ? FoodRegistry.profile(held) : null;
             if (profile != null && FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
                 FoodEating.eat(player, profile);
                 shelf.setHeld(ItemStack.EMPTY);
                 return ItemInteractionResult.CONSUME;
             }
-            player.displayClientMessage(Component.translatable("message.create_village_transit.food_full"), true);
-            return ItemInteractionResult.CONSUME;
+            if (onVehicle) {
+                player.displayClientMessage(Component.translatable("message.create_village_transit.food_full"), true);
+                return ItemInteractionResult.CONSUME;
+            }
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (FoodRegistry.isSupportedFood(stack)) {
             ItemStack placed = stack.copyWithCount(1);
