@@ -253,6 +253,22 @@ public final class TrainTracker {
                 .thenComparingInt(ref -> ref.local().getZ()));
         return shelves;
     }
+    /** Combined item handler of all mounted item storages (item vaults) of the train, or null if none are loaded. */
+    private static List<net.neoforged.neoforge.items.IItemHandler> trainItemStorage(Train train) {
+        List<net.neoforged.neoforge.items.IItemHandler> handlers = new ArrayList<>();
+        for (Carriage carriage : train.carriages) {
+            CarriageContraptionEntity entity = carriage.anyAvailableEntity();
+            if (entity == null || entity.getContraption() == null) {
+                continue;
+            }
+            var storage = entity.getContraption().getStorage();
+            if (storage != null && storage.getAllItems() != null) {
+                handlers.add(storage.getAllItems());
+            }
+        }
+        return handlers;
+    }
+
     private static Set<TrainManifest.SeatKey> findPlayerSeats(Train train) {
         return findPlayerSeatOwners(train).keySet();
     }

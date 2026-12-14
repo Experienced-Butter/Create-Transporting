@@ -24,6 +24,44 @@ public class FoodDispenserBlockEntity extends BlockEntity {
     public static final int TARGET_STATION = 1;
     public static final int TARGET_CONNECTOR = 2;
 
+    /** Loaded dispensers per dimension, used to find dispensers bound to a station or connector. */
+    private static final java.util.Map<ResourceKey<Level>, java.util.Map<BlockPos, FoodDispenserBlockEntity>> ALL_BY_DIM =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        if (level != null && !level.isClientSide) {
+            ALL_BY_DIM.computeIfAbsent(level.dimension(), key -> new java.util.concurrent.ConcurrentHashMap<>())
+                    .put(worldPosition.immutable(), this);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null && !level.isClientSide) {
+            var map = ALL_BY_DIM.get(level.dimension());
+            if (map != null) {
+                map.remove(worldPosition, this);
+            }
+        }
+        super.setRemoved();
+    }
+
+    public static java.util.List<FoodDispenserBlockEntity> boundTo(Level level, int targetType, BlockPos targetPos) {
+        var map = ALL_BY_DIM.get(level.dimension());
+        if (map == null || map.isEmpty()) {
+            return java.util.List.of();
+        }
+        java.util.List<FoodDispenserBlockEntity> result = new java.util.ArrayList<>();
+        for (FoodDispenserBlockEntity dispenser : map.values()) {
+            if (dispenser.targetType == targetType && dispenser.targetPos.equals(targetPos)) {
+                result.add(dispenser);
+            }
+        }
+        return result;
+    }
+
     private final net.minecraft.core.NonNullList<ItemStack> items =
             net.minecraft.core.NonNullList.withSize(SLOTS, ItemStack.EMPTY);
     private int targetType = TARGET_NONE;
