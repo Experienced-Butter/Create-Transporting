@@ -94,8 +94,14 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
             if (profile != null && FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
                 FoodEating.eat(player, profile);
                 ItemStack container = FoodEating.containerOf(profile);
-                if (!container.isEmpty() && !player.getInventory().add(container)) {
-                    Block.popResource(level, pos, container);
+                if (!container.isEmpty()) {
+                    boolean stored = false;
+                    if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
+                        stored = ContainerReturn.offer(serverLevel, shelf.structureId(), container);
+                    }
+                    if (!stored && !player.getInventory().add(container)) {
+                        Block.popResource(level, pos, container);
+                    }
                 }
                 shelf.setHeld(ItemStack.EMPTY);
                 return ItemInteractionResult.CONSUME;
