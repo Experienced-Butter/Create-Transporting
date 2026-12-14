@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +34,15 @@ public class FoodShelfBlock extends BaseEntityBlock {
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
+    }
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && !player.getAbilities().instabuild
+                && level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf && !shelf.held().isEmpty()) {
+            Block.popResource(level, pos, shelf.held().copyWithCount(1));
+            shelf.setHeld(ItemStack.EMPTY);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
