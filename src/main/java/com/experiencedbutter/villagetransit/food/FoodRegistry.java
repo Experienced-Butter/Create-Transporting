@@ -107,6 +107,14 @@ public final class FoodRegistry {
 
         FoodProperties food = reference.get(DataComponents.FOOD);
         if (food == null) {
+            if (item instanceof BlockItem blockItem) {
+                // Placeable dish: Portion A resolves it to the single-serving item (Farmer's Delight feast etc.).
+                ItemStack serving = servingItemOf(blockItem);
+                FoodProfile base = serving.isEmpty() ? null : profile(serving);
+                if (base != null) {
+                    return Optional.of(base.withSource(id));
+                }
+            }
             return Optional.empty();
         }
         List<FoodEffect> effects = new ArrayList<>();
@@ -121,6 +129,16 @@ public final class FoodRegistry {
         String adapter = hasVineryEffectHook(item) ? "vinery_apply_effects" : null;
         return Optional.of(new FoodProfile(id, food.nutrition(), food.saturation(), food.canAlwaysEat(), drink,
                 effects, container, null, adapter));
+    }
+
+    private static ItemStack servingItemOf(BlockItem blockItem) {
+        try {
+            var method = blockItem.getBlock().getClass().getMethod("getServingItem", net.minecraft.world.level.block.state.BlockState.class);
+            Object result = method.invoke(blockItem.getBlock(), blockItem.getBlock().defaultBlockState());
+            return result instanceof ItemStack stack ? stack : ItemStack.EMPTY;
+        } catch (Throwable notAPlaceableDish) {
+            return ItemStack.EMPTY;
+        }
     }
 
     private static String stackId(ItemStack stack) {
