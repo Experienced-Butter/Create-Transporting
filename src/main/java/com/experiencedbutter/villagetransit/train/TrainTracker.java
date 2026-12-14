@@ -103,6 +103,29 @@ public final class TrainTracker {
                         data.setDirty();
                     }
                 }
+                List<TrainManifest.SeatKey> shelfScanned = findShelves(train);
+                if (!shelfScanned.isEmpty()) {
+                    TrainManifest shelfManifest = data.manifest(train.id);
+                    if (shelfScanned.size() > shelfManifest.shelfLayout().size()) {
+                        shelfManifest.shelfLayout().clear();
+                        shelfManifest.shelfLayout().addAll(shelfScanned);
+                        data.setDirty();
+                    }
+                }
+                if (now % 200L == 0L) {
+                    TrainManifest feedManifest = data.peekManifest(train.id);
+                    boolean moving;
+                    try {
+                        moving = train.getCurrentStation() == null;
+                    } catch (Throwable ignored) {
+                        moving = false;
+                    }
+                    if (moving && feedManifest != null && !feedManifest.shelves().isEmpty()
+                            && !feedManifest.seats().isEmpty()
+                            && com.experiencedbutter.villagetransit.food.FoodFeeding.feed(feedManifest) > 0) {
+                        data.setDirty();
+                    }
+                }
             }
         }
 
@@ -165,6 +188,17 @@ public final class TrainTracker {
             return;
         }
         TrainManifest manifest = data.manifest(train.id);
+        // Food: dispensers bound to this station load food, then shelves refill from packaged vault food,
+        // and containers owed from meals eaten en route are handed back (or dropped at the station).
+        try {
+            List<net.neoforged.neoforge.items.IItemHandler> storage = trainItemStorage(train);
+            com.experiencedbutter.villagetransit.food.FoodDispensing.dispenseAtStation(manifest,
+                    storage, level, lamp.village.pos());
+            com.experiencedbutter.villagetransit.food.FoodDispensing.refillShelvesFromStorage(manifest, storage);
+            com.experiencedbutter.villagetransit.food.FoodDispensing.returnPendingContainers(manifest, storage,
+                    level, lamp.village.pos().above());
+        } catch (Throwable ignored) {
+        }
         int waitingBefore = village.passengers.size();
         int freeSeatsBefore = 0;
 

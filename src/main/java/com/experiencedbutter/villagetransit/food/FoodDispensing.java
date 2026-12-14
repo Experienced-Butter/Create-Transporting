@@ -95,6 +95,73 @@ public final class FoodDispensing {
         }
     }
 
+    /** After feeding: move packaged food from the train's storages back onto empty shelves and unseal it. */
+    public static int refillShelvesFromStorage(TrainManifest manifest, List<IItemHandler> storages) {
+        if (storages == null || storages.isEmpty()) {
+            return 0;
+        }
+        int moved = 0;
+        for (TrainManifest.SeatKey key : manifest.shelfLayout()) {
+            ItemStack current = manifest.shelves().get(key);
+            if (current != null && !current.isEmpty()) {
+                continue;
+            }
+            ItemStack packed = extractPackaged(storages);
+            if (packed.isEmpty()) {
+                break;
+            }
+            manifest.shelves().put(key, Packaging.unseal(packed).copyWithCount(1));
+            moved++;
+        }
+        return moved;
+    }
+
+    private static ItemStack extractPackaged(List<IItemHandler> storages) {
+        for (IItemHandler handler : storages) {
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
+                    ItemStack out = handler.extractItem(slot, 1, false);
+                    if (!out.isEmpty()) {
+                        return out;
+                    }
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Containers owed from eaten food: into the train storage when possible, otherwise dropped at the station. */
+    public static void returnPendingContainers(TrainManifest manifest, List<IItemHandler> storages,
+                                               net.minecraft.server.level.ServerLevel level,
+                                               net.minecraft.core.BlockPos dropPos) {
+        if (manifest.pendingContainers().isEmpty()) {
+            return;
+        }
+        java.util.Iterator<ItemStack> iterator = manifest.pendingContainers().iterator();
+        while (iterator.hasNext()) {
+            ItemStack container = iterator.next();
+            boolean stored = false;
+            if (storages != null) {
+                for (IItemHandler handler : storages) {
+                    for (int slot = 0; slot < handler.getSlots(); slot++) {
+                        if (handler.insertItem(slot, container, true).isEmpty()) {
+                            handler.insertItem(slot, container.copy(), false);
+                            stored = true;
+                            break;
+                        }
+                    }
+                    if (stored) {
+                        break;
+                    }
+                }
+            }
+            if (!stored && level != null) {
+                net.minecraft.world.level.block.Block.popResource(level, dropPos, container.copy());
+            }
+            iterator.remove();
+        }
+    }
+
     public static int dispense(TrainManifest manifest, List<IItemHandler> trainStorage,
                                List<FoodDispenserBlockEntity> dispensers) {
         if (dispensers.isEmpty()) {
