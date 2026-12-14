@@ -110,5 +110,21 @@
   "block.create_village_transit.passenger_seat_black": "旅客座垫（黑色）",
   "block.create_village_transit.food_shelf": "食物置物台",
   "message.create_village_transit.food_full": "你现在太饱了，吃不下这个。",
-  "item.create_village_transit.packaged_food": "封装的%s"
+  "item.create_village_transit.packaged_food": "封装的%s",
+  "block.create_village_transit.white_food_dispenser": "白色食物配发站",
+  "block.create_village_transit.orange_food_dispenser": "橙色食物配发站",
+  "block.create_village_transit.magenta_food_dispenser": "品红色食物配发站",
+  "block.create_village_transit.light_blue_food_dispenser": "淡蓝色食物配发站",
+  "block.create_village_transit.yellow_food_dispenser": "黄色食物配发站",
+  "block.create_village_transit.lime_food_dispenser": "黄绿色食物配发站",
+  "block.create_village_transit.pink_food_dispenser": "粉红色食物配发站",
+  "block.create_village_transit.gray_food_dispenser": "灰色食物配发站",
+  "block.create_village_transit.light_gray_food_dispenser": "淡灰色食物配发站",
+  "block.create_village_transit.cyan_food_dispenser": "青色食物配发站",
+  "block.create_village_transit.purple_food_dispenser": "紫色食物配发站",
+  "block.create_village_transit.blue_food_dispenser": "蓝色食物配发站",
+  "block.create_village_transit.brown_food_dispenser": "棕色食物配发站",
+  "block.create_village_transit.green_food_dispenser": "绿色食物配发站",
+  "block.create_village_transit.red_food_dispenser": "红色食物配发站",
+  "block.create_village_transit.black_food_dispenser": "黑色食物配发站"
 }

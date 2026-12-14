@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_bottom_top", "textures": { "top": "create_village_transit:block/food_dispenser_cyan", "side": "create_village_transit:block/food_dispenser_cyan", "bottom": "create_village_transit:block/food_dispenser_cyan" } }

@@ -40,6 +40,13 @@ public final class ModBlockEntities {
                     .of(com.experiencedbutter.villagetransit.food.FoodShelfBlockEntity::new, ModBlocks.FOOD_SHELF.get())
                     .build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity>> FOOD_DISPENSER =
+            BLOCK_ENTITIES.register("food_dispenser", () -> BlockEntityType.Builder
+                    .of(com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity::new,
+                            ModBlocks.FOOD_DISPENSERS.values().stream()
+                                    .map(holder -> holder.get()).toArray(net.minecraft.world.level.block.Block[]::new))
+                    .build(null));
+
     private ModBlockEntities() {
     }
 }

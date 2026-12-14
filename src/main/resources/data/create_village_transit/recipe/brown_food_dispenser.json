@@ -1,0 +1,1 @@
+{ "type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [ { "item": "create:brown_postbox" }, { "item": "minecraft:bread" } ], "result": { "id": "create_village_transit:brown_food_dispenser", "count": 1 } }

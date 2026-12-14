@@ -50,6 +50,14 @@ public final class ModItems {
         return PASSENGER_SEATS;
     }
 
+    public static final Map<DyeColor, DeferredItem<BlockItem>> FOOD_DISPENSER_ITEMS = new EnumMap<>(DyeColor.class);
+    static {
+        for (DyeColor color : DyeColor.values()) {
+            FOOD_DISPENSER_ITEMS.put(color, ITEMS.registerSimpleBlockItem(
+                    color.name().toLowerCase(Locale.ROOT) + "_food_dispenser", ModBlocks.FOOD_DISPENSERS.get(color)));
+        }
+    }
+
     private ModItems() {
     }
 }

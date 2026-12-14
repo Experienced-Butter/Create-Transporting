@@ -82,6 +82,23 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()));
 
+    public static final Map<DyeColor, DeferredBlock<com.experiencedbutter.villagetransit.food.FoodDispenserBlock>> FOOD_DISPENSERS =
+            new EnumMap<>(DyeColor.class);
+    static {
+        for (DyeColor color : DyeColor.values()) {
+            FOOD_DISPENSERS.put(color, BLOCKS.register(color.name().toLowerCase(Locale.ROOT) + "_food_dispenser",
+                    () -> new com.experiencedbutter.villagetransit.food.FoodDispenserBlock(BlockBehaviour.Properties.of()
+                            .mapColor(color.getMapColor())
+                            .strength(1.5F, 3.0F)
+                            .sound(SoundType.WOOD)
+                            .noOcclusion(), color)));
+        }
+    }
+
+    public static DeferredBlock<com.experiencedbutter.villagetransit.food.FoodDispenserBlock> getFoodDispenser(DyeColor color) {
+        return FOOD_DISPENSERS.get(color);
+    }
+
     private ModBlocks() {
     }
 }

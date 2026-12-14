@@ -1,0 +1,116 @@
+package com.experiencedbutter.villagetransit.food;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+
+/** Food dispenser: a recoloured Create postbox that stores non-stackable supported foods. */
+public class FoodDispenserBlock extends BaseEntityBlock {
+
+    public static final MapCodec<FoodDispenserBlock> CODEC = simpleCodec(FoodDispenserBlock::new);
+
+    private final DyeColor color;
+
+    public FoodDispenserBlock(Properties properties, DyeColor color) {
+        super(properties);
+        this.color = color;
+    }
+
+    public FoodDispenserBlock(Properties properties) {
+        this(properties, DyeColor.WHITE);
+    }
+
+    public DyeColor color() {
+        return color;
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new FoodDispenserBlockEntity(pos, state);
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                              Player player, InteractionHand hand, BlockHitResult hit) {
+        if (level.isClientSide) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        if (!(level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (stack.getItem() instanceof DyeItem dye && dye.getDyeColor() != color) {
+            recolor(level, pos, dye.getDyeColor(), dispenser);
+            if (!player.getAbilities().instabuild) {
+                stack.shrink(1);
+            }
+            return ItemInteractionResult.CONSUME;
+        }
+        if (stack.is(Items.WATER_BUCKET) && color != DyeColor.WHITE) {
+            recolor(level, pos, DyeColor.WHITE, dispenser);
+            return ItemInteractionResult.CONSUME;
+        }
+        if (stack.isEmpty()) {
+            // sneak + empty hand takes one portion back out
+            if (player.isShiftKeyDown()) {
+                for (int i = 0; i < dispenser.items().size(); i++) {
+                    if (!dispenser.items().get(i).isEmpty()) {
+                        ItemStack out = dispenser.removeOne(i);
+                        if (!player.getInventory().add(out)) {
+                            net.minecraft.world.level.block.Block.popResource(level, pos, out);
+                        }
+                        break;
+                    }
+                }
+                return ItemInteractionResult.CONSUME;
+            }
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (dispenser.accept(stack)) {
+            if (!player.getAbilities().instabuild) {
+                stack.shrink(1);
+            }
+            return ItemInteractionResult.CONSUME;
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    private void recolor(Level level, BlockPos pos, DyeColor target, FoodDispenserBlockEntity dispenser) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        net.minecraft.world.level.block.Block newBlock =
+                com.experiencedbutter.villagetransit.registry.ModBlocks.getFoodDispenser(target).get();
+        CompoundTag saved = dispenser.saveWithoutMetadata(serverLevel.registryAccess());
+        level.setBlock(pos, newBlock.defaultBlockState(), 3);
+        if (level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity replaced) {
+            replaced.loadWithComponents(saved, serverLevel.registryAccess());
+            replaced.setChanged();
+            serverLevel.sendBlockUpdated(pos, replaced.getBlockState(), replaced.getBlockState(), 3);
+        }
+    }
+}

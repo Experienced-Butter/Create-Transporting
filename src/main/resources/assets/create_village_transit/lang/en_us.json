@@ -110,5 +110,21 @@
     "gui.create_village_transit.trade.unpowered":  "No signal",
   "block.create_village_transit.food_shelf": "Food Shelf",
   "message.create_village_transit.food_full": "You are too full to eat this.",
-  "item.create_village_transit.packaged_food": "Packaged %s"
+  "item.create_village_transit.packaged_food": "Packaged %s",
+  "block.create_village_transit.white_food_dispenser": "White Food Dispenser",
+  "block.create_village_transit.orange_food_dispenser": "Orange Food Dispenser",
+  "block.create_village_transit.magenta_food_dispenser": "Magenta Food Dispenser",
+  "block.create_village_transit.light_blue_food_dispenser": "Light Blue Food Dispenser",
+  "block.create_village_transit.yellow_food_dispenser": "Yellow Food Dispenser",
+  "block.create_village_transit.lime_food_dispenser": "Lime Food Dispenser",
+  "block.create_village_transit.pink_food_dispenser": "Pink Food Dispenser",
+  "block.create_village_transit.gray_food_dispenser": "Gray Food Dispenser",
+  "block.create_village_transit.light_gray_food_dispenser": "Light Gray Food Dispenser",
+  "block.create_village_transit.cyan_food_dispenser": "Cyan Food Dispenser",
+  "block.create_village_transit.purple_food_dispenser": "Purple Food Dispenser",
+  "block.create_village_transit.blue_food_dispenser": "Blue Food Dispenser",
+  "block.create_village_transit.brown_food_dispenser": "Brown Food Dispenser",
+  "block.create_village_transit.green_food_dispenser": "Green Food Dispenser",
+  "block.create_village_transit.red_food_dispenser": "Red Food Dispenser",
+  "block.create_village_transit.black_food_dispenser": "Black Food Dispenser"
 }

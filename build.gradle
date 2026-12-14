@@ -166,6 +166,34 @@ tasks.register('recolorCreateTextures') {
                     }
                 }
             }
+            // Food dispenser: recolour Create's postbox black frame / flag pole pixels to orange-yellow, 16 colours.
+            def dyeColors = ['white','orange','magenta','light_blue','yellow','lime','pink','gray','light_gray','cyan','purple','blue','brown','green','red','black']
+            for (String c : dyeColors) {
+                def pe = zip.getEntry("assets/create/textures/block/post_box/post_box_${c}.png")
+                if (pe == null) { continue }
+                def pimg = javax.imageio.ImageIO.read(zip.getInputStream(pe))
+                for (int y = 0; y < pimg.getHeight(); y++) {
+                    for (int x = 0; x < pimg.getWidth(); x++) {
+                        int argb = pimg.getRGB(x, y)
+                        int r = (argb >> 16) & 0xFF
+                        int g = (argb >> 8) & 0xFF
+                        int b = argb & 0xFF
+                        int max = Math.max(r, Math.max(g, b))
+                        int min = Math.min(r, Math.min(g, b))
+                        double lum = 0.299d * r + 0.587d * g + 0.114d * b
+                        if (max - min <= 26 && lum <= 62.0d) {
+                            double k = Math.max(0.55d, Math.min(1.0d, lum / 60.0d))
+                            int nr = (int) Math.round(255.0d * k)
+                            int ng = (int) Math.round(170.0d * k)
+                            int nb = (int) Math.round(48.0d * k)
+                            pimg.setRGB(x, y, (int) ((argb & 0xFF000000L) | (nr << 16) | (ng << 8) | nb))
+                        }
+                    }
+                }
+                def pf = new File(outDir, "assets/create_village_transit/textures/block/food_dispenser_${c}.png")
+                pf.parentFile.mkdirs()
+                javax.imageio.ImageIO.write(pimg, 'png', pf)
+            }
             def outFile = new File(outDir, 'assets/create_village_transit/textures/block/food_shelf_top.png')
             outFile.parentFile.mkdirs()
             javax.imageio.ImageIO.write(img, 'png', outFile)
