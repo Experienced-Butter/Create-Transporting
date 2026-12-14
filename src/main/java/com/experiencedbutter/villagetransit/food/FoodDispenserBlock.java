@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** Food dispenser: a recoloured Create postbox that stores non-stackable supported foods. */
-public class FoodDispenserBlock extends BaseEntityBlock {
+public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.create.content.equipment.wrench.IWrenchable {
 
     public static final MapCodec<FoodDispenserBlock> CODEC = simpleCodec(FoodDispenserBlock::new);
 
@@ -102,6 +102,49 @@ public class FoodDispenserBlock extends BaseEntityBlock {
             return ItemInteractionResult.CONSUME;
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    private static void dropContents(Level level, BlockPos pos, FoodDispenserBlockEntity dispenser) {
+        for (int i = 0; i < dispenser.items().size(); i++) {
+            ItemStack stack = dispenser.removeOne(i);
+            if (!stack.isEmpty()) {
+                net.minecraft.world.level.block.Block.popResource(level, pos, stack);
+            }
+        }
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && !player.getAbilities().instabuild
+                && level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser) {
+            for (int i = 0; i < dispenser.items().size(); i++) {
+                ItemStack stack = dispenser.removeOne(i);
+                if (!stack.isEmpty()) {
+                    net.minecraft.world.level.block.Block.popResource(level, pos, stack);
+                }
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public net.minecraft.world.InteractionResult onSneakWrenched(BlockState state,
+            net.minecraft.world.item.context.UseOnContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Player player = context.getPlayer();
+        if (!level.isClientSide) {
+            if (level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser) {
+                dropContents(level, pos, dispenser);
+            }
+            if (player == null || !player.getAbilities().instabuild) {
+                net.minecraft.world.level.block.Block.popResource(level, pos,
+                        new ItemStack(state.getBlock().asItem()));
+            }
+            level.removeBlock(pos, false);
+        }
+        com.simibubi.create.content.equipment.wrench.IWrenchable.playRemoveSound(level, pos);
+        return net.minecraft.world.InteractionResult.SUCCESS;
     }
 
     private void recolor(Level level, BlockPos pos, DyeColor target, FoodDispenserBlockEntity dispenser) {
