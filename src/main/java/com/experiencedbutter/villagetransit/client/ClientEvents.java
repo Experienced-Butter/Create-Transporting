@@ -20,7 +20,19 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!SelectionMode.isActive() || !event.getLevel().isClientSide()) {
+        if (!event.getLevel().isClientSide()) {
+            return;
+        }
+        if (SelectionMode.isDispenserActive()) {
+            event.setUseBlock(net.neoforged.neoforge.common.util.TriState.FALSE);
+            event.setUseItem(net.neoforged.neoforge.common.util.TriState.FALSE);
+            event.setCanceled(true);
+            PacketDistributor.sendToServer(new com.experiencedbutter.villagetransit.network.DispenserBindPayload(
+                    SelectionMode.dispenserPos(), event.getPos()));
+            SelectionMode.clear();
+            return;
+        }
+        if (!SelectionMode.isActive()) {
             return;
         }
         event.setUseBlock(net.neoforged.neoforge.common.util.TriState.FALSE);

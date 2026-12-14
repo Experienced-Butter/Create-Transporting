@@ -126,5 +126,7 @@
   "block.create_village_transit.brown_food_dispenser": "棕色食物配发站",
   "block.create_village_transit.green_food_dispenser": "绿色食物配发站",
   "block.create_village_transit.red_food_dispenser": "红色食物配发站",
-  "block.create_village_transit.black_food_dispenser": "黑色食物配发站"
+  "block.create_village_transit.black_food_dispenser": "黑色食物配发站",
+  "message.create_village_transit.dispenser_target_hint": "右键点击列车站点或对接连接器以绑定该食物配发站。",
+  "message.create_village_transit.dispenser_bind_failed": "该方块无法绑定到食物配发站。"
 }

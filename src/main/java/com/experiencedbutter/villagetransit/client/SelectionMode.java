@@ -11,6 +11,7 @@ public final class SelectionMode {
 
     private static BlockPos lampPos;
     private static int slot = -1;
+    private static BlockPos dispenserPos;
 
     private SelectionMode() {
     }
@@ -32,7 +33,23 @@ public final class SelectionMode {
         return slot;
     }
 
+    /** Food dispenser binding uses the same block-picking flow: click the dispenser, then click a station or connector. */
+    public static void startDispenser(BlockPos pos) {
+        lampPos = null;
+        slot = -1;
+        dispenserPos = pos;
+    }
+
+    public static boolean isDispenserActive() {
+        return dispenserPos != null;
+    }
+
+    public static BlockPos dispenserPos() {
+        return dispenserPos;
+    }
+
     public static void clear() {
+        dispenserPos = null;
         lampPos = null;
         slot = -1;
     }

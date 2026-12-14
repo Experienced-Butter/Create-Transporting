@@ -58,6 +58,11 @@ public class FoodDispenserBlock extends BaseEntityBlock {
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
         if (level.isClientSide) {
+            if (stack.isEmpty() && !player.isShiftKeyDown()) {
+                com.experiencedbutter.villagetransit.client.SelectionMode.startDispenser(pos);
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.dispenser_target_hint"), true);
+            }
             return ItemInteractionResult.SUCCESS;
         }
         if (!(level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser)) {

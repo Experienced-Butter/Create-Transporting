@@ -31,6 +31,7 @@ public final class ModNetwork {
         registrar.playToServer(StationActionPayload.TYPE, StationActionPayload.STREAM_CODEC, ModNetwork::handleAction);
         registrar.playToClient(LampDataPayload.TYPE, LampDataPayload.STREAM_CODEC, ModNetwork::handleLampData);
         registrar.playToServer(LampBindPayload.TYPE, LampBindPayload.STREAM_CODEC, ModNetwork::handleLampBind);
+        registrar.playToServer(DispenserBindPayload.TYPE, DispenserBindPayload.STREAM_CODEC, ModNetwork::handleDispenserBind);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -119,6 +120,42 @@ public final class ModNetwork {
                     player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.create_village_transit.bind_success"), true);
                 }
             sendLampData(player, level, payload.lampPos());
+        });
+    }
+
+    private static void handleDispenserBind(DispenserBindPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            ServerLevel level = player.serverLevel();
+            if (player.distanceToSqr(payload.dispenserPos().getX() + 0.5, payload.dispenserPos().getY() + 0.5,
+                    payload.dispenserPos().getZ() + 0.5) > 4096) {
+                return;
+            }
+            if (!(level.getBlockEntity(payload.dispenserPos())
+                    instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity dispenser)) {
+                return;
+            }
+            BlockPos target = payload.targetPos();
+            int type;
+            if (level.getBlockState(target).getBlock()
+                    instanceof com.experiencedbutter.villagetransit.village.VillageStationBlock) {
+                type = com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_STATION;
+            } else if (com.experiencedbutter.villagetransit.aviation.DockBridge
+                    .isConnector(level.getBlockEntity(target))) {
+                type = com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_CONNECTOR;
+            } else {
+                type = com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE;
+            }
+            if (type == com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.dispenser_bind_failed"), true);
+                return;
+            }
+            dispenser.setTarget(level, type, target);
+            player.displayClientMessage(net.minecraft.network.chat.Component
+                    .translatable("message.create_village_transit.bind_success"), true);
         });
     }
 
