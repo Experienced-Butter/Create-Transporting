@@ -70,3 +70,9 @@ etwork/`、`registry/`、`client/`、`mods.toml`，旧客户端可连（v0.3 起
 
 ## 5. 新会话开场建议
 “读 HANDOFF.md、FOOD-SPEC.md、v0.3-PROGRESS.md；从 §3.3 P2 剩余第 1 项开始继续做 v0.3 餐饮系统，每阶段 build test + commit + tag；可开 client-smoke/run-server 实机验证，结束后关闭进程。”
+## 6. v0.3.0-beta 状态更新（第 31 轮后）
+
+- 版本号已是 `0.3.0-beta`（`gradle.properties`），tag `v0.3.0-beta`；产物 `release-materials/create_village_transit-0.3.0-beta.jar`；`client-smoke/run/mods/` 已放好该 jar（无旧版）。
+- 新增（相对上文 §3.2）：`FoodRegistry` 方块菜反射折算；`FoodEating` 代码型效果（honey/milk/Vinery `applyEffects` 反射）；`FoodShelfRenderer`；构建期改色任务 `recolorCreateTextures`（depot 顶 + 16 色 postbox → `build/generated/recolored`）；置物台扳手/掉落/容器返还 `ContainerReturn`（结构容器优先级）；列车置物台布局 `TrainManifest.shelfLayout`/`shelves`；`ModDataComponents.PACKAGED` + `Packaging` + `ItemStackHandlerMixin` + `ContainersMixin`；16 色配发站 `FoodDispenserBlock(Entity)`（9 格受限、染料/水洗、绑定目标字段）；`DispenserBindPayload` + `SelectionMode` 复用；`FoodDispensing`（站配发 `dispenseAtStation`、连接器配发 `dispenseAtConnectors`、补货解封 `refillShelvesFromStorage`、容器返还 `returnPendingContainers`）；`FoodFeeding`（每 10 s 喂食 + 占位评分）；`ArrivalSettlement` 结算加成；`DataVersion 2`；`CHANGELOG.md` 0.3.0-beta 条目。
+- 已通过：`gradlew build test`（41 测试）、专用服务端烟测（`Done (4.065s)`，无配方/模组/mixin 错误，进程已关）。
+- 未完成（beta 已知限制 / 续做项）：置物台 BE↔`manifest.shelves` 列车同步；物理结构侧喂食与航空结算并入 `mealBonus`；配发站 GUI；完整 Create 邮箱模型（当前 cube 占位）；封装食物 GUI 橙框；Kaleidoscope 取餐入口细化；喂食间隔配置项；`client-smoke` 客户端实机验证（jar 已就位；需同时起 runServer 与 client-smoke，结束关进程）。
