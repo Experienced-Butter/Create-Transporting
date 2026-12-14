@@ -71,6 +71,10 @@ public class FoodShelfBlock extends BaseEntityBlock {
             FoodProfile profile = onVehicle ? FoodRegistry.profile(held) : null;
             if (profile != null && FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
                 FoodEating.eat(player, profile);
+                ItemStack container = FoodEating.containerOf(profile);
+                if (!container.isEmpty() && !player.getInventory().add(container)) {
+                    Block.popResource(level, pos, container);
+                }
                 shelf.setHeld(ItemStack.EMPTY);
                 return ItemInteractionResult.CONSUME;
             }
