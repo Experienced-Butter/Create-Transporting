@@ -4,7 +4,9 @@
   "package": "com.experiencedbutter.villagetransit.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "AbstractContraptionEntityMixin"
+    "AbstractContraptionEntityMixin",
+    "ItemStackHandlerMixin",
+    "ContainersMixin"
   ],
   "injectors": {
     "defaultRequire": 1
