@@ -227,6 +227,32 @@ public final class TrainTracker {
         return seats;
     }
 
+    /** Food shelf positions on the loaded carriages (same key shape as seats). */
+    private static List<TrainManifest.SeatKey> findShelves(Train train) {
+        List<TrainManifest.SeatKey> shelves = new ArrayList<>();
+        for (int carriageIndex = 0; carriageIndex < train.carriages.size(); carriageIndex++) {
+            Carriage carriage = train.carriages.get(carriageIndex);
+            CarriageContraptionEntity entity = carriage.anyAvailableEntity();
+            if (entity == null) {
+                continue;
+            }
+            Contraption contraption = entity.getContraption();
+            if (contraption == null) {
+                continue;
+            }
+            for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> entry : contraption.getBlocks().entrySet()) {
+                if (entry.getValue().state().getBlock()
+                        instanceof com.experiencedbutter.villagetransit.food.FoodShelfBlock) {
+                    shelves.add(new TrainManifest.SeatKey(carriageIndex, entry.getKey().immutable()));
+                }
+            }
+        }
+        shelves.sort(Comparator.<TrainManifest.SeatKey>comparingInt(TrainManifest.SeatKey::carriage)
+                .thenComparingInt(ref -> ref.local().getY())
+                .thenComparingInt(ref -> ref.local().getX())
+                .thenComparingInt(ref -> ref.local().getZ()));
+        return shelves;
+    }
     private static Set<TrainManifest.SeatKey> findPlayerSeats(Train train) {
         return findPlayerSeatOwners(train).keySet();
     }
