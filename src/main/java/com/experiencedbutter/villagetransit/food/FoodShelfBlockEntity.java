@@ -14,6 +14,52 @@ import net.minecraft.world.level.block.state.BlockState;
 public class FoodShelfBlockEntity extends BlockEntity {
 
     private ItemStack held = ItemStack.EMPTY;
+    /** Structure id -> shelf positions inside the physical structure (same pattern as SeatBlockEntity). */
+    public static final java.util.Map<java.util.UUID, java.util.Set<BlockPos>> BY_STRUCTURE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private java.util.UUID structureId;
+
+    @Override
+    public void setLevel(net.minecraft.world.level.Level level) {
+        super.setLevel(level);
+        registerStructure();
+    }
+
+    /** Resolves the Sable structure that owns this shelf; no-op for shelves standing in the world. */
+    public void registerStructure() {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        Object sub = com.experiencedbutter.villagetransit.aviation.SableBridge.containing(this).orElse(null);
+        if (sub == null && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            sub = com.experiencedbutter.villagetransit.aviation.SableBridge.structureAt(serverLevel, worldPosition)
+                    .orElse(null);
+        }
+        if (sub == null) {
+            return;
+        }
+        structureId = com.experiencedbutter.villagetransit.aviation.SableBridge.uniqueId(sub).orElse(null);
+        if (structureId != null) {
+            BY_STRUCTURE.computeIfAbsent(structureId, key -> java.util.concurrent.ConcurrentHashMap.newKeySet())
+                    .add(worldPosition.immutable());
+        }
+    }
+
+    public java.util.UUID structureId() {
+        return structureId;
+    }
+
+    public static java.util.Set<BlockPos> shelvesOf(java.util.UUID structureId) {
+        return BY_STRUCTURE.getOrDefault(structureId, java.util.Set.of());
+    }
+
+    @Override
+    public void setRemoved() {
+        for (java.util.Set<BlockPos> shelves : BY_STRUCTURE.values()) {
+            shelves.remove(worldPosition);
+        }
+        super.setRemoved();
+    }
 
     public FoodShelfBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FOOD_SHELF.get(), pos, state);
