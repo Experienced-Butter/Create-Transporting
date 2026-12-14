@@ -69,6 +69,15 @@ public class FoodShelfBlockEntity extends BlockEntity {
         return held;
     }
 
+    public boolean hasFood() {
+        return !held.isEmpty() && FoodRegistry.isSupportedFood(held);
+    }
+
+    /** Profile of the portion currently on the shelf, or null when empty / not a supported food. */
+    public FoodProfile profile() {
+        return held.isEmpty() ? null : FoodRegistry.profile(held);
+    }
+
     public void setHeld(ItemStack stack) {
         held = stack == null ? ItemStack.EMPTY : stack;
         if (!held.isEmpty()) {
