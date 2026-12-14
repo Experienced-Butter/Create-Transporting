@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /** Food shelf: a depot-like block that holds one non-stackable food portion. World behaviour: place/take. */
-public class FoodShelfBlock extends BaseEntityBlock {
+public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.create.content.equipment.wrench.IWrenchable {
 
     public static final MapCodec<FoodShelfBlock> CODEC = simpleCodec(FoodShelfBlock::new);
 
@@ -35,6 +35,28 @@ public class FoodShelfBlock extends BaseEntityBlock {
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
+    /** Create wrench (sneak + right click) picks the shelf up together with the food resting on it. */
+    @Override
+    public net.minecraft.world.InteractionResult onSneakWrenched(BlockState state,
+            net.minecraft.world.item.context.UseOnContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        Player player = context.getPlayer();
+        if (!level.isClientSide) {
+            if (level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf && !shelf.held().isEmpty()) {
+                Block.popResource(level, pos, shelf.held().copyWithCount(1));
+                shelf.setHeld(ItemStack.EMPTY);
+            }
+            if (player == null || !player.getAbilities().instabuild) {
+                Block.popResource(level, pos, new ItemStack(
+                        com.experiencedbutter.villagetransit.registry.ModItems.FOOD_SHELF.get()));
+            }
+            level.removeBlock(pos, false);
+        }
+        com.simibubi.create.content.equipment.wrench.IWrenchable.playRemoveSound(level, pos);
+        return net.minecraft.world.InteractionResult.SUCCESS;
+    }
+
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && !player.getAbilities().instabuild
