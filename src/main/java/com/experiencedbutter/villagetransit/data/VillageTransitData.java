@@ -32,7 +32,7 @@ import java.util.function.BiConsumer;
 public final class VillageTransitData extends SavedData {
 
     private static final String DATA_NAME = "create_village_transit";
-    private static final int DATA_VERSION = 1;
+    private static final int DATA_VERSION = 2; // v0.3: meal bonus / pending containers / food shelf layout (all additive)
 
     public static final SavedData.Factory<VillageTransitData> FACTORY =
             new SavedData.Factory<>(VillageTransitData::new, VillageTransitData::load);

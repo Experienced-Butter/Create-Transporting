@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0-beta — 2026-12-15
+
+Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
+
+### Food shelf (create_village_transit:food_shelf)
+- Block + block entity holding one non-stackable food portion; renders the food on top.
+- Model based on Create's depot, top texture derived from Create's own `depot_top.png` at build time (orange-yellow frame); recipe: `create:depot` + `minecraft:bread` (shapeless).
+- Behaves like a plain depot in the world (place/take); on trains and Sable physical structures it can be eaten from (right-click), drops its food when broken, supports Create wrench pickup.
+- Structure registration (`BY_STRUCTURE`) and train shelf layout in `TrainManifest` (`ShelfLayout` / `Shelves`).
+
+### Food dispenser (create_village_transit:<colour>_food_dispenser, 16 colours)
+- Recoloured Create postbox texture (black frame / flag pole -> orange-yellow, derived at build time); recipe: matching `<colour>_postbox` + `minecraft:bread`; dye / water bucket recolour.
+- 9-slot restricted storage (supported, non-packaged, non-stackable foods only).
+- Create-postbox-style target selection binding: click the dispenser with an empty hand, then click a train station or a docking connector.
+- Dispenses at train arrival (station-bound) and while docked at a connector (physical structure): fills shelves first, then packs the rest into item vaults.
+
+### Packaging
+- `create_village_transit:packaged` data component + `MAX_STACK_SIZE=1` + `CUSTOM_NAME` "Packaged <food>"; unsealed automatically when extracted from any `ItemStackHandler` or dropped by `Containers`.
+
+### Travellers
+- Every 10 s while travelling each food shelf feeds one traveller; meal score (placeholder: nutrition + 2*saturation + 4*effect count) is added to the arrival payout; containers are returned to the train storage or dropped at the station.
+
+### Food support
+- Vanilla (incl. potions, suspicious stew, honey, milk, cake), Farmer's Delight and addons (placeable feasts resolve to their serving item), Kaleidoscope, Vinery, Create: Food, Create Central Kitchen.
+- Blacklist tag `#cvtransit:food_blacklist` (default: `artifacts:eternal_steak`).
+
 ## 0.2.68 — 2026-12-14
 
 ### Changed (maintenance release, server-only update compatible)
