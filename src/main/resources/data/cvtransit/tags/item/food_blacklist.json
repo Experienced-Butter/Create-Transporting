@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "artifacts:eternal_steak"
+    { "id": "artifacts:eternal_steak", "required": false }
   ]
 }

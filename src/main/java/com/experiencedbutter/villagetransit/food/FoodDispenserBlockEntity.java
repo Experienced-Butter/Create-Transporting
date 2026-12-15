@@ -219,7 +219,7 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
         super.saveAdditional(tag, registries);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (ItemStack stack : items) {
-            list.add(stack.save(registries));
+            list.add(stack.saveOptional(registries));
         }
         tag.put("Items", list);
         tag.putInt("TargetType", targetType);
@@ -235,7 +235,7 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
         net.minecraft.nbt.ListTag list = tag.getList("Items", net.minecraft.nbt.Tag.TAG_COMPOUND);
         for (int i = 0; i < items.size(); i++) {
             net.minecraft.world.item.ItemStack stack = i < list.size()
-                    ? ItemStack.parse(registries, list.getCompound(i)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+                    ? ItemStack.parseOptional(registries, list.getCompound(i)) : ItemStack.EMPTY;
             items.set(i, FoodRegistry.isSupportedFood(stack) ? stack : ItemStack.EMPTY);
         }
         targetType = tag.getInt("TargetType");
