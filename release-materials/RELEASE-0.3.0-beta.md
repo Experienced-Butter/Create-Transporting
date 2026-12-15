@@ -25,6 +25,13 @@
 - `create_village_transit:packaged` data component + stack size forced to 1 + name "Packaged <food>"; orange-yellow frame around its GUI icon.
 - Automatically unsealed when extracted from any item handler (chute, hopper, portable item interface) or when dropped (broken vault, disassembled train).
 
+### Catering balance
+- Feeding rounds: one shelf -> at most one traveller, one traveller -> at most one portion per round (fair rotation).
+- Meal value = capped fill (nutrition + restored saturation) x recipe-complexity multiplier x alcohol quality multiplier + effect value (effect table by type and duration; instant/negative/probability handled; caps).
+- Recipe complexity comes from the recipe graph (processing steps, ingredients, intermediate dishes, feast servings).
+- Alcohols read Kaleidoscope quality / Vinery wine ageing and never score below a plain sandwich (floor configurable, default 24).
+- At most 3 paid portions per traveller per trip (configurable); absolute cap 60. Debug with /cvtransit foodscore. 
+
 ### Travellers
 - While a train (or an undocked physical structure) is travelling, every **10 s** (configurable: `food.feedIntervalTicks`, default 200) each shelf feeds one traveller.
 - Meal score (placeholder: nutrition + 2×saturation + 4×effect count) is added to the arrival payout.

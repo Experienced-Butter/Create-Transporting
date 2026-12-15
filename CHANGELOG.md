@@ -4,6 +4,24 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Catering balance (0.3.0-beta update)
+
+- Feeding rounds: each food shelf feeds at most one traveller per round and each traveller eats/drinks at most
+  one portion per round (fair rotation: same carriage first, then fewest meals served); extra shelves wait.
+- Meal value = fill part (nutrition + restored saturation, capped) x recipe-complexity multiplier x alcohol
+  quality multiplier + effect part:
+  - fill: `min(fillCap, fill * fillUnit)` (defaults: 1.0 / 24) — plain high-hunger food cannot beat delicate food;
+  - effects: per-effect weights (per 30 s unit, amplifier and probability aware, instant effects per level,
+    negative for harmful effects, truncated at 240 s, summed cap 20); overrides via `catering.effectWeightOverrides`;
+  - recipe complexity: recursive recipe-graph estimate (processing steps by recipe type, ingredient count,
+    intermediate dishes, placeable feast servings divided per portion), multiplier `1 + 0.15 * min(complexity, 4)`;
+  - alcohol quality: Kaleidoscope `QualityUtils` tiers and Vinery `WineYearComponent` ageing, multiplier up to 2x;
+  - alcohol floor: alcoholic drinks never score below `catering.alcoholFloor` (default 24) even with bad effects.
+- Payout: at most `catering.mealsPerTravellerPerTrip` (default 3) portions per traveller per trip pay out;
+  further meals are still eaten but give nothing; absolute cap `catering.maxMealValue` (default 60).
+- Debug: `/cvtransit foodscore` prints the breakdown for the item in the main hand.
+
+
 ### Food shelf (create_village_transit:food_shelf)
 - Block + block entity holding one non-stackable food portion; renders the food on top.
 - Model based on Create's depot, top texture derived from Create's own `depot_top.png` at build time (orange-yellow frame); recipe: `create:depot` + `minecraft:bread` (shapeless).
