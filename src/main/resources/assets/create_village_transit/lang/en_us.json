@@ -129,5 +129,12 @@
   "block.create_village_transit.black_food_dispenser": "Black Food Dispenser",
   "message.create_village_transit.dispenser_target_hint": "Right-click a train station or docking connector to bind this food dispenser.",
   "message.create_village_transit.dispenser_bind_failed": "That block cannot be bound to a food dispenser.",
-  "container.create_village_transit.food_dispenser": "Food Dispenser"
+  "container.create_village_transit.food_dispenser": "Food Dispenser",
+  "gui.create_village_transit.dispenser_target_station": "Train Station (%s, %s, %s)",
+  "gui.create_village_transit.dispenser_target_connector": "Docking Connector (%s, %s, %s)",
+  "gui.create_village_transit.dispenser_target_none": "Not bound",
+  "message.create_village_transit.dispenser_target_valid": "Can place here",
+  "message.create_village_transit.dispenser_target_too_far": "Too far from the binding target",
+  "message.create_village_transit.dispenser_target_invalid": "Binding target is no longer valid",
+  "message.create_village_transit.dispenser_target_none": "No binding target selected: right-click a train station or docking connector first"
 }

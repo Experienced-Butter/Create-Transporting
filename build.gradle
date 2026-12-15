@@ -141,90 +141,112 @@ tasks.register('recolorCreateTextures') {
         }
         def outDir = recoloredDir.get().asFile
         def zip = new java.util.zip.ZipFile(createJar)
-        try {
-            def entry = zip.getEntry('assets/create/textures/block/depot_top.png')
+        def loadArgb = { String entryName ->
+            def entry = zip.getEntry(entryName)
             if (entry == null) {
+                return null
+            }
+            def src = javax.imageio.ImageIO.read(zip.getInputStream(entry))
+            if (src == null) {
+                return null
+            }
+            def dst = new java.awt.image.BufferedImage(src.getWidth(), src.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            def g2 = dst.createGraphics()
+            g2.drawImage(src, 0, 0, null)
+            g2.dispose()
+            return dst
+        }
+        def recolorDarkNeutral = { img, int x, int y, boolean mask ->
+            if (!mask) {
+                return
+            }
+            int argb = img.getRGB(x, y)
+            int alpha = (argb >>> 24) & 0xFF
+            if (alpha < 10) {
+                return
+            }
+            int r = (argb >> 16) & 0xFF
+            int g = (argb >> 8) & 0xFF
+            int b = argb & 0xFF
+            int hi = Math.max(r, Math.max(g, b))
+            int lo = Math.min(r, Math.min(g, b))
+            double lum = 0.299d * r + 0.587d * g + 0.114d * b
+            boolean hardware = (r == 40 && g == 34 && b == 28) || (r == 48 && g == 44 && b == 41) || (r == 69 && g == 63 && b == 59)
+            if (hardware) {
+                double k = Math.max(0.55d, Math.min(1.0d, lum / 60.0d))
+                int nr = (int) Math.round(255.0d * k)
+                int ng = (int) Math.round(170.0d * k)
+                int nb = (int) Math.round(48.0d * k)
+                img.setRGB(x, y, (alpha << 24) | (nr << 16) | (ng << 8) | nb)
+            }
+        }
+        try {
+            // ---- food shelf top: depot_top with the two bright grey frames turned orange ----
+            def img = loadArgb('assets/create/textures/block/depot_top.png')
+            if (img == null) {
                 throw new GradleException('depot_top.png missing from Create jar')
             }
-            def img = javax.imageio.ImageIO.read(zip.getInputStream(entry))
             for (int y = 0; y < img.getHeight(); y++) {
                 for (int x = 0; x < img.getWidth(); x++) {
                     int argb = img.getRGB(x, y)
+                    int alpha = (argb >>> 24) & 0xFF
+                    if (alpha < 10) {
+                        continue
+                    }
                     int r = (argb >> 16) & 0xFF
                     int g = (argb >> 8) & 0xFF
                     int b = argb & 0xFF
-                    int max = Math.max(r, Math.max(g, b))
-                    int min = Math.min(r, Math.min(g, b))
+                    int hi = Math.max(r, Math.max(g, b))
+                    int lo = Math.min(r, Math.min(g, b))
                     double lum = 0.299d * r + 0.587d * g + 0.114d * b
-                    if (max - min <= 24 && lum >= 95.0d) {
+                    if (hi - lo <= 24 && lum >= 95.0d) {
                         // neutral light-grey frame pixels -> orange-yellow, keeping the original shading
                         double k = Math.min(1.0d, lum / 128.0d)
                         int nr = (int) Math.round(Math.min(255.0d, 255.0d * k))
                         int ng = (int) Math.round(Math.min(255.0d, 170.0d * k))
                         int nb = (int) Math.round(Math.min(255.0d, 48.0d * k))
-                        img.setRGB(x, y, (int) ((argb & 0xFF000000L) | (nr << 16) | (ng << 8) | nb))
+                        img.setRGB(x, y, (alpha << 24) | (nr << 16) | (ng << 8) | nb)
                     }
                 }
             }
-            // Food dispenser: recolour Create's postbox black frame / flag pole pixels to orange-yellow, 16 colours.
             def dyeColors = ['white','orange','magenta','light_blue','yellow','lime','pink','gray','light_gray','cyan','purple','blue','brown','green','red','black']
+            // ---- food dispenser: 32x32 postbox atlas (base) and 16x16 closed face ----
             for (String c : dyeColors) {
-                def pe = zip.getEntry("assets/create/textures/block/post_box/post_box_${c}.png")
-                if (pe == null) { continue }
-                def pimg = javax.imageio.ImageIO.read(zip.getInputStream(pe))
-                for (int y = 0; y < pimg.getHeight(); y++) {
-                    for (int x = 0; x < pimg.getWidth(); x++) {
-                        int argb = pimg.getRGB(x, y)
-                        int r = (argb >> 16) & 0xFF
-                        int g = (argb >> 8) & 0xFF
-                        int b = argb & 0xFF
-                        int max = Math.max(r, Math.max(g, b))
-                        int min = Math.min(r, Math.min(g, b))
-                        double lum = 0.299d * r + 0.587d * g + 0.114d * b
-                        if (max - min <= 26 && lum <= 62.0d) {
-                            double k = Math.max(0.55d, Math.min(1.0d, lum / 60.0d))
-                            int nr = (int) Math.round(255.0d * k)
-                            int ng = (int) Math.round(170.0d * k)
-                            int nb = (int) Math.round(48.0d * k)
-                            pimg.setRGB(x, y, (int) ((argb & 0xFF000000L) | (nr << 16) | (ng << 8) | nb))
+                def base = loadArgb("assets/create/textures/block/post_box/post_box_${c}.png")
+                if (base != null) {
+                    for (int y = 0; y < base.getHeight(); y++) {
+                        for (int x = 0; x < base.getWidth(); x++) {
+                            // UV patches: top 0..15/20..31 (excluding the small centre square 5..10/22..29),
+                            // sides 16..31/2..16, back 2..14/2..16, flag+pole 0..22/16..20.
+                            boolean inTop = x >= 0 && x <= 15 && y >= 20 && y <= 31 && !(x >= 5 && x <= 10 && y >= 22 && y <= 29)
+                            boolean inSides = x >= 16 && x <= 31 && y >= 2 && y <= 16
+                            boolean inBack = x >= 2 && x <= 14 && y >= 2 && y <= 16
+                            boolean inFlag = x >= 0 && x <= 22 && y >= 16 && y <= 20
+                            recolorDarkNeutral(base, x, y, inTop || inSides || inBack || inFlag)
                         }
                     }
+                    def pf = new File(outDir, "assets/create_village_transit/textures/block/food_dispenser_${c}.png")
+                    pf.parentFile.mkdirs()
+                    javax.imageio.ImageIO.write(base, 'png', pf)
                 }
-                def pf = new File(outDir, "assets/create_village_transit/textures/block/food_dispenser_${c}.png")
-                pf.parentFile.mkdirs()
-                javax.imageio.ImageIO.write(pimg, 'png', pf)
-            }
-            // Food dispenser closed textures (recolour the same way).
-            for (String c : dyeColors) {
-                def ce = zip.getEntry("assets/create/textures/block/post_box/post_box_${c}_closed.png")
-                if (ce == null) { continue }
-                def cimg = javax.imageio.ImageIO.read(zip.getInputStream(ce))
-                for (int y = 0; y < cimg.getHeight(); y++) {
-                    for (int x = 0; x < cimg.getWidth(); x++) {
-                        int argb = cimg.getRGB(x, y)
-                        int r = (argb >> 16) & 0xFF
-                        int g = (argb >> 8) & 0xFF
-                        int b = argb & 0xFF
-                        int max = Math.max(r, Math.max(g, b))
-                        int min = Math.min(r, Math.min(g, b))
-                        double lum = 0.299d * r + 0.587d * g + 0.114d * b
-                        if (max - min <= 26 && lum <= 62.0d) {
-                            double k = Math.max(0.55d, Math.min(1.0d, lum / 60.0d))
-                            int nr = (int) Math.round(255.0d * k)
-                            int ng = (int) Math.round(170.0d * k)
-                            int nb = (int) Math.round(48.0d * k)
-                            cimg.setRGB(x, y, (int) ((argb & 0xFF000000L) | (nr << 16) | (ng << 8) | nb))
+                def closed = loadArgb("assets/create/textures/block/post_box/post_box_${c}_closed.png")
+                if (closed != null) {
+                    for (int y = 0; y < closed.getHeight(); y++) {
+                        for (int x = 0; x < closed.getWidth(); x++) {
+                            recolorDarkNeutral(closed, x, y, true)
                         }
                     }
+                    def cf = new File(outDir, "assets/create_village_transit/textures/block/food_dispenser_${c}_closed.png")
+                    cf.parentFile.mkdirs()
+                    javax.imageio.ImageIO.write(closed, 'png', cf)
                 }
-                def cf = new File(outDir, "assets/create_village_transit/textures/block/food_dispenser_${c}_closed.png")
-                cf.parentFile.mkdirs()
-                javax.imageio.ImageIO.write(cimg, 'png', cf)
             }
-            // Models derived from Create's own model files (geometry stays Create's, only our derived textures are referenced).
+            // ---- models derived from Create's own model files ----
             def readEntry = { String path ->
                 def e = zip.getEntry(path)
-                if (e == null) { throw new GradleException("missing from Create jar: " + path) }
+                if (e == null) {
+                    throw new GradleException("missing from Create jar: " + path)
+                }
                 return new String(zip.getInputStream(e).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
             }
             def writeRel = { String rel, String text ->
@@ -250,7 +272,6 @@ tasks.register('recolorCreateTextures') {
         }
     }
 }
-
 tasks.named('processResources') {
     dependsOn tasks.named('recolorCreateTextures')
 }

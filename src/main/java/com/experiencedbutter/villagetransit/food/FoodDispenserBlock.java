@@ -70,37 +70,18 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
+        // Sneaking with a block item keeps vanilla block placement above the dispenser.
+        if (player.isShiftKeyDown() && stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
         if (level.isClientSide) {
-            if (stack.isEmpty() && player.isShiftKeyDown()) {
-                com.experiencedbutter.villagetransit.client.SelectionMode.startDispenser(pos);
-                player.displayClientMessage(net.minecraft.network.chat.Component
-                        .translatable("message.create_village_transit.dispenser_target_hint"), true);
-            }
             return ItemInteractionResult.SUCCESS;
         }
         if (!(level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (stack.getItem() instanceof DyeItem dye && dye.getDyeColor() != color) {
-            recolor(level, pos, dye.getDyeColor(), dispenser);
-            if (!player.getAbilities().instabuild) {
-                stack.shrink(1);
-            }
-            return ItemInteractionResult.CONSUME;
-        }
-        if (stack.is(Items.WATER_BUCKET) && color != DyeColor.WHITE) {
-            recolor(level, pos, DyeColor.WHITE, dispenser);
-            return ItemInteractionResult.CONSUME;
-        }
         if (stack.isEmpty()) {
-            if (player.isShiftKeyDown()) {
-                // Sneak + empty hand starts the target selection on the client.
-                return ItemInteractionResult.SUCCESS;
-            }
-            player.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (id, inventory, p) -> new FoodDispenserMenu(id, inventory, pos),
-                    net.minecraft.network.chat.Component.translatable("container.create_village_transit.food_dispenser")),
-                    buffer -> buffer.writeBlockPos(pos));
+            openMenu(player, pos);
             return ItemInteractionResult.CONSUME;
         }
         if (dispenser.accept(stack)) {
@@ -109,9 +90,29 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
             }
             return ItemInteractionResult.CONSUME;
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        // Reject any other item so vanilla never places blocks / uses the item on the dispenser.
+        return ItemInteractionResult.CONSUME;
     }
 
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                                                  Player player, BlockHitResult hit) {
+        if (level.isClientSide) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        if (!(level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity)) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        openMenu(player, pos);
+        return net.minecraft.world.InteractionResult.CONSUME;
+    }
+
+    private static void openMenu(Player player, BlockPos pos) {
+        player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                (id, inventory, p) -> new FoodDispenserMenu(id, inventory, pos),
+                net.minecraft.network.chat.Component.translatable("container.create_village_transit.food_dispenser")),
+                buffer -> buffer.writeBlockPos(pos));
+    }
     private static void dropContents(Level level, BlockPos pos, FoodDispenserBlockEntity dispenser) {
         for (int i = 0; i < dispenser.items().size(); i++) {
             ItemStack stack = dispenser.removeOne(i);
@@ -155,23 +156,4 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
         return net.minecraft.world.InteractionResult.SUCCESS;
     }
 
-    private void recolor(Level level, BlockPos pos, DyeColor target, FoodDispenserBlockEntity dispenser) {
-        if (!(level instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        net.minecraft.world.level.block.Block newBlock =
-                com.experiencedbutter.villagetransit.registry.ModBlocks.getFoodDispenser(target).get();
-        CompoundTag saved = dispenser.saveWithoutMetadata(serverLevel.registryAccess());
-        BlockState oldState = level.getBlockState(pos);
-        BlockState next = newBlock.defaultBlockState();
-        if (oldState.hasProperty(FACING)) {
-            next = next.setValue(FACING, oldState.getValue(FACING));
-        }
-        level.setBlock(pos, next, 3);
-        if (level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity replaced) {
-            replaced.loadWithComponents(saved, serverLevel.registryAccess());
-            replaced.setChanged();
-            serverLevel.sendBlockUpdated(pos, replaced.getBlockState(), replaced.getBlockState(), 3);
-        }
-    }
 }

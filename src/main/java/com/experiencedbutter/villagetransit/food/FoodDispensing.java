@@ -142,6 +142,9 @@ public final class FoodDispensing {
 
     private static ItemStack extractPackaged(List<IItemHandler> storages) {
         for (IItemHandler handler : storages) {
+            if (!(handler instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+                continue; // packaged food only ever lives in Create item vaults
+            }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
                     ItemStack out = handler.extractItem(slot, 1, false);
@@ -240,6 +243,9 @@ public final class FoodDispensing {
 
     private static boolean placeInStorage(List<IItemHandler> storages, ItemStack stack) {
         for (IItemHandler handler : storages) {
+            if (!(handler instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+                continue; // only Create item vaults may hold packaged food
+            }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 if (handler.insertItem(slot, stack, true).isEmpty()) {
                     handler.insertItem(slot, stack, false);
@@ -258,6 +264,9 @@ public final class FoodDispensing {
         for (var entry : contraption.getStorage().getAllItemStorages().entrySet()) {
             if (entry.getValue() instanceof FoodShelfMountedStorage) {
                 continue;
+            }
+            if (!(entry.getValue() instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+                continue; // only Create item vaults may hold packaged food
             }
             IItemHandler handler = entry.getValue();
             for (int slot = 0; slot < handler.getSlots(); slot++) {

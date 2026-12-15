@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "tag": "c:dyes/orange" },
+    { "tag": "create_village_transit:food_dispensers" }
+  ],
+  "result": { "id": "create_village_transit:orange_food_dispenser", "count": 1 }
+}

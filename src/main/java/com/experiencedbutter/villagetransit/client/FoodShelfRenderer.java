@@ -23,12 +23,12 @@ public class FoodShelfRenderer implements BlockEntityRenderer<FoodShelfBlockEnti
         if (stack.isEmpty()) {
             return;
         }
+        // Reuse Create's own depot item transform so flat items (bread etc.) lie flat on the shelf
+        // exactly like they do on a depot.
         pose.pushPose();
-        pose.translate(0.5D, 0.9D, 0.5D);
-        pose.mulPose(Axis.YP.rotationDegrees(180.0F));
-        pose.scale(0.5F, 0.5F, 0.5F);
-        net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.GROUND,
-                packedLight, packedOverlay, pose, buffers, shelf.getLevel(), 0);
+        pose.translate(0.5D, 0.9375D, 0.5D);
+        com.simibubi.create.content.logistics.depot.DepotRenderer.renderItem(pose, buffers, packedLight, packedOverlay,
+                stack, 0, new java.util.Random(0L), net.minecraft.world.phys.Vec3.atCenterOf(shelf.getBlockPos()), false);
         pose.popPose();
     }
 

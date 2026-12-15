@@ -1,32 +1,41 @@
 package com.experiencedbutter.villagetransit.client;
 
 import com.experiencedbutter.villagetransit.food.FoodDispenserMenu;
+import com.simibubi.create.foundation.gui.AllGuiTextures;
+import com.simibubi.create.foundation.gui.menu.AbstractSimiContainerScreen;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-/** Minimal 18-slot (2-row) dispenser screen (dark panel drawn in code, vanilla slot rendering). */
-public class FoodDispenserScreen extends AbstractContainerScreen<FoodDispenserMenu> {
+/** Food dispenser screen using Create's own postbox/mailbox window (header + background + player inventory). */
+public class FoodDispenserScreen extends AbstractSimiContainerScreen<FoodDispenserMenu> {
 
-    private static final int PANEL = 0xFF2B2B2B;
-    private static final int BORDER = 0xFFD98A1F;
+    private static final int HEADER_TEXT_COLOR = 4013128;
+    private final AllGuiTextures background = AllGuiTextures.FROGPORT_BG;
 
     public FoodDispenserScreen(FoodDispenserMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        this.imageWidth = 220;
-        this.imageHeight = 184;
-        this.titleLabelX = 44;
-        this.titleLabelY = 6;
-        this.inventoryLabelX = 44;
-        this.inventoryLabelY = 92;
+    }
+
+    @Override
+    protected void init() {
+        setWindowSize(background.getWidth(), background.getHeight() + AllGuiTextures.PLAYER_INVENTORY.getHeight());
+        super.init();
+        clearWidgets();
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        int x = leftPos;
-        int y = topPos;
-        graphics.fill(x, y, x + imageWidth, y + imageHeight, PANEL);
-        graphics.renderOutline(x, y, imageWidth, imageHeight, BORDER);
+        int left = getGuiLeft();
+        int top = getGuiTop();
+        AllGuiTextures.POSTBOX_HEADER.render(graphics, left, top - AllGuiTextures.POSTBOX_HEADER.getHeight());
+        background.render(graphics, left, top);
+        // Read-only address field showing the bound target type and coordinates.
+        String target = menu.targetLabel();
+        graphics.drawString(font, target, left + (background.getWidth() - font.width(target)) / 2, top - 11,
+                HEADER_TEXT_COLOR, false);
+        int invLeft = leftPos + 30;
+        int invTop = topPos + 8 + imageHeight - AllGuiTextures.PLAYER_INVENTORY.getHeight();
+        renderPlayerInventory(graphics, invLeft, invTop);
     }
 }

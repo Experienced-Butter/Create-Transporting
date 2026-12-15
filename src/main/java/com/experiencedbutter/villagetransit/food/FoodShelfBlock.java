@@ -75,33 +75,66 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
-        if (level.isClientSide) {
-            return ItemInteractionResult.SUCCESS;
-        }
-        if (!(level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf) || level.isClientSide) {
+        InteractResult result = interact(level, pos, player, stack, hit);
+        if (result == InteractResult.PASS) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
+        return level.isClientSide ? ItemInteractionResult.SUCCESS : ItemInteractionResult.CONSUME;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                               BlockHitResult hit) {
+        InteractResult result = interact(level, pos, player, ItemStack.EMPTY, hit);
+        if (result == InteractResult.PASS) {
+            return InteractionResult.PASS;
+        }
+        return level.isClientSide ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+    }
+
+    private enum InteractResult { CONSUME, PASS }
+
+    /**
+     * Only the top face is a shelf interaction; side/bottom faces behave like a normal block, and sneaking on
+     * the top face lets vanilla place blocks above the shelf (like Create's depot).
+     */
+    private InteractResult interact(Level level, BlockPos pos, Player player, ItemStack stack, BlockHitResult hit) {
+        if (hit.getDirection() != net.minecraft.core.Direction.UP) {
+            return InteractResult.PASS;
+        }
+        if (player.isShiftKeyDown()) {
+            return InteractResult.PASS;
+        }
+        if (level.isClientSide) {
+            return InteractResult.CONSUME;
+        }
+        if (!(level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf)) {
+            return InteractResult.PASS;
+        }
+        boolean emptyHand = stack.isEmpty();
+        boolean supported = !emptyHand && FoodRegistry.isSupportedFood(stack);
+        if (!emptyHand && !supported) {
+            // non-food item on the shelf's top face: refuse instead of letting vanilla place a block above
+            return InteractResult.CONSUME;
+        }
+        boolean onVehicle = shelf.structureId() != null;
         ItemStack held = shelf.held();
-        if (!held.isEmpty()) {
-            if (player.isShiftKeyDown() && stack.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(held.copy());
-                com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf take: "
-                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()));
-                shelf.setHeld(ItemStack.EMPTY);
-                if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
-                    com.experiencedbutter.villagetransit.food.FoodDispensing.refillStructureShelf(
-                            serverLevel, shelf.structureId(), shelf);
+        if (onVehicle) {
+            if (emptyHand) {
+                if (held.isEmpty()) {
+                    return InteractResult.CONSUME;
                 }
-                return ItemInteractionResult.CONSUME;
-            }
-            // Eating from the shelf is a vehicle feature; in the world the shelf behaves like a plain depot.
-            boolean onVehicle = shelf.structureId() != null || !(level instanceof net.minecraft.server.level.ServerLevel);
-            FoodProfile profile = onVehicle && hit.getDirection() == net.minecraft.core.Direction.UP
-                    ? FoodRegistry.profile(held) : null;
-            if (profile != null && FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
+                FoodProfile profile = FoodRegistry.profile(held);
+                if (profile == null) {
+                    return InteractResult.CONSUME;
+                }
+                if (!FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
+                    player.displayClientMessage(Component.translatable("message.create_village_transit.food_full"), true);
+                    return InteractResult.CONSUME;
+                }
                 FoodEating.eat(player, profile, held);
                 com.experiencedbutter.villagetransit.util.CateringLog.conversion("player eat: "
-                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()) + " (shelf)");
+                        + itemId(held) + " (shelf)");
                 ItemStack container = FoodEating.containerOf(profile);
                 if (!container.isEmpty()) {
                     boolean stored = false;
@@ -114,27 +147,46 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
                 }
                 shelf.setHeld(ItemStack.EMPTY);
                 if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
-                    com.experiencedbutter.villagetransit.food.FoodDispensing.refillStructureShelf(
-                            serverLevel, shelf.structureId(), shelf);
+                    FoodDispensing.refillStructureShelf(serverLevel, shelf.structureId(), shelf);
                 }
-                return ItemInteractionResult.CONSUME;
+                return InteractResult.CONSUME;
             }
-            if (onVehicle) {
-                player.displayClientMessage(Component.translatable("message.create_village_transit.food_full"), true);
-                return ItemInteractionResult.CONSUME;
+            // holding a supported food on a structure shelf: place only when empty
+            if (!held.isEmpty()) {
+                return InteractResult.CONSUME;
             }
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            placeFood(level, pos, shelf, player, stack);
+            return InteractResult.CONSUME;
         }
-        if (FoodRegistry.isSupportedFood(stack)) {
-            ItemStack placed = stack.copyWithCount(1);
-            com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf put: "
-                    + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(placed.getItem()));
-            shelf.setHeld(placed);
-            if (!player.getAbilities().instabuild) {
-                stack.shrink(1);
+        // World shelf (depot behaviour): top-face click takes the existing portion back first, then places from hand.
+        if (emptyHand) {
+            if (!held.isEmpty()) {
+                player.getInventory().placeItemBackInInventory(held.copy());
+                com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf take: " + itemId(held));
+                shelf.setHeld(ItemStack.EMPTY);
             }
-            return ItemInteractionResult.CONSUME;
+            return InteractResult.CONSUME;
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!held.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(held.copy());
+            com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf take: " + itemId(held));
+            shelf.setHeld(ItemStack.EMPTY);
+        }
+        placeFood(level, pos, shelf, player, stack);
+        return InteractResult.CONSUME;
+    }
+
+    private static void placeFood(Level level, BlockPos pos, FoodShelfBlockEntity shelf, Player player, ItemStack stack) {
+        ItemStack placed = stack.copyWithCount(1);
+        com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf put: " + itemId(placed));
+        shelf.setHeld(placed);
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+    }
+
+    private static String itemId(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? "-"
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 }

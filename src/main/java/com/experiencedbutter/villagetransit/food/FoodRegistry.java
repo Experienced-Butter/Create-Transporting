@@ -48,6 +48,10 @@ public final class FoodRegistry {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
+        // Packaged food only exists inside Create item vaults; it is never edible/placeable/dispensable.
+        if (Packaging.isPackaged(stack)) {
+            return null;
+        }
         return CACHE.computeIfAbsent(stack.getItem(), FoodRegistry::build).orElse(null);
     }
 

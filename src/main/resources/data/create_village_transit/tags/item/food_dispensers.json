@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "create_village_transit:white_food_dispenser",
+    "create_village_transit:orange_food_dispenser",
+    "create_village_transit:magenta_food_dispenser",
+    "create_village_transit:light_blue_food_dispenser",
+    "create_village_transit:yellow_food_dispenser",
+    "create_village_transit:lime_food_dispenser",
+    "create_village_transit:pink_food_dispenser",
+    "create_village_transit:gray_food_dispenser",
+    "create_village_transit:light_gray_food_dispenser",
+    "create_village_transit:cyan_food_dispenser",
+    "create_village_transit:purple_food_dispenser",
+    "create_village_transit:blue_food_dispenser",
+    "create_village_transit:brown_food_dispenser",
+    "create_village_transit:green_food_dispenser",
+    "create_village_transit:red_food_dispenser",
+    "create_village_transit:black_food_dispenser"
+  ]
+}

@@ -376,6 +376,9 @@ public final class VTConfig {
                     com.experiencedbutter.villagetransit.food.CateringBalance.defaultEffectWeightEntries(),
                     () -> "minecraft:regeneration=4.0", o -> o instanceof String);
 
+    private static final ModConfigSpec.IntValue CATERING_DISPENSER_BIND_RANGE = B
+            .comment("Catering: maximum distance (blocks) between a train station/docking connector target and the food dispenser placed for it.")
+            .defineInRange("catering.dispenserBindRange", 5, 1, 64);
     // ------------------------------------------------------------------ debug (catering records)
     private static final ModConfigSpec.BooleanValue DEBUG_LOG_CATERING_FEEDING = B
             .comment("Debug: log every traveller feeding (seat, food, value, credited).")
@@ -461,6 +464,13 @@ public final class VTConfig {
         return merged;
     }
 
+    public static int cateringDispenserBindRange() {
+        try {
+            return CATERING_DISPENSER_BIND_RANGE.get();
+        } catch (Throwable ignored) {
+            return 5;
+        }
+    }
     public static java.util.List<? extends String> alcoholWords() {
         try {
             return CATERING_ALCOHOL_WORDS.get();

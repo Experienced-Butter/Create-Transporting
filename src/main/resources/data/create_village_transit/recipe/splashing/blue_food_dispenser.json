@@ -1,0 +1,9 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    { "item": "create_village_transit:blue_food_dispenser" }
+  ],
+  "results": [
+    { "id": "create_village_transit:white_food_dispenser" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "tag": "c:dyes/pink" },
+    { "tag": "create_village_transit:food_dispensers" }
+  ],
+  "result": { "id": "create_village_transit:pink_food_dispenser", "count": 1 }
+}

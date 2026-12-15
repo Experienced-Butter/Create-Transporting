@@ -4,6 +4,17 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### v0.3 beta rework: textures, depot-like shelves, Create mailbox GUI & target binding
+- Recolor build task now converts Create's palette-indexed depot_top to truecolour before editing; the shelf top frames are actually orange now. Postbox textures use UV/region masks: top/side/back hoops and flag pole turn orange, the small top centre square and the red flag pixels stay untouched (16 colours + closed faces, body colours preserved).
+- Food shelf items reuse `DepotRenderer.renderItem`, so flat foods (bread etc.) lie flat on the shelf like on a depot.
+- Shelf interaction: only the top face is a shelf interaction; side/bottom faces behave like a normal block (vanilla placement/use). Top face: empty-hand right-click takes the food back (Create depot behaviour), holding supported food places a portion after taking the existing one; non-food items are refused instead of letting vanilla place a block above; sneak + right-click top face keeps vanilla block placement. Same rules on train shelves.
+- Food dispenser GUI now uses Create's own postbox window (`FROGPORT_BG`, `POSTBOX_HEADER`, `PLAYER_INVENTORY`), Create's 18-slot coordinates (2×9 at 27,9; player inventory at 38,108) and a read-only address field showing the bound target type and coordinates.
+- Food dispenser interaction: empty hand opens the GUI, supported food is stored, any other item is refused (no more accidental block placement above); sneak + block item keeps vanilla placement; right-click dye/water recolouring removed.
+- New binding flow mirroring Create's postbox: hit a connected Create train station or docking connector with the dispenser item to select/update the target (HUD hint + target/placement outlines + connection line, all using Create's Outliner/animation); then right-click a block surface to place the dispenser, or sneak + right-click to place it against the station/connector. A placement without a selected target (or out of range / target gone) is cancelled with a status hint. Range configurable via `catering.dispenserBindRange` (default 5). Old dispenser binding code (village-station based, sneak selection, old binding payload/NBT migration) removed.
+- Item tag `create_village_transit:food_dispensers` + 16 dye recolour recipes (`c:dyes/*` + tag) + 15 Create `create:splashing` recipes (coloured dispenser → white dispenser).
+- Packaged food hardening (option A): packaged food is refused by `FoodRegistry` everywhere (edible/placeable/feedable/dispensable only after unsealing); dispensing/refilling/extraction only touch Create item vaults; extraction through `ItemStackHandler#extractItem`, Create mounted storage wrappers (`WrapperMountedItemStorage`) or drops (`Containers.dropItemStack`) always unseals to the normal item.
+
+
 ### Fixes: 1.21.1 saturation semantics & recipe-complexity noise (0.3.0-beta update)
 - Fixed eating: in 1.21.1 FoodProperties.saturation is already the saturation points (bread = 6.0); eating from a shelf now adds nutrition first and then that saturation directly (same clamp as vanilla) instead of passing it as a modifier to FoodData.eat(int, float) (which multiplied it again).
 - Fixed meal fill calculation: fill = nutrition + saturation points (no extra x2), so bread is 5 + 6 = 11 instead of 65.

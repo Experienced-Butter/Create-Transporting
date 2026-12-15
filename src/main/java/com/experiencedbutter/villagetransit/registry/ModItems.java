@@ -50,11 +50,15 @@ public final class ModItems {
         return PASSENGER_SEATS;
     }
 
-    public static final Map<DyeColor, DeferredItem<BlockItem>> FOOD_DISPENSER_ITEMS = new EnumMap<>(DyeColor.class);
+    public static final Map<DyeColor, DeferredItem<com.experiencedbutter.villagetransit.food.FoodDispenserItem>> FOOD_DISPENSER_ITEMS =
+            new EnumMap<>(DyeColor.class);
     static {
         for (DyeColor color : DyeColor.values()) {
-            FOOD_DISPENSER_ITEMS.put(color, ITEMS.registerSimpleBlockItem(
-                    color.name().toLowerCase(Locale.ROOT) + "_food_dispenser", ModBlocks.FOOD_DISPENSERS.get(color)));
+            FOOD_DISPENSER_ITEMS.put(color, ITEMS.register(
+                    color.name().toLowerCase(Locale.ROOT) + "_food_dispenser",
+                    () -> new com.experiencedbutter.villagetransit.food.FoodDispenserItem(
+                            ModBlocks.FOOD_DISPENSERS.get(color).get(),
+                            new net.minecraft.world.item.Item.Properties())));
         }
     }
 

@@ -3,64 +3,122 @@ package com.experiencedbutter.villagetransit.food;
 import com.experiencedbutter.villagetransit.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/** 18-slot (2-row) container menu of the food dispenser (server uses the block entity, client a mirrored simple container). */
+/** 18-slot (2-row) container menu of the food dispenser, laid out like Create's postbox menu. */
 public class FoodDispenserMenu extends AbstractContainerMenu {
 
     public static final int SLOTS = FoodDispenserBlockEntity.SLOTS;
 
     private final BlockPos pos;
+    private final ContainerData targetData;
 
-    public FoodDispenserMenu(int containerId, Inventory inventory, BlockPos pos, Container container) {
+    public FoodDispenserMenu(int containerId, Inventory inventory, BlockPos pos, Container container,
+                             FoodDispenserBlockEntity serverBe) {
         super(ModMenus.FOOD_DISPENSER.get(), containerId);
         this.pos = pos;
-        for (int i = 0; i < SLOTS; i++) {
-            int row = i / 9;
-            int col = i % 9;
-            addSlot(new Slot(container, i, 8 + col * 18 + 36, 20 + row * 18) {
-                @Override
-                public boolean mayPlace(ItemStack stack) {
-                    return FoodRegistry.isSupportedFood(stack) && !Packaging.isPackaged(stack);
-                }
+        // Create's PackagePortMenu: container 2x9 at (27, 9); player inventory via addPlayerSlots(38, 108).
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(container, col + row * 9, 27 + col * 18, 9 + row * 18) {
+                    @Override
+                    public boolean mayPlace(ItemStack stack) {
+                        return FoodRegistry.isSupportedFood(stack) && !Packaging.isPackaged(stack);
+                    }
 
-                @Override
-                public int getMaxStackSize() {
-                    return 1;
-                }
-            });
+                    @Override
+                    public int getMaxStackSize() {
+                        return 1;
+                    }
+                });
+            }
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18 + 36, 102 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, 38 + col * 18, 108 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 8 + col * 18 + 36, 160));
+            addSlot(new Slot(inventory, col, 38 + col * 18, 166));
         }
+        final int[] clientValues = new int[4];
+        this.targetData = new ContainerData() {
+            @Override
+            public int get(int index) {
+                if (serverBe != null) {
+                    return switch (index) {
+                        case 0 -> serverBe.targetType();
+                        case 1 -> serverBe.targetPos().getX();
+                        case 2 -> serverBe.targetPos().getY();
+                        case 3 -> serverBe.targetPos().getZ();
+                        default -> 0;
+                    };
+                }
+                return index >= 0 && index < clientValues.length ? clientValues[index] : 0;
+            }
+
+            @Override
+            public void set(int index, int value) {
+                if (index >= 0 && index < clientValues.length) {
+                    clientValues[index] = value;
+                }
+            }
+
+            @Override
+            public int getCount() {
+                return 4;
+            }
+        };
+        addDataSlots(targetData);
     }
 
     /** Server-side constructor (used when the block opens the menu). */
     public FoodDispenserMenu(int containerId, Inventory inventory, BlockPos pos) {
         this(containerId, inventory, pos,
                 inventory.player.level().getBlockEntity(pos) instanceof FoodDispenserBlockEntity be
-                        ? be : new SimpleContainer(SLOTS));
+                        ? be : new SimpleContainer(SLOTS),
+                inventory.player.level().getBlockEntity(pos) instanceof FoodDispenserBlockEntity be ? be : null);
     }
 
     /** Network factory used on the client. */
     public static FoodDispenserMenu create(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         BlockPos pos = buffer.readBlockPos();
-        return new FoodDispenserMenu(containerId, inventory, pos, new SimpleContainer(SLOTS));
+        return new FoodDispenserMenu(containerId, inventory, pos, new SimpleContainer(SLOTS), null);
     }
 
     public BlockPos pos() {
         return pos;
+    }
+
+    public int targetType() {
+        return targetData.get(0);
+    }
+
+    public BlockPos targetPos() {
+        return new BlockPos(targetData.get(1), targetData.get(2), targetData.get(3));
+    }
+
+    /** Read-only address field text: bound target type + coordinates (or "Not bound"). */
+    public String targetLabel() {
+        BlockPos target = targetPos();
+        int type = targetType();
+        if (type == FoodDispenserBlockEntity.TARGET_STATION) {
+            return Component.translatable("gui.create_village_transit.dispenser_target_station",
+                    target.getX(), target.getY(), target.getZ()).getString();
+        }
+        if (type == FoodDispenserBlockEntity.TARGET_CONNECTOR) {
+            return Component.translatable("gui.create_village_transit.dispenser_target_connector",
+                    target.getX(), target.getY(), target.getZ()).getString();
+        }
+        return Component.translatable("gui.create_village_transit.dispenser_target_none").getString();
     }
 
     @Override

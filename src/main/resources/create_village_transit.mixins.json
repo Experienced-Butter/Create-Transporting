@@ -6,7 +6,8 @@
   "mixins": [
     "AbstractContraptionEntityMixin",
     "ItemStackHandlerMixin",
-    "ContainersMixin"
+    "ContainersMixin",
+    "WrapperMountedItemStorageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

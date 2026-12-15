@@ -31,7 +31,8 @@ public final class ModNetwork {
         registrar.playToServer(StationActionPayload.TYPE, StationActionPayload.STREAM_CODEC, ModNetwork::handleAction);
         registrar.playToClient(LampDataPayload.TYPE, LampDataPayload.STREAM_CODEC, ModNetwork::handleLampData);
         registrar.playToServer(LampBindPayload.TYPE, LampBindPayload.STREAM_CODEC, ModNetwork::handleLampBind);
-        registrar.playToServer(DispenserBindPayload.TYPE, DispenserBindPayload.STREAM_CODEC, ModNetwork::handleDispenserBind);
+        registrar.playToClient(DispenserTargetRequestPayload.TYPE, DispenserTargetRequestPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetRequest);
+        registrar.playToServer(DispenserTargetApplyPayload.TYPE, DispenserTargetApplyPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetApply);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -123,42 +124,42 @@ public final class ModNetwork {
         });
     }
 
-    private static void handleDispenserBind(DispenserBindPayload payload, IPayloadContext context) {
+    private static void handleDispenserTargetRequest(DispenserTargetRequestPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> com.experiencedbutter.villagetransit.client.FoodDispenserTargeting
+                .flushSettings(payload.placedPos()));
+    }
+
+    private static void handleDispenserTargetApply(DispenserTargetApplyPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
             ServerLevel level = player.serverLevel();
-            if (player.distanceToSqr(payload.dispenserPos().getX() + 0.5, payload.dispenserPos().getY() + 0.5,
-                    payload.dispenserPos().getZ() + 0.5) > 4096) {
+            BlockPos dispenserPos = payload.dispenserPos();
+            BlockPos targetPos = payload.targetPos();
+            if (player.distanceToSqr(dispenserPos.getX() + 0.5, dispenserPos.getY() + 0.5,
+                    dispenserPos.getZ() + 0.5) > 4096.0) {
                 return;
             }
-            if (!(level.getBlockEntity(payload.dispenserPos())
+            if (!(level.getBlockEntity(dispenserPos)
                     instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity dispenser)) {
                 return;
             }
-            BlockPos target = payload.targetPos();
-            int type;
-            if (level.getBlockState(target).getBlock()
-                    instanceof com.experiencedbutter.villagetransit.village.VillageStationBlock) {
-                type = com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_STATION;
-            } else if (com.experiencedbutter.villagetransit.aviation.DockBridge
-                    .isConnector(level.getBlockEntity(target))) {
-                type = com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_CONNECTOR;
-            } else {
-                type = com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE;
-            }
-            if (type == com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE) {
-                player.displayClientMessage(net.minecraft.network.chat.Component
-                        .translatable("message.create_village_transit.dispenser_bind_failed"), true);
+            int type = payload.targetType();
+            if (type == com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE
+                    || com.experiencedbutter.villagetransit.food.DispenserTargets.classify(level, targetPos) != type) {
                 return;
             }
-            dispenser.setTarget(level, type, target);
+            double range = com.experiencedbutter.villagetransit.config.VTConfig.cateringDispenserBindRange() + 2.0;
+            if (!net.minecraft.world.phys.Vec3.atCenterOf(targetPos).closerThan(
+                    net.minecraft.world.phys.Vec3.atBottomCenterOf(dispenserPos), range)) {
+                return;
+            }
+            dispenser.setTarget(level, type, targetPos);
             player.displayClientMessage(net.minecraft.network.chat.Component
                     .translatable("message.create_village_transit.bind_success"), true);
         });
     }
-
     public static void sendLampData(ServerPlayer player, ServerLevel level, BlockPos lampPos) {
         var data = VillageTransitData.get(level.getServer());
         var lamp = data.getLamp(GlobalPos.of(level.dimension(), lampPos));
