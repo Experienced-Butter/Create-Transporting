@@ -42,6 +42,8 @@ public final class FoodComplexity {
     private static final class Index {
         final Settings settings;
         final Map<Item, List<RecipeHolder<?>>> byResult = new HashMap<>();
+        /** Recipes producing non-food block items (storage blocks, wood, feast blocks); not used as ingredient recipes. */
+        final Map<Item, List<RecipeHolder<?>>> blockByResult = new HashMap<>();
         final Map<Item, Double> complexity = new HashMap<>();
 
         Index(Settings settings) {
@@ -112,7 +114,17 @@ public final class FoodComplexity {
                     if (result.isEmpty()) {
                         continue;
                     }
-                    created.byResult.computeIfAbsent(result.getItem(), key -> new ArrayList<>()).add(holder);
+                    try {
+                        // ignore storage-unpacking recipes (hay block -> 9 wheat, log -> 4 planks, ...): raw materials
+                        // must not inherit complexity from their compressed block form
+                        if (holder.value().getIngredients().size() == 1 && result.getCount() > 1) {
+                            continue;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    boolean plainBlock = result.getItem() instanceof BlockItem && FoodRegistry.profile(result) == null;
+                    (plainBlock ? created.blockByResult : created.byResult)
+                            .computeIfAbsent(result.getItem(), key -> new ArrayList<>()).add(holder);
                 } catch (Throwable ignored) {
                 }
             }
@@ -123,7 +135,8 @@ public final class FoodComplexity {
 
     private static double scoreItem(Item item, Index index, int depth, Set<Item> visiting) {
         Settings settings = index.settings;
-        List<RecipeHolder<?>> recipes = index.byResult.get(item);
+        boolean plainBlock = item instanceof BlockItem && FoodRegistry.profile(new ItemStack(item)) == null;
+        List<RecipeHolder<?>> recipes = (plainBlock ? index.blockByResult : index.byResult).get(item);
         if (recipes == null || recipes.isEmpty() || depth >= Math.max(1, settings.maxDepth())
                 || !visiting.add(item)) {
             return 0.0;

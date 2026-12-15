@@ -19,8 +19,8 @@ class CateringBalanceTest {
 
     @Test
     void fillUsesNutritionPlusRestoredSaturation() {
-        // bread: 5 nutrition, saturation modifier 0.6 -> restored 5*0.6*2 = 6 -> fill 11
-        CateringBalance.Breakdown b = CateringBalance.evaluate(food(5, 0.6F, 0.0), CFG);
+        // bread: 5 nutrition, 6 saturation points -> fill 11
+        CateringBalance.Breakdown b = CateringBalance.evaluate(food(5, 6.0F, 0.0), CFG);
         assertEquals(11.0, b.fill(), 1e-6);
         assertEquals(11.0, b.fillValue(), 1e-6);
         assertEquals(11, b.finalValue());
@@ -28,8 +28,8 @@ class CateringBalanceTest {
 
     @Test
     void fillIsCappedSoPlainHighHungerFoodCannotDominate() {
-        // 12 nutrition, 1.0 modifier -> fill 36, capped at 24
-        CateringBalance.Breakdown b = CateringBalance.evaluate(food(12, 1.0F, 0.0), CFG);
+        // 12 nutrition, 24 saturation -> fill 36, capped at 24
+        CateringBalance.Breakdown b = CateringBalance.evaluate(food(12, 24.0F, 0.0), CFG);
         assertEquals(36.0, b.fill(), 1e-6);
         assertEquals(24.0, b.fillValue(), 1e-6);
         assertEquals(24, b.finalValue());
@@ -37,7 +37,7 @@ class CateringBalanceTest {
 
     @Test
     void complexityMultipliesOnlyFillNotEffects() {
-        CateringBalance.MealInput input = new CateringBalance.MealInput(5, 0.6F,
+        CateringBalance.MealInput input = new CateringBalance.MealInput(5, 6.0F,
                 List.of(new FoodEffect("minecraft:regeneration", 600, 0, 1.0F)), 2.0, 1, false);
         CateringBalance.Breakdown b = CateringBalance.evaluate(input, CFG);
         assertEquals(1.30, b.complexityMultiplier(), 1e-9);
@@ -75,7 +75,7 @@ class CateringBalanceTest {
 
     @Test
     void harmfulEffectsReduceButNeverBelowZeroForFood() {
-        CateringBalance.MealInput input = new CateringBalance.MealInput(2, 0.1F,
+        CateringBalance.MealInput input = new CateringBalance.MealInput(2, 0.4F,
                 List.of(new FoodEffect("minecraft:poison", 20 * 120, 1, 1.0F)), 0.0, 1, false);
         CateringBalance.Breakdown b = CateringBalance.evaluate(input, CFG);
         assertTrue(b.effectValue() < 0);
@@ -84,7 +84,7 @@ class CateringBalanceTest {
 
     @Test
     void effectSumIsClampedToTotalCap() {
-        CateringBalance.MealInput input = new CateringBalance.MealInput(5, 0.6F, List.of(
+        CateringBalance.MealInput input = new CateringBalance.MealInput(5, 6.0F, List.of(
                 new FoodEffect("minecraft:regeneration", 20 * 600, 3, 1.0F),
                 new FoodEffect("minecraft:strength", 20 * 600, 3, 1.0F)), 0.0, 1, false);
         CateringBalance.Breakdown b = CateringBalance.evaluate(input, CFG);
@@ -104,7 +104,7 @@ class CateringBalanceTest {
 
     @Test
     void alcoholQualityMultipliesFill() {
-        CateringBalance.MealInput input = new CateringBalance.MealInput(4, 0.3F, List.of(), 0.0, 3, true);
+        CateringBalance.MealInput input = new CateringBalance.MealInput(4, 2.4F, List.of(), 0.0, 3, true);
         CateringBalance.Breakdown b = CateringBalance.evaluate(input, CFG);
         assertEquals(1.5, b.qualityMultiplier(), 1e-9); // 1 + 0.25*(3-1)
         // fill = 4 + 4*0.3*2 = 6.4 -> *1.5 = 9.6, below floor 24 -> floored to 24
@@ -113,26 +113,26 @@ class CateringBalanceTest {
 
     @Test
     void alcoholNeverDropsBelowFloorEvenWithBadEffects() {
-        CateringBalance.MealInput input = new CateringBalance.MealInput(4, 0.3F, List.of(
+        CateringBalance.MealInput input = new CateringBalance.MealInput(4, 2.4F, List.of(
                 new FoodEffect("minecraft:poison", 20 * 120, 1, 1.0F),
                 new FoodEffect("minecraft:blindness", 20 * 60, 0, 1.0F)), 0.0, 1, true);
         CateringBalance.Breakdown b = CateringBalance.evaluate(input, CFG);
         assertTrue(b.effectValue() < 0);
         assertEquals(24, b.finalValue()); // floor
         // plain sandwich-like food without effects is 24 at most, so alcohol is never below a plain food
-        assertTrue(b.finalValue() >= CateringBalance.evaluate(food(10, 0.7F, 0.0), CFG).finalValue());
+        assertTrue(b.finalValue() >= CateringBalance.evaluate(food(10, 14.0F, 0.0), CFG).finalValue());
     }
 
     @Test
     void nonAlcoholIsNotFloored() {
-        CateringBalance.MealInput input = new CateringBalance.MealInput(2, 0.1F,
+        CateringBalance.MealInput input = new CateringBalance.MealInput(2, 0.4F,
                 List.of(new FoodEffect("minecraft:poison", 20 * 120, 1, 1.0F)), 0.0, 1, false);
         assertTrue(CateringBalance.evaluate(input, CFG).finalValue() < 24);
     }
 
     @Test
     void goodAlcoholExceedsFloorThroughQualityAndEffects() {
-        CateringBalance.MealInput input = new CateringBalance.MealInput(6, 0.6F,
+        CateringBalance.MealInput input = new CateringBalance.MealInput(6, 7.2F,
                 List.of(new FoodEffect("minecraft:regeneration", 20 * 60, 0, 1.0F)), 1.0, 4, true);
         CateringBalance.Breakdown b = CateringBalance.evaluate(input, CFG);
         // fill = 6 + 7.2 = 13.2 * complexity 1.15 * quality 1.75 = 26.565 + regen 8
@@ -144,7 +144,7 @@ class CateringBalanceTest {
     void finalValueRespectsAbsoluteCap() {
         CateringBalance.Settings small = new CateringBalance.Settings(
                 10.0, 24.0, 30.0, 240.0, 20.0, 5.0, 4.0, 1.0, 4, 24.0, 60, 2.0);
-        CateringBalance.MealInput input = new CateringBalance.MealInput(12, 1.0F,
+        CateringBalance.MealInput input = new CateringBalance.MealInput(12, 24.0F,
                 List.of(new FoodEffect("minecraft:regeneration", 20 * 300, 2, 1.0F)), 4.0, 4, true);
         assertEquals(60, CateringBalance.evaluate(input, small).finalValue());
     }

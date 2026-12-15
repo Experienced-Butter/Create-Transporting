@@ -10,7 +10,7 @@ import java.util.List;
  *
  * @param itemId            the portion item's registry id
  * @param nutrition         hunger points restored
- * @param saturation        saturation modifier (the raw FoodProperties value, not the final saturation)
+ * @param saturation        saturation points restored (1.21.1 FoodProperties.saturation is already the total saturation, e.g. bread = 6.0, not a modifier)
  * @param canAlwaysEat      edible with a full hunger bar
  * @param drink             true for potion-like/drink items (consumption sound/animation hint)
  * @param effects           effect entries applied on consumption

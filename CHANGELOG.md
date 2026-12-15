@@ -4,6 +4,11 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Fixes: 1.21.1 saturation semantics & recipe-complexity noise (0.3.0-beta update)
+- Fixed eating: in 1.21.1 FoodProperties.saturation is already the saturation points (bread = 6.0); eating from a shelf now adds nutrition first and then that saturation directly (same clamp as vanilla) instead of passing it as a modifier to FoodData.eat(int, float) (which multiplied it again).
+- Fixed meal fill calculation: fill = nutrition + saturation points (no extra x2), so bread is 5 + 6 = 11 instead of 65.
+- Recipe complexity ignores storage-unpacking recipes (hay block -> 9 wheat, log -> planks) and plain storage-block recipes are not used as ingredient recipes, so raw ingredients no longer inflate cooked foods.
+
 ### Fixes: postbox-sized dispenser storage & log defaults (0.3.0-beta update)
 - Food dispenser storage is now 18 slots (same capacity as Create's postbox) instead of 9; the GUI shows 2 rows of 9 slots.
 - debug.separateCateringLogFile now defaults to false: enabled catering records go to latest.log. Set it to true to write them to the separate file (debug.cateringLogFileName) instead — records are then no longer duplicated into latest.log.

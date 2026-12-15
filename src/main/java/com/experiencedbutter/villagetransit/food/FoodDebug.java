@@ -27,7 +27,7 @@ public final class FoodDebug {
                 profile.saturation(), profile.effects(), complexity, tier, alcohol);
         CateringBalance.Breakdown b = CateringBalance.evaluate(input, cfg, VTConfig.cateringEffectOverrides());
         return String.format(
-                "foodscore: %s | nutrition=%d satMod=%.2f fill=%.1f fillValue=%.1f effects=%.1f (%d) "
+                "foodscore: %s | nutrition=%d saturation=%.1f fill=%.1f fillValue=%.1f effects=%.1f (%d) "
                         + "complexity=%.2f x%.2f alcohol=%s qualityTier=%d x%.2f raw=%.1f value=%d",
                 profile.itemId(), profile.nutrition(), profile.saturation(), b.fill(), b.fillValue(),
                 b.effectValue(), profile.effects().size(), complexity, b.complexityMultiplier(),

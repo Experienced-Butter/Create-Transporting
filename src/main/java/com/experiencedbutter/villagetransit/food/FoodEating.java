@@ -20,7 +20,14 @@ public final class FoodEating {
     }
 
     public static void eat(Player player, FoodProfile profile, ItemStack stack) {
-        player.getFoodData().eat(profile.nutrition(), profile.saturation());
+        // 1.21.1: FoodData.eat(int, float) expects a saturation *modifier*; FoodProperties.saturation is the
+        // saturation points already, so add nutrition first and then the saturation directly (same clamp as vanilla).
+        player.getFoodData().eat(profile.nutrition(), 0.0F);
+        if (profile.saturation() > 0.0F) {
+            player.getFoodData().setSaturation(Math.min(
+                    player.getFoodData().getSaturationLevel() + profile.saturation(),
+                    (float) player.getFoodData().getFoodLevel()));
+        }
         String adapter = profile.effectAdapter();
         if ("honey".equals(adapter)) {
             player.removeEffect(net.minecraft.world.effect.MobEffects.POISON);

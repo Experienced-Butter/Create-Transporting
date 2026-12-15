@@ -19,7 +19,8 @@ public final class CateringBalance {
                            double alcoholFloor, int maxMealValue, double qualityMaxMultiplier) {
     }
 
-    public record MealInput(int nutrition, float saturationModifier, List<FoodEffect> effects,
+    /** saturation = saturation points restored (FoodProperties.saturation in 1.21.1, e.g. bread = 6.0). */
+    public record MealInput(int nutrition, float saturation, List<FoodEffect> effects,
                             double complexity, int qualityTier, boolean alcohol) {
     }
 
@@ -76,8 +77,7 @@ public final class CateringBalance {
     }
 
     public static Breakdown evaluate(MealInput input, Settings cfg, Map<String, Double> overrides) {
-        double satActual = input.nutrition() * input.saturationModifier() * 2.0;
-        double fill = Math.max(0.0, input.nutrition() + satActual);
+        double fill = Math.max(0.0, input.nutrition() + input.saturation());
         double fillValue = Math.min(cfg.fillCap(), fill * cfg.fillUnit());
 
         double effectSum = 0.0;
