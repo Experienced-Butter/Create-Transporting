@@ -52,7 +52,7 @@ public abstract class AbstractContraptionEntityMixin {
         }
         StructureTemplate.StructureBlockInfo info = contraption.getBlocks().get(localPos);
         if (info != null && info.state().getBlock() instanceof com.experiencedbutter.villagetransit.food.FoodShelfBlock) {
-            foodShelfInteraction(player, carriage, localPos, hand, cir);
+            foodShelfInteraction(player, carriage, localPos, side, hand, cir);
             return;
         }
         if (info == null || !(info.state().getBlock() instanceof PassengerSeatBlock)) {
@@ -101,7 +101,7 @@ public abstract class AbstractContraptionEntityMixin {
 
     /** Food shelf on a train: food lives in the train manifest (contraption block entities are not ticked). */
     private void foodShelfInteraction(Player player, CarriageContraptionEntity carriage, BlockPos localPos,
-                                      InteractionHand hand, CallbackInfoReturnable<Boolean> cir) {
+                                      Direction side, InteractionHand hand, CallbackInfoReturnable<Boolean> cir) {
         if (!(carriage.level() instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -109,7 +109,7 @@ public abstract class AbstractContraptionEntityMixin {
         TrainManifest manifest = data.peekManifest(carriage.trainId);
         TrainManifest.SeatKey key = new TrainManifest.SeatKey(carriage.carriageIndex, localPos.immutable());
         ItemStack food = manifest == null ? null : manifest.shelves().get(key);
-        if (food != null && !food.isEmpty()) {
+        if (food != null && !food.isEmpty() && side == Direction.UP) {
             com.experiencedbutter.villagetransit.food.FoodProfile profile =
                     com.experiencedbutter.villagetransit.food.FoodRegistry.profile(food);
             if (profile != null && com.experiencedbutter.villagetransit.food.FoodRules.canEat(

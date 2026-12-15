@@ -90,7 +90,8 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
             }
             // Eating from the shelf is a vehicle feature; in the world the shelf behaves like a plain depot.
             boolean onVehicle = shelf.structureId() != null || !(level instanceof net.minecraft.server.level.ServerLevel);
-            FoodProfile profile = onVehicle ? FoodRegistry.profile(held) : null;
+            FoodProfile profile = onVehicle && hit.getDirection() == net.minecraft.core.Direction.UP
+                    ? FoodRegistry.profile(held) : null;
             if (profile != null && FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
                 FoodEating.eat(player, profile, held);
                 ItemStack container = FoodEating.containerOf(profile);
