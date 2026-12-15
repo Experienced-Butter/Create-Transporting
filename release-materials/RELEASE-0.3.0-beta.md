@@ -37,7 +37,7 @@
 
 ## Notes / known limitations (beta)
 - Tested: dedicated server smoke test (boots, recipes parse, mixins load, blocks place/update/save), client smoke test (joins, blocks load/render without missing assets).
-- Not yet: automated in-game click-through of eating/GUI; fluid rendering of shelf contents on moving trains (interaction works via the manifest, the item is not drawn on the contraption); Kaleidoscope placeable dishes use the generic food-component path.
+- Food shelf contents on trains are held as Create mounted storages (FoodShelfMountedStorage), synced to clients the same way Create's depot does, so the shelf renders its food on moving trains and its contents persist in the contraption NBT. Not yet: automated in-game click-through of eating/GUI and an automated assembled-train visual check; Kaleidoscope placeable dishes use the generic food-component path.
 - `DataVersion` raised to 2 (all additions are backward compatible).
 
 ## Requirements
