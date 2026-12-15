@@ -86,6 +86,20 @@ public class FoodShelfBlockEntity extends BlockEntity {
         setChanged();
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            // Explicit sync: the vanilla block-update path does not reliably broadcast block entity data
+            // when only the held item changes (notably when it becomes empty), which left the client renderer
+            // showing the removed food forever.
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingChunk(serverLevel,
+                    new net.minecraft.world.level.ChunkPos(worldPosition),
+                    new com.experiencedbutter.villagetransit.network.ShelfSyncPayload(worldPosition, held.copy()));
+        }
+    }
+
+    /** Client-side only: applies the synced content without triggering server updates. */
+    public void applyClientHeld(ItemStack stack) {
+        held = stack == null ? ItemStack.EMPTY : stack.copy();
+        if (!held.isEmpty()) {
+            held.setCount(1);
         }
     }
 

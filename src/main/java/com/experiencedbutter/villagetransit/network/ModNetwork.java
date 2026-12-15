@@ -33,6 +33,7 @@ public final class ModNetwork {
         registrar.playToServer(LampBindPayload.TYPE, LampBindPayload.STREAM_CODEC, ModNetwork::handleLampBind);
         registrar.playToClient(DispenserTargetRequestPayload.TYPE, DispenserTargetRequestPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetRequest);
         registrar.playToServer(DispenserTargetApplyPayload.TYPE, DispenserTargetApplyPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetApply);
+        registrar.playToClient(ShelfSyncPayload.TYPE, ShelfSyncPayload.STREAM_CODEC, ModNetwork::handleShelfSync);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -124,6 +125,10 @@ public final class ModNetwork {
         });
     }
 
+    private static void handleShelfSync(ShelfSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> com.experiencedbutter.villagetransit.client.ClientShelfSync
+                .apply(payload.pos(), payload.held()));
+    }
     private static void handleDispenserTargetRequest(DispenserTargetRequestPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> com.experiencedbutter.villagetransit.client.FoodDispenserTargeting
                 .flushSettings(payload.placedPos()));

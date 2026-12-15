@@ -4,6 +4,10 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Fix: shelf content sync when food is taken/eaten
+- Taking (or eating) food from a shelf cleared the server block entity, but the client block entity was not reliably refreshed when the held item became empty, so the removed food stayed visible on the shelf and further clicks appeared to do nothing. The shelf now pushes an explicit `ShelfSyncPayload` (position + held stack, empty allowed) to all players tracking the chunk whenever `setHeld` changes, and the client block entity applies it directly.
+
+
 ### Fixes: shelf 2D item orientation, HUD hint keys, dispenser GUI with item in hand
 - Food shelf rendering no longer applies Create's `upright_on_belt` tag to 2D sprites: Create's tag contains honey bottles/potions, which made DepotRenderer stand them upright and face the camera; the shelf keeps all non-GUI-3D sprites lying flat (bread, golden apple, honey bottle, ...), while real 3D models still render normally.
 - Targeting HUD hints used `CreateLang.translate(...)`, which prefixes keys with `create.` and produced raw `create.message.create_village_transit.*` text; hints now use our own translation keys directly with the same coloured action-bar presentation.
