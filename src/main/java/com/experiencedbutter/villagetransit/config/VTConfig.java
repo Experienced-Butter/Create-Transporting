@@ -282,6 +282,85 @@ public final class VTConfig {
         }
     }
 
+    // ------------------------------------------------------------------ catering (v0.3 food balance)
+    private static final ModConfigSpec.DoubleValue CATERING_FILL_UNIT = B
+            .comment("Catering: currency value per point of (nutrition + restored saturation).")
+            .defineInRange("catering.fillUnit", 1.0, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue CATERING_FILL_CAP = B
+            .comment("Catering: hard cap for the fill (nutrition + saturation) part of one portion.")
+            .defineInRange("catering.fillCap", 24.0, 0.0, 10000.0);
+    private static final ModConfigSpec.DoubleValue CATERING_EFFECT_DURATION_UNIT_SECONDS = B
+            .comment("Catering: seconds of effect that count as one effect unit.")
+            .defineInRange("catering.effectDurationUnitSeconds", 30.0, 1.0, 3600.0);
+    private static final ModConfigSpec.DoubleValue CATERING_EFFECT_DURATION_CAP_SECONDS = B
+            .comment("Catering: maximum seconds of one effect that are scored (long effects are truncated).")
+            .defineInRange("catering.effectDurationCapSeconds", 240.0, 1.0, 72000.0);
+    private static final ModConfigSpec.DoubleValue CATERING_EFFECT_TOTAL_CAP = B
+            .comment("Catering: cap for the sum of all effects of one portion (symmetrical, negative effects count too).")
+            .defineInRange("catering.effectTotalCap", 20.0, 0.0, 10000.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_K = B
+            .comment("Catering: fill multiplier added per unit of recipe complexity.")
+            .defineInRange("catering.complexityK", 0.15, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_CAP = B
+            .comment("Catering: maximum recipe complexity counted for the multiplier.")
+            .defineInRange("catering.complexityCap", 4.0, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue CATERING_QUALITY_K = B
+            .comment("Catering: fill multiplier added per alcohol quality tier above 1.")
+            .defineInRange("catering.qualityK", 0.25, 0.0, 10.0);
+    private static final ModConfigSpec.IntValue CATERING_QUALITY_MAX_TIER = B
+            .comment("Catering: highest alcohol quality tier counted.")
+            .defineInRange("catering.qualityMaxTier", 4, 1, 20);
+    private static final ModConfigSpec.DoubleValue CATERING_ALCOHOL_FLOOR = B
+            .comment("Catering: final value floor for alcoholic drinks (never below a plain sandwich).")
+            .defineInRange("catering.alcoholFloor", 24.0, 0.0, 10000.0);
+    private static final ModConfigSpec.IntValue CATERING_MAX_MEAL_VALUE = B
+            .comment("Catering: absolute cap for a single portion's value.")
+            .defineInRange("catering.maxMealValue", 60, 0, 100000);
+    private static final ModConfigSpec.IntValue CATERING_MEALS_PER_TRAVELLER = B
+            .comment("Catering: how many portions per traveller per trip still pay out (later ones are eaten but not paid).")
+            .defineInRange("catering.mealsPerTravellerPerTrip", 3, 1, 100);
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> CATERING_EFFECT_WEIGHT_OVERRIDES = B
+            .comment("Catering: effect weight overrides, entries like \"minecraft:regeneration=4.0\" (per 30 s unit, amplifier 0).")
+            .defineList("catering.effectWeightOverrides", java.util.List.of(),
+                    () -> "minecraft:regeneration=4.0", o -> o instanceof String);
+
+    /** Baked catering settings; falls back to code defaults before the config is loaded. */
+    public static com.experiencedbutter.villagetransit.food.CateringBalance.Settings cateringSettings() {
+        try {
+            return new com.experiencedbutter.villagetransit.food.CateringBalance.Settings(
+                    CATERING_FILL_UNIT.get(), CATERING_FILL_CAP.get(),
+                    CATERING_EFFECT_DURATION_UNIT_SECONDS.get(), CATERING_EFFECT_DURATION_CAP_SECONDS.get(),
+                    CATERING_EFFECT_TOTAL_CAP.get(), CATERING_COMPLEXITY_K.get(), CATERING_COMPLEXITY_CAP.get(),
+                    CATERING_QUALITY_K.get(), CATERING_QUALITY_MAX_TIER.get(), CATERING_ALCOHOL_FLOOR.get(),
+                    CATERING_MAX_MEAL_VALUE.get());
+        } catch (Throwable ignored) {
+            return new com.experiencedbutter.villagetransit.food.CateringBalance.Settings(
+                    1.0, 24.0, 30.0, 240.0, 20.0, 0.15, 4.0, 0.25, 4, 24.0, 60);
+        }
+    }
+
+    public static int cateringMealsPerTraveller() {
+        try {
+            return Math.max(1, CATERING_MEALS_PER_TRAVELLER.get());
+        } catch (Throwable ignored) {
+            return 3;
+        }
+    }
+
+    public static java.util.Map<String, Double> cateringEffectOverrides() {
+        try {
+            java.util.List<String> list = new java.util.ArrayList<>();
+            for (Object o : CATERING_EFFECT_WEIGHT_OVERRIDES.get()) {
+                if (o instanceof String s) {
+                    list.add(s);
+                }
+            }
+            return com.experiencedbutter.villagetransit.food.CateringBalance.parseOverrides(list);
+        } catch (Throwable ignored) {
+            return java.util.Map.of();
+        }
+    }
+
     static {
         SPEC = B.build();
     }
