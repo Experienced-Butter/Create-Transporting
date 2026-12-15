@@ -58,7 +58,7 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                               Player player, InteractionHand hand, BlockHitResult hit) {
         if (level.isClientSide) {
-            if (stack.isEmpty() && !player.isShiftKeyDown()) {
+            if (stack.isEmpty() && player.isShiftKeyDown()) {
                 com.experiencedbutter.villagetransit.client.SelectionMode.startDispenser(pos);
                 player.displayClientMessage(net.minecraft.network.chat.Component
                         .translatable("message.create_village_transit.dispenser_target_hint"), true);
@@ -80,20 +80,15 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
             return ItemInteractionResult.CONSUME;
         }
         if (stack.isEmpty()) {
-            // sneak + empty hand takes one portion back out
             if (player.isShiftKeyDown()) {
-                for (int i = 0; i < dispenser.items().size(); i++) {
-                    if (!dispenser.items().get(i).isEmpty()) {
-                        ItemStack out = dispenser.removeOne(i);
-                        if (!player.getInventory().add(out)) {
-                            net.minecraft.world.level.block.Block.popResource(level, pos, out);
-                        }
-                        break;
-                    }
-                }
-                return ItemInteractionResult.CONSUME;
+                // Sneak + empty hand starts the target selection on the client.
+                return ItemInteractionResult.SUCCESS;
             }
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            player.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                    (id, inventory, p) -> new FoodDispenserMenu(id, inventory, pos),
+                    net.minecraft.network.chat.Component.translatable("container.create_village_transit.food_dispenser")),
+                    buffer -> buffer.writeBlockPos(pos));
+            return ItemInteractionResult.CONSUME;
         }
         if (dispenser.accept(stack)) {
             if (!player.getAbilities().instabuild) {

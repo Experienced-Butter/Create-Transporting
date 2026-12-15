@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Food dispenser storage: a fixed number of slots (same count as Create's postbox), each holding a single
  * supported food portion. Also stores the binding target (a train station or a docking connector).
  */
-public class FoodDispenserBlockEntity extends BlockEntity {
+public class FoodDispenserBlockEntity extends BlockEntity implements net.minecraft.world.Container {
 
     public static final int SLOTS = 9;
     public static final int TARGET_NONE = 0;
@@ -133,6 +133,78 @@ public class FoodDispenserBlockEntity extends BlockEntity {
         this.targetPos = pos == null ? BlockPos.ZERO : pos.immutable();
         this.targetDim = level == null ? null : level.dimension();
         changed();
+    }
+
+    // ------------------------------------------------------------------ Container (used by the GUI menu)
+    @Override
+    public int getContainerSize() {
+        return items.size();
+    }
+
+    @Override
+    public boolean isEmpty() {
+        for (ItemStack stack : items) {
+            if (!stack.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public ItemStack getItem(int slot) {
+        return slot >= 0 && slot < items.size() ? items.get(slot) : ItemStack.EMPTY;
+    }
+
+    @Override
+    public ItemStack removeItem(int slot, int amount) {
+        if (slot < 0 || slot >= items.size() || items.get(slot).isEmpty() || amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack out = items.get(slot).copyWithCount(1);
+        items.set(slot, ItemStack.EMPTY);
+        changed();
+        return out;
+    }
+
+    @Override
+    public ItemStack removeItemNoUpdate(int slot) {
+        if (slot < 0 || slot >= items.size()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack out = items.get(slot);
+        items.set(slot, ItemStack.EMPTY);
+        return out;
+    }
+
+    @Override
+    public void setItem(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= items.size()) {
+            return;
+        }
+        items.set(slot, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+        changed();
+    }
+
+    @Override
+    public void clearContent() {
+        for (int i = 0; i < items.size(); i++) {
+            items.set(i, ItemStack.EMPTY);
+        }
+        changed();
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return FoodRegistry.isSupportedFood(stack) && !Packaging.isPackaged(stack);
+    }
+
+    @Override
+    public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+        return level != null && !level.isClientSide
+                && level.getBlockEntity(worldPosition) == this
+                && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
+                worldPosition.getZ() + 0.5) <= 64.0;
     }
 
     private void changed() {

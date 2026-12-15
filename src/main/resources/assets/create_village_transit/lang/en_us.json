@@ -128,5 +128,6 @@
   "block.create_village_transit.red_food_dispenser": "Red Food Dispenser",
   "block.create_village_transit.black_food_dispenser": "Black Food Dispenser",
   "message.create_village_transit.dispenser_target_hint": "Right-click a train station or docking connector to bind this food dispenser.",
-  "message.create_village_transit.dispenser_bind_failed": "That block cannot be bound to a food dispenser."
+  "message.create_village_transit.dispenser_bind_failed": "That block cannot be bound to a food dispenser.",
+  "container.create_village_transit.food_dispenser": "Food Dispenser"
 }

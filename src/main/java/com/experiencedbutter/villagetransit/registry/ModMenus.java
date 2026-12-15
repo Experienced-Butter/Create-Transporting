@@ -28,6 +28,10 @@ public final class ModMenus {
             MENUS.register("seat_inspect", () -> IMenuTypeExtension.create(
                     com.experiencedbutter.villagetransit.passenger.SeatInspectMenu::create));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<com.experiencedbutter.villagetransit.food.FoodDispenserMenu>> FOOD_DISPENSER =
+            MENUS.register("food_dispenser", () -> IMenuTypeExtension.create(
+                    com.experiencedbutter.villagetransit.food.FoodDispenserMenu::create));
+
     private ModMenus() {
     }
 }
