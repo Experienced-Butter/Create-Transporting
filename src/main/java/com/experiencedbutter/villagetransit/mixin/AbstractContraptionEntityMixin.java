@@ -51,6 +51,10 @@ public abstract class AbstractContraptionEntityMixin {
             return;
         }
         StructureTemplate.StructureBlockInfo info = contraption.getBlocks().get(localPos);
+        if (info != null && info.state().getBlock() instanceof com.experiencedbutter.villagetransit.food.FoodShelfBlock) {
+            foodShelfInteraction(player, carriage, localPos, hand, cir);
+            return;
+        }
         if (info == null || !(info.state().getBlock() instanceof PassengerSeatBlock)) {
             return;
         }
@@ -91,6 +95,52 @@ public abstract class AbstractContraptionEntityMixin {
             player.displayClientMessage(Component.translatable("message.create_village_transit.seat_occupied"), true);
             player.sendSystemMessage(com.experiencedbutter.villagetransit.passenger.TravellerInfo
                     .describe(com.experiencedbutter.villagetransit.passenger.Travellers.data(seatStack)));
+            cir.setReturnValue(true);
+        }
+    }
+
+    /** Food shelf on a train: food lives in the train manifest (contraption block entities are not ticked). */
+    private void foodShelfInteraction(Player player, CarriageContraptionEntity carriage, BlockPos localPos,
+                                      InteractionHand hand, CallbackInfoReturnable<Boolean> cir) {
+        if (!(carriage.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
+        TrainManifest manifest = data.peekManifest(carriage.trainId);
+        TrainManifest.SeatKey key = new TrainManifest.SeatKey(carriage.carriageIndex, localPos.immutable());
+        ItemStack food = manifest == null ? null : manifest.shelves().get(key);
+        if (food != null && !food.isEmpty()) {
+            com.experiencedbutter.villagetransit.food.FoodProfile profile =
+                    com.experiencedbutter.villagetransit.food.FoodRegistry.profile(food);
+            if (profile != null && com.experiencedbutter.villagetransit.food.FoodRules.canEat(
+                    player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
+                com.experiencedbutter.villagetransit.food.FoodEating.eat(player, profile, food);
+                ItemStack container = com.experiencedbutter.villagetransit.food.FoodEating.containerOf(profile);
+                if (!container.isEmpty()) {
+                    manifest.pendingContainers().add(container);
+                }
+                manifest.shelves().remove(key);
+                data.setDirty();
+                cir.setReturnValue(true);
+                return;
+            }
+            if (profile != null) {
+                player.displayClientMessage(Component.translatable("message.create_village_transit.food_full"), true);
+                cir.setReturnValue(true);
+                return;
+            }
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (com.experiencedbutter.villagetransit.food.FoodRegistry.isSupportedFood(held)
+                && !com.experiencedbutter.villagetransit.food.Packaging.isPackaged(held)) {
+            if (manifest == null) {
+                manifest = data.manifest(carriage.trainId);
+            }
+            manifest.shelves().put(key, held.copyWithCount(1));
+            if (!player.getAbilities().instabuild) {
+                held.shrink(1);
+            }
+            data.setDirty();
             cir.setReturnValue(true);
         }
     }
