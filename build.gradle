@@ -194,6 +194,54 @@ tasks.register('recolorCreateTextures') {
                 pf.parentFile.mkdirs()
                 javax.imageio.ImageIO.write(pimg, 'png', pf)
             }
+            // Food dispenser closed textures (recolour the same way).
+            for (String c : dyeColors) {
+                def ce = zip.getEntry("assets/create/textures/block/post_box/post_box_${c}_closed.png")
+                if (ce == null) { continue }
+                def cimg = javax.imageio.ImageIO.read(zip.getInputStream(ce))
+                for (int y = 0; y < cimg.getHeight(); y++) {
+                    for (int x = 0; x < cimg.getWidth(); x++) {
+                        int argb = cimg.getRGB(x, y)
+                        int r = (argb >> 16) & 0xFF
+                        int g = (argb >> 8) & 0xFF
+                        int b = argb & 0xFF
+                        int max = Math.max(r, Math.max(g, b))
+                        int min = Math.min(r, Math.min(g, b))
+                        double lum = 0.299d * r + 0.587d * g + 0.114d * b
+                        if (max - min <= 26 && lum <= 62.0d) {
+                            double k = Math.max(0.55d, Math.min(1.0d, lum / 60.0d))
+                            int nr = (int) Math.round(255.0d * k)
+                            int ng = (int) Math.round(170.0d * k)
+                            int nb = (int) Math.round(48.0d * k)
+                            cimg.setRGB(x, y, (int) ((argb & 0xFF000000L) | (nr << 16) | (ng << 8) | nb))
+                        }
+                    }
+                }
+                def cf = new File(outDir, "assets/create_village_transit/textures/block/food_dispenser_${c}_closed.png")
+                cf.parentFile.mkdirs()
+                javax.imageio.ImageIO.write(cimg, 'png', cf)
+            }
+            // Models derived from Create's own model files (geometry stays Create's, only our derived textures are referenced).
+            def readEntry = { String path ->
+                def e = zip.getEntry(path)
+                if (e == null) { throw new GradleException("missing from Create jar: " + path) }
+                return new String(zip.getInputStream(e).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+            }
+            def writeRel = { String rel, String text ->
+                def target = new File(outDir, rel)
+                target.parentFile.mkdirs()
+                target.setText(text, 'UTF-8')
+            }
+            writeRel('assets/create_village_transit/models/block/food_shelf.json',
+                    readEntry('assets/create/models/block/depot/block.json')
+                            .replace('create:block/depot_top', 'create_village_transit:block/food_shelf_top'))
+            String postboxBase = readEntry('assets/create/models/block/package_postbox/block_closed.json')
+            for (String c : dyeColors) {
+                String model = postboxBase
+                        .replace('create:block/post_box/post_box_white', "create_village_transit:block/food_dispenser_${c}")
+                        .replace('create:block/post_box/post_box_white_closed', "create_village_transit:block/food_dispenser_${c}_closed")
+                writeRel("assets/create_village_transit/models/block/${c}_food_dispenser.json", model)
+            }
             def outFile = new File(outDir, 'assets/create_village_transit/textures/block/food_shelf_top.png')
             outFile.parentFile.mkdirs()
             javax.imageio.ImageIO.write(img, 'png', outFile)

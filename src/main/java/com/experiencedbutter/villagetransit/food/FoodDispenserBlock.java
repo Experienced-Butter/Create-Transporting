@@ -24,6 +24,9 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
 
     public static final MapCodec<FoodDispenserBlock> CODEC = simpleCodec(FoodDispenserBlock::new);
 
+    public static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING =
+            net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING;
+
     private final DyeColor color;
 
     public FoodDispenserBlock(Properties properties, DyeColor color) {
@@ -47,6 +50,16 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     @Override
@@ -149,7 +162,12 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
         net.minecraft.world.level.block.Block newBlock =
                 com.experiencedbutter.villagetransit.registry.ModBlocks.getFoodDispenser(target).get();
         CompoundTag saved = dispenser.saveWithoutMetadata(serverLevel.registryAccess());
-        level.setBlock(pos, newBlock.defaultBlockState(), 3);
+        BlockState oldState = level.getBlockState(pos);
+        BlockState next = newBlock.defaultBlockState();
+        if (oldState.hasProperty(FACING)) {
+            next = next.setValue(FACING, oldState.getValue(FACING));
+        }
+        level.setBlock(pos, next, 3);
         if (level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity replaced) {
             replaced.loadWithComponents(saved, serverLevel.registryAccess());
             replaced.setChanged();
