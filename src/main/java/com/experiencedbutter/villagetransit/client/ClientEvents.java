@@ -75,6 +75,12 @@ public final class ClientEvents {
             event.setCanceled(true);
             return;
         }
+        if (!player.isShiftKeyDown()
+                && minecraft.level.getBlockState(clicked).getBlock() instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlock) {
+            // Right-clicking an existing food dispenser with the dispenser item opens its GUI (like Create's postbox);
+            // it is not a placement attempt.
+            return;
+        }
         // Otherwise this is a placement attempt: without a valid target (or out of range) it is blocked with a hint.
         BlockPos placementPos = FoodDispenserTargeting.placementPosFor(minecraft.level, hit);
         if (!FoodDispenserTargeting.allowPlacementAttempt(placementPos)) {

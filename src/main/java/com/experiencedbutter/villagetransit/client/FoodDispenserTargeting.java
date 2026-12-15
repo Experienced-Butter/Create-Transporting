@@ -107,7 +107,10 @@ public final class FoodDispenserTargeting {
         if (player == null) {
             return;
         }
-        CreateLang.translate(key).color(color).sendStatus(player);
+        // CreateLang.translate() prefixes keys with "create."; use our own full translation key directly
+        // (same action-bar status style and colour as Create's postbox hints).
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(key)
+                .withStyle(style -> style.withColor(net.minecraft.network.chat.TextColor.fromRgb(color))), true);
     }
 
     /** Per-frame rendering + hint, mirroring PackagePortTargetSelectionHandler.tick(). */

@@ -74,24 +74,20 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
         if (player.isShiftKeyDown() && stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (level.isClientSide) {
-            return ItemInteractionResult.SUCCESS;
-        }
-        if (!(level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        }
-        if (stack.isEmpty()) {
-            openMenu(player, pos);
-            return ItemInteractionResult.CONSUME;
-        }
-        if (dispenser.accept(stack)) {
-            if (!player.getAbilities().instabuild) {
-                stack.shrink(1);
+        if (!stack.isEmpty() && FoodRegistry.isSupportedFood(stack)) {
+            if (level.isClientSide) {
+                return ItemInteractionResult.SUCCESS;
+            }
+            if (level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser && dispenser.accept(stack)) {
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
             }
             return ItemInteractionResult.CONSUME;
         }
-        // Reject any other item so vanilla never places blocks / uses the item on the dispenser.
-        return ItemInteractionResult.CONSUME;
+        // Empty hand or any other held item (including the dispenser item): hand over to vanilla's
+        // useWithoutItem path, which opens the GUI just like Create's postbox block does.
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
@@ -104,9 +100,8 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
             return net.minecraft.world.InteractionResult.PASS;
         }
         openMenu(player, pos);
-        return net.minecraft.world.InteractionResult.CONSUME;
+        return net.minecraft.world.InteractionResult.SUCCESS;
     }
-
     private static void openMenu(Player player, BlockPos pos) {
         player.openMenu(new net.minecraft.world.SimpleMenuProvider(
                 (id, inventory, p) -> new FoodDispenserMenu(id, inventory, pos),

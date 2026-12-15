@@ -4,6 +4,12 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Fixes: shelf 2D item orientation, HUD hint keys, dispenser GUI with item in hand
+- Food shelf rendering no longer applies Create's `upright_on_belt` tag to 2D sprites: Create's tag contains honey bottles/potions, which made DepotRenderer stand them upright and face the camera; the shelf keeps all non-GUI-3D sprites lying flat (bread, golden apple, honey bottle, ...), while real 3D models still render normally.
+- Targeting HUD hints used `CreateLang.translate(...)`, which prefixes keys with `create.` and produced raw `create.message.create_village_transit.*` text; hints now use our own translation keys directly with the same coloured action-bar presentation.
+- Food dispenser block now mirrors Create's postbox interaction: `useItemOn` only handles supported-food insertion (and sneak + block item for vanilla placement); everything else (empty hand, the dispenser item, any other held item) falls through to `useWithoutItem`, which opens the dispenser GUI. Right-clicking an existing dispenser with the dispenser item in hand opens its GUI instead of being treated as a placement attempt.
+
+
 ### v0.3 beta rework: textures, depot-like shelves, Create mailbox GUI & target binding
 - Recolor build task now converts Create's palette-indexed depot_top to truecolour before editing; the shelf top frames are actually orange now. Postbox textures use UV/region masks: top/side/back hoops and flag pole turn orange, the small top centre square and the red flag pixels stay untouched (16 colours + closed faces, body colours preserved).
 - Food shelf items reuse `DepotRenderer.renderItem`, so flat foods (bread etc.) lie flat on the shelf like on a depot.
