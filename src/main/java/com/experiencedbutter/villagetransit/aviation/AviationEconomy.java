@@ -70,6 +70,19 @@ public final class AviationEconomy {
         double premium = aircraft ? cfg.aviationPremium : cfg.groundPremium;
         double factor = aircraft ? consumeSpeedFactor(structureId, nowTick, averageDistance, cfg.aviationSpeedBonus) : 1.0;
         long total = Math.round(gross * premium * factor);
+        try {
+            com.experiencedbutter.villagetransit.data.TrainManifest foodManifest = structureId == null ? null : data.peekManifest(structureId);
+            if (foodManifest != null && !foodManifest.mealBonus().isEmpty()) {
+                long meal = 0L;
+                for (Integer value : foodManifest.mealBonus().values()) {
+                    meal += value == null ? 0 : value;
+                }
+                foodManifest.mealBonus().clear();
+                total += meal;
+                data.setDirty();
+            }
+        } catch (Throwable ignored) {
+        }
         if (cfg.logEconomy && factor > 1.0) {
             CreateVillageTransit.LOGGER.info("[aviation] speed bonus x{} over {} blocks", String.format("%.2f", factor),
                     String.format("%.0f", averageDistance));

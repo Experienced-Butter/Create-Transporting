@@ -99,9 +99,15 @@ public final class VillageTransitService {
         }
         if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % 20L == 0L) {
             com.experiencedbutter.villagetransit.aviation.AviationDocking.poll(server, data);
+            com.experiencedbutter.villagetransit.food.FoodDispensing.dispenseAtConnectors(server);
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
                 com.experiencedbutter.villagetransit.aviation.AviationSeats.reconcile(level, data);
                 com.experiencedbutter.villagetransit.aviation.AviationSplitWatch.poll(level, data);
+            }
+        }
+        if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % com.experiencedbutter.villagetransit.food.FoodFeeding.FEED_INTERVAL_TICKS == 0L) {
+            for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+                com.experiencedbutter.villagetransit.food.FoodFeeding.feedStructures(level, data);
             }
         }
         if (dirty) {
