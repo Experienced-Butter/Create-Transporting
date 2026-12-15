@@ -76,3 +76,11 @@ etwork/`、`registry/`、`client/`、`mods.toml`，旧客户端可连（v0.3 起
 - 新增（相对上文 §3.2）：`FoodRegistry` 方块菜反射折算；`FoodEating` 代码型效果（honey/milk/Vinery `applyEffects` 反射）；`FoodShelfRenderer`；构建期改色任务 `recolorCreateTextures`（depot 顶 + 16 色 postbox → `build/generated/recolored`）；置物台扳手/掉落/容器返还 `ContainerReturn`（结构容器优先级）；列车置物台布局 `TrainManifest.shelfLayout`/`shelves`；`ModDataComponents.PACKAGED` + `Packaging` + `ItemStackHandlerMixin` + `ContainersMixin`；16 色配发站 `FoodDispenserBlock(Entity)`（9 格受限、染料/水洗、绑定目标字段）；`DispenserBindPayload` + `SelectionMode` 复用；`FoodDispensing`（站配发 `dispenseAtStation`、连接器配发 `dispenseAtConnectors`、补货解封 `refillShelvesFromStorage`、容器返还 `returnPendingContainers`）；`FoodFeeding`（每 10 s 喂食 + 占位评分）；`ArrivalSettlement` 结算加成；`DataVersion 2`；`CHANGELOG.md` 0.3.0-beta 条目。
 - 已通过：`gradlew build test`（41 测试）、专用服务端烟测（`Done (4.065s)`，无配方/模组/mixin 错误，进程已关）。
 - 未完成（beta 已知限制 / 续做项）：置物台 BE↔`manifest.shelves` 列车同步；物理结构侧喂食与航空结算并入 `mealBonus`；配发站 GUI；完整 Create 邮箱模型（当前 cube 占位）；封装食物 GUI 橙框；Kaleidoscope 取餐入口细化；喂食间隔配置项；`client-smoke` 客户端实机验证（jar 已就位；需同时起 runServer 与 client-smoke，结束关进程）。
+
+## 7. v0.3.0-beta 最终增补（第 35-36 轮）
+- 模型：构建期从 Create jar 派生 `food_shelf`（depot 几何）与 16 色 `food_dispenser`（postbox 几何）；配发站新增 `FACING`（16 色 blockstate 四向）。
+- 配发站 GUI（`FoodDispenserMenu` + `FoodDispenserScreen`，空手右键开 GUI、潜行空手进绑定选择）；封装食物 GUI 橙框（`PackagedFoodDecorator`）。
+- 列车置物台交互改由 `AbstractContraptionEntityMixin.handlePlayerInteraction` 处理（食物读写在 `manifest.shelves`）。
+- 喂食间隔配置项 `food.feedIntervalTicks`（默认 200）。
+- 已知限制：列车上置物台食物无视觉显示（交互可用）；Kaleidoscope 可放置食物走通用 FOOD 组件分支；GUI/右键点击未做自动化点击验证。
+- 发布说明：`release-materials/RELEASE-0.3.0-beta.md`。
