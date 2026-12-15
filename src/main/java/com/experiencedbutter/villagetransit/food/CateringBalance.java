@@ -16,7 +16,7 @@ public final class CateringBalance {
                            double effectTotalCap,
                            double complexityK, double complexityCap,
                            double qualityK, int qualityMaxTier,
-                           double alcoholFloor, int maxMealValue) {
+                           double alcoholFloor, int maxMealValue, double qualityMaxMultiplier) {
     }
 
     public record MealInput(int nutrition, float saturationModifier, List<FoodEffect> effects,
@@ -93,7 +93,7 @@ public final class CateringBalance {
         if (input.alcohol()) {
             int maxTier = Math.max(1, cfg.qualityMaxTier());
             int tier = Math.max(1, Math.min(maxTier, input.qualityTier()));
-            qualityMult = Math.min(2.0, 1.0 + cfg.qualityK() * (tier - 1));
+            qualityMult = Math.min(cfg.qualityMaxMultiplier(), 1.0 + cfg.qualityK() * (tier - 1));
         }
 
         double rawTotal = fillValue * complexityMult * qualityMult + effectSum;
@@ -163,6 +163,16 @@ public final class CateringBalance {
 
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    /** Default effect weights as config list entries ("id=weight"), covering instant and timed effects. */
+    public static java.util.List<String> defaultEffectWeightEntries() {
+        java.util.TreeMap<String, Double> all = new java.util.TreeMap<>();
+        all.putAll(DEFAULT_EFFECT_WEIGHTS);
+        all.putAll(INSTANT_EFFECT_WEIGHTS);
+        java.util.List<String> entries = new java.util.ArrayList<>();
+        all.forEach((id, weight) -> entries.add(id + "=" + weight));
+        return entries;
     }
 
     public static Map<String, Double> parseOverrides(List<String> entries) {

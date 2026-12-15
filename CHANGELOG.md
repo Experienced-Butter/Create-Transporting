@@ -4,6 +4,12 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Configurable catering, debug records & dedicated log (0.3.0-beta update)
+- Recipe-complexity tuning, alcohol word/quality tables, the whole effect weight table and the alcohol quality multiplier are now server config options (`catering.*`).
+- New debug section (`debug.*`): `logCateringFeeding`, `logCateringRefill`, `logCateringConversion` (feeding records, shelf refill records, food conversion records), plus `separateCateringLogFile` / `cateringLogFileName`.
+- Enabled records are written to a dedicated UTF-8 log file in the game's `logs` folder (default `logs/create_village_transit.log`), independent of `latest.log`, with a session header written on server start and flushed on server stop.
+
+
 ### Train recomposition & immediate shelf refill
 - Per-carriage manifest data (travellers, shelf layout/contents, meal bonus/count, seat layout, pending containers) is now attached to the carriage itself: when trains are edited or recomposed (including Steam 'n' Rails' train coupler split/combine, which create new train ids and reorder carriages), the data follows each carriage to its new train and index instead of being lost or penalised as a dismantle.
 - Eating from a food shelf (by a player on a moving train or on a physical structure) immediately refills that shelf from packaged food in the vehicle's item vaults; train feeding rounds also refill shelves right after feeding instead of waiting for the next station arrival.

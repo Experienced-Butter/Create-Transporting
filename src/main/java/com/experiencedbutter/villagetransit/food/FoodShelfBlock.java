@@ -85,6 +85,8 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
         if (!held.isEmpty()) {
             if (player.isShiftKeyDown() && stack.isEmpty()) {
                 player.getInventory().placeItemBackInInventory(held.copy());
+                com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf take: "
+                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()));
                 shelf.setHeld(ItemStack.EMPTY);
                 if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
                     com.experiencedbutter.villagetransit.food.FoodDispensing.refillStructureShelf(
@@ -98,6 +100,8 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
                     ? FoodRegistry.profile(held) : null;
             if (profile != null && FoodRules.canEat(player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
                 FoodEating.eat(player, profile, held);
+                com.experiencedbutter.villagetransit.util.CateringLog.conversion("player eat: "
+                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()) + " (shelf)");
                 ItemStack container = FoodEating.containerOf(profile);
                 if (!container.isEmpty()) {
                     boolean stored = false;
@@ -123,6 +127,8 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
         }
         if (FoodRegistry.isSupportedFood(stack)) {
             ItemStack placed = stack.copyWithCount(1);
+            com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf put: "
+                    + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(placed.getItem()));
             shelf.setHeld(placed);
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);

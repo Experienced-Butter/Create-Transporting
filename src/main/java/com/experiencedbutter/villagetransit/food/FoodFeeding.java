@@ -53,12 +53,17 @@ public final class FoodFeeding {
         }
 
         /** Records the feeding; only the first N portions per traveller per trip pay out. */
-        void commit(TrainManifest.SeatKey rider, int value) {
+        void commit(TrainManifest.SeatKey rider, ItemStack food, int value) {
             int count = manifest.mealCount().merge(rider, 1, Integer::sum);
             int credit = count <= VTConfig.cateringMealsPerTraveller() ? value : 0;
             if (credit > 0) {
                 manifest.mealBonus().merge(rider, credit, Integer::sum);
             }
+            com.experiencedbutter.villagetransit.util.CateringLog.feeding(
+                    "seat=" + rider.carriage() + "/" + rider.local().toShortString()
+                            + " item=" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(food.getItem())
+                            + " value=" + value + " credited=" + credit + " mealsThisTrip=" + count
+                            + " seatBonus=" + manifest.mealBonus().getOrDefault(rider, 0));
         }
     }
 
@@ -109,7 +114,7 @@ public final class FoodFeeding {
             if (rider == null) {
                 break;
             }
-            round.commit(rider, scoreFood(food, server));
+            round.commit(rider, food, scoreFood(food, server));
             shelf.setItem(ItemStack.EMPTY);
             addContainer(manifest, FoodRegistry.profile(food));
             served++;
@@ -133,7 +138,7 @@ public final class FoodFeeding {
             if (rider == null) {
                 break;
             }
-            round.commit(rider, scoreFood(food, server));
+            round.commit(rider, food, scoreFood(food, server));
             manifest.shelves().remove(shelfKey);
             addContainer(manifest, FoodRegistry.profile(food));
             served++;
@@ -188,7 +193,7 @@ public final class FoodFeeding {
                 if (rider == null) {
                     break;
                 }
-                round.commit(rider, scoreFood(shelf.held(), server));
+                round.commit(rider, shelf.held(), scoreFood(shelf.held(), server));
                 shelf.setHeld(ItemStack.EMPTY);
                 addContainer(manifest, profile);
                 served++;

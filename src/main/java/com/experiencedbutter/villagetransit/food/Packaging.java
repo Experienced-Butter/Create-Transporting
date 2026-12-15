@@ -27,6 +27,8 @@ public final class Packaging {
         copy.set(ModDataComponents.PACKAGED.get(), Unit.INSTANCE);
         copy.set(DataComponents.MAX_STACK_SIZE, 1);
         copy.set(DataComponents.CUSTOM_NAME, packagedName(food.getHoverName()));
+        com.experiencedbutter.villagetransit.util.CateringLog.conversion("pack: "
+                + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(food.getItem()) + " -> packaged");
         return copy;
     }
 
@@ -38,6 +40,8 @@ public final class Packaging {
         copy.remove(ModDataComponents.PACKAGED.get());
         copy.remove(DataComponents.MAX_STACK_SIZE);
         copy.remove(DataComponents.CUSTOM_NAME);
+        com.experiencedbutter.villagetransit.util.CateringLog.conversion("unseal: "
+                + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(copy.getItem()) + " -> normal");
         return copy;
     }
 

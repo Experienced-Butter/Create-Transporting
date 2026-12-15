@@ -37,7 +37,8 @@ public final class FoodQuality {
         } catch (Throwable ignored) {
         }
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        for (String word : ALCOHOL_WORDS) {
+        java.util.List<String> words = alcoholWords();
+        for (String word : words) {
             if (path.contains(word) && !path.contains("vinegar")) {
                 return true;
             }
@@ -59,6 +60,36 @@ public final class FoodQuality {
         return Math.max(1, Math.min(maxTier, tier == null ? 1 : tier));
     }
 
+    private static java.util.List<String> alcoholWords() {
+        try {
+            java.util.List<? extends String> configured = com.experiencedbutter.villagetransit.config.VTConfig.alcoholWords();
+            if (configured != null && !configured.isEmpty()) {
+                java.util.List<String> words = new java.util.ArrayList<>();
+                for (Object o : configured) {
+                    if (o instanceof String s && !s.isBlank()) {
+                        words.add(s.toLowerCase(java.util.Locale.ROOT));
+                    }
+                }
+                if (!words.isEmpty()) {
+                    return words;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return java.util.List.of(ALCOHOL_WORDS);
+    }
+
+    private static java.util.Map<String, Integer> kaleidoscopeTiers() {
+        java.util.Map<String, Integer> fallback = java.util.Map.of(
+                "SUPERB", 4, "EXCELLENT", 3, "STANDARD", 2, "POOR", 1);
+        try {
+            java.util.Map<String, Integer> configured = com.experiencedbutter.villagetransit.config.VTConfig.kaleidoscopeTiers();
+            return configured.isEmpty() ? fallback : configured;
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
     private static Integer kaleidoscopeTier(ItemStack stack) {
         try {
             Class<?> utils = Class.forName("com.github.ysbbbbbb.kaleidoscopecookery.item.quality.QualityUtils");
@@ -70,13 +101,8 @@ public final class FoodQuality {
             if (!(quality instanceof Enum<?> value)) {
                 return null;
             }
-            return switch (value.name()) {
-                case "SUPERB" -> 4;
-                case "EXCELLENT" -> 3;
-                case "STANDARD" -> 2;
-                case "POOR" -> 1;
-                default -> null;
-            };
+            Integer mapped = kaleidoscopeTiers().get(value.name());
+            return mapped;
         } catch (Throwable ignored) {
             return null;
         }

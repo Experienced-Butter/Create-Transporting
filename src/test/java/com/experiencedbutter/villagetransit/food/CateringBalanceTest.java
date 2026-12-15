@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CateringBalanceTest {
 
     private static final CateringBalance.Settings CFG = new CateringBalance.Settings(
-            1.0, 24.0, 30.0, 240.0, 20.0, 0.15, 4.0, 0.25, 4, 24.0, 60);
+            1.0, 24.0, 30.0, 240.0, 20.0, 0.15, 4.0, 0.25, 4, 24.0, 60, 2.0);
 
     private static CateringBalance.MealInput food(int nutrition, float sat, double complexity) {
         return new CateringBalance.MealInput(nutrition, sat, List.of(), complexity, 1, false);
@@ -143,7 +143,7 @@ class CateringBalanceTest {
     @Test
     void finalValueRespectsAbsoluteCap() {
         CateringBalance.Settings small = new CateringBalance.Settings(
-                10.0, 24.0, 30.0, 240.0, 20.0, 5.0, 4.0, 1.0, 4, 24.0, 60);
+                10.0, 24.0, 30.0, 240.0, 20.0, 5.0, 4.0, 1.0, 4, 24.0, 60, 2.0);
         CateringBalance.MealInput input = new CateringBalance.MealInput(12, 1.0F,
                 List.of(new FoodEffect("minecraft:regeneration", 20 * 300, 2, 1.0F)), 4.0, 4, true);
         assertEquals(60, CateringBalance.evaluate(input, small).finalValue());

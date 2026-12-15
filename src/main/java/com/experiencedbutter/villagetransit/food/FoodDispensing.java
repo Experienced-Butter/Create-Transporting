@@ -66,6 +66,8 @@ public final class FoodDispensing {
             for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
                 if (be instanceof FoodShelfBlockEntity shelf && shelf.held().isEmpty()) {
                     shelf.setHeld(food.copyWithCount(1));
+                    com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                            "dispense: " + itemId(food) + " -> structure shelf");
                     placed = true;
                     break;
                 }
@@ -112,7 +114,10 @@ public final class FoodDispensing {
                 if (packed.isEmpty()) {
                     break;
                 }
-                shelf.setItem(Packaging.unseal(packed).copyWithCount(1));
+                ItemStack unsealed = Packaging.unseal(packed).copyWithCount(1);
+                shelf.setItem(unsealed);
+                com.experiencedbutter.villagetransit.util.CateringLog.refill(
+                        "train shelf <- vault: " + itemId(unsealed));
                 moved++;
             }
             return moved;
@@ -126,7 +131,10 @@ public final class FoodDispensing {
             if (packed.isEmpty()) {
                 break;
             }
-            manifest.shelves().put(key, Packaging.unseal(packed).copyWithCount(1));
+            ItemStack unsealed = Packaging.unseal(packed).copyWithCount(1);
+            manifest.shelves().put(key, unsealed);
+            com.experiencedbutter.villagetransit.util.CateringLog.refill(
+                    "train shelf(manifest) <- vault: " + itemId(unsealed));
             moved++;
         }
         return moved;
@@ -193,11 +201,15 @@ public final class FoodDispensing {
                 }
                 if (placeOnShelf(manifest, shelfStorages, food)) {
                     dispenser.removeOne(slot);
+                    com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                            "dispense: " + itemId(food) + " -> train shelf");
                     moved++;
                     continue;
                 }
                 if (trainStorage != null && placeInStorage(trainStorage, Packaging.pack(food))) {
                     dispenser.removeOne(slot);
+                    com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                            "dispense: " + itemId(food) + " -> train vault (packaged)");
                     moved++;
                 }
             }
@@ -270,7 +282,10 @@ public final class FoodDispensing {
         if (packed.isEmpty()) {
             return false;
         }
-        shelf.setItem(Packaging.unseal(packed).copyWithCount(1));
+        ItemStack unsealed = Packaging.unseal(packed).copyWithCount(1);
+        shelf.setItem(unsealed);
+        com.experiencedbutter.villagetransit.util.CateringLog.refill(
+                "train shelf <- vault: " + itemId(unsealed));
         return true;
     }
 
@@ -296,7 +311,10 @@ public final class FoodDispensing {
                         if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
                             ItemStack out = handler.extractItem(slot, 1, false);
                             if (!out.isEmpty()) {
-                                shelf.setHeld(Packaging.unseal(out).copyWithCount(1));
+                                ItemStack unsealed = Packaging.unseal(out).copyWithCount(1);
+                                shelf.setHeld(unsealed);
+                                com.experiencedbutter.villagetransit.util.CateringLog.refill(
+                                        "structure shelf <- vault: " + itemId(unsealed));
                                 return true;
                             }
                         }
@@ -306,5 +324,10 @@ public final class FoodDispensing {
             }
         }
         return false;
+    }
+
+    private static String itemId(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? "-"
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 }

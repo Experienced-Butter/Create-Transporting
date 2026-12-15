@@ -122,6 +122,8 @@ public abstract class AbstractContraptionEntityMixin {
             if (profile != null && com.experiencedbutter.villagetransit.food.FoodRules.canEat(
                     player.getFoodData().getFoodLevel(), 20, profile.canAlwaysEat())) {
                 com.experiencedbutter.villagetransit.food.FoodEating.eat(player, profile, food);
+                com.experiencedbutter.villagetransit.util.CateringLog.conversion("player eat: "
+                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(food.getItem()) + " (train shelf)");
                 ItemStack container = com.experiencedbutter.villagetransit.food.FoodEating.containerOf(profile);
                 if (!container.isEmpty()) {
                     manifest.pendingContainers().add(container);
@@ -153,7 +155,9 @@ public abstract class AbstractContraptionEntityMixin {
         if (com.experiencedbutter.villagetransit.food.FoodRegistry.isSupportedFood(held)
                 && !com.experiencedbutter.villagetransit.food.Packaging.isPackaged(held)) {
             if (shelfStorage != null) {
-                shelfStorage.setItem(held.copyWithCount(1));
+                com.experiencedbutter.villagetransit.util.CateringLog.conversion("train shelf put: "
+                    + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()));
+            shelfStorage.setItem(held.copyWithCount(1));
             } else {
                 if (manifest == null) {
                     manifest = data.manifest(carriage.trainId);

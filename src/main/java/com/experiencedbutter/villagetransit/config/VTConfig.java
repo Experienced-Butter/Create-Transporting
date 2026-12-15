@@ -324,6 +324,74 @@ public final class VTConfig {
             .defineList("catering.effectWeightOverrides", java.util.List.of(),
                     () -> "minecraft:regeneration=4.0", o -> o instanceof String);
 
+    private static final ModConfigSpec.DoubleValue CATERING_QUALITY_MAX_MULTIPLIER = B
+            .comment("Catering: maximum alcohol quality multiplier.")
+            .defineInRange("catering.qualityMaxMultiplier", 2.0, 1.0, 10.0);
+    private static final ModConfigSpec.IntValue CATERING_COMPLEXITY_MAX_DEPTH = B
+            .comment("Catering: recipe-graph recursion depth for complexity (1-8).")
+            .defineInRange("catering.complexityMaxDepth", 4, 1, 8);
+    private static final ModConfigSpec.IntValue CATERING_COMPLEXITY_MAX_RECIPES = B
+            .comment("Catering: how many recipes per item are evaluated for complexity.")
+            .defineInRange("catering.complexityMaxRecipesPerItem", 4, 1, 16);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_PORTION_PREMIUM = B
+            .comment("Catering: flat complexity premium per single-serving portion of a placeable dish.")
+            .defineInRange("catering.complexityPortionPremium", 0.5, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_INGREDIENT_WEIGHT = B
+            .comment("Catering: complexity added per ingredient slot.")
+            .defineInRange("catering.complexityIngredientWeight", 0.25, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_SUB_WEIGHT = B
+            .comment("Catering: how strongly intermediate recipes count into a parent recipe.")
+            .defineInRange("catering.complexitySubRecipeWeight", 0.5, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_SUB_CAP = B
+            .comment("Catering: cap for the summed intermediate-recipe contribution.")
+            .defineInRange("catering.complexitySubRecipeCap", 4.0, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_STEP_CRAFTING = B
+            .comment("Catering: complexity weight of one crafting step.")
+            .defineInRange("catering.complexityStepCrafting", 1.0, 0.0, 20.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_STEP_SMELTING = B
+            .comment("Catering: complexity weight of one smelting/smoking/campfire step.")
+            .defineInRange("catering.complexityStepSmelting", 1.2, 0.0, 20.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_STEP_CUTTING = B
+            .comment("Catering: complexity weight of one cutting/serving/chopping step.")
+            .defineInRange("catering.complexityStepCutting", 1.5, 0.0, 20.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_STEP_COOKING = B
+            .comment("Catering: complexity weight of one dedicated-cookware step (Farmer's Delight, Kaleidoscope).")
+            .defineInRange("catering.complexityStepCooking", 2.0, 0.0, 20.0);
+    private static final ModConfigSpec.DoubleValue CATERING_COMPLEXITY_STEP_OTHER = B
+            .comment("Catering: complexity weight of any other modded recipe type.")
+            .defineInRange("catering.complexityStepOther", 1.5, 0.0, 20.0);
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> CATERING_ALCOHOL_WORDS = B
+            .comment("Catering: item id substrings treated as alcoholic drinks (in addition to #cvtransit:alcoholic_drinks).")
+            .defineList("catering.alcoholWords", java.util.List.of("wine", "cider", "mead", "beer", "ale", "vodka",
+                            "whiskey", "whisky", "rum", "brandy", "champagne", "moonshine", "sake", "liquor"),
+                    () -> "wine", o -> o instanceof String);
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> CATERING_KALEIDOSCOPE_TIERS = B
+            .comment("Catering: Kaleidoscope quality name -> tier mapping, entries like \"SUPERB=4\".")
+            .defineList("catering.kaleidoscopeQualityTiers",
+                    java.util.List.of("SUPERB=4", "EXCELLENT=3", "STANDARD=2", "POOR=1"),
+                    () -> "SUPERB=4", o -> o instanceof String);
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> CATERING_EFFECT_WEIGHTS = B
+            .comment("Catering: base effect weight table, entries like \"minecraft:regeneration=4.0\" (per duration unit, amplifier 0). Empty = built-in defaults.")
+            .defineList("catering.effectWeights",
+                    com.experiencedbutter.villagetransit.food.CateringBalance.defaultEffectWeightEntries(),
+                    () -> "minecraft:regeneration=4.0", o -> o instanceof String);
+
+    // ------------------------------------------------------------------ debug (catering records)
+    private static final ModConfigSpec.BooleanValue DEBUG_LOG_CATERING_FEEDING = B
+            .comment("Debug: log every traveller feeding (seat, food, value, credited).")
+            .define("debug.logCateringFeeding", false);
+    private static final ModConfigSpec.BooleanValue DEBUG_LOG_CATERING_REFILL = B
+            .comment("Debug: log every shelf refill (source storage, food, target).")
+            .define("debug.logCateringRefill", false);
+    private static final ModConfigSpec.BooleanValue DEBUG_LOG_CATERING_CONVERSION = B
+            .comment("Debug: log food conversions (packaging/unsealing, dispensing, player eating, containers).")
+            .define("debug.logCateringConversion", false);
+    private static final ModConfigSpec.BooleanValue DEBUG_CATERING_SEPARATE_LOG = B
+            .comment("Debug: also write enabled catering records to a separate log file in the logs folder.")
+            .define("debug.separateCateringLogFile", true);
+    private static final ModConfigSpec.ConfigValue<String> DEBUG_CATERING_LOG_FILE_NAME = B
+            .comment("Debug: file name (inside the logs folder) of the separate catering log.")
+            .define("debug.cateringLogFileName", "create_village_transit.log");
     /** Baked catering settings; falls back to code defaults before the config is loaded. */
     public static com.experiencedbutter.villagetransit.food.CateringBalance.Settings cateringSettings() {
         try {
@@ -332,10 +400,25 @@ public final class VTConfig {
                     CATERING_EFFECT_DURATION_UNIT_SECONDS.get(), CATERING_EFFECT_DURATION_CAP_SECONDS.get(),
                     CATERING_EFFECT_TOTAL_CAP.get(), CATERING_COMPLEXITY_K.get(), CATERING_COMPLEXITY_CAP.get(),
                     CATERING_QUALITY_K.get(), CATERING_QUALITY_MAX_TIER.get(), CATERING_ALCOHOL_FLOOR.get(),
-                    CATERING_MAX_MEAL_VALUE.get());
+                    CATERING_MAX_MEAL_VALUE.get(), CATERING_QUALITY_MAX_MULTIPLIER.get());
         } catch (Throwable ignored) {
             return new com.experiencedbutter.villagetransit.food.CateringBalance.Settings(
-                    1.0, 24.0, 30.0, 240.0, 20.0, 0.15, 4.0, 0.25, 4, 24.0, 60);
+                    1.0, 24.0, 30.0, 240.0, 20.0, 0.15, 4.0, 0.25, 4, 24.0, 60, 2.0);
+        }
+    }
+
+    /** Baked recipe-complexity settings. */
+    public static com.experiencedbutter.villagetransit.food.FoodComplexity.Settings complexitySettings() {
+        try {
+            return new com.experiencedbutter.villagetransit.food.FoodComplexity.Settings(
+                    CATERING_COMPLEXITY_MAX_DEPTH.get(), CATERING_COMPLEXITY_MAX_RECIPES.get(),
+                    CATERING_COMPLEXITY_PORTION_PREMIUM.get(), CATERING_COMPLEXITY_INGREDIENT_WEIGHT.get(),
+                    CATERING_COMPLEXITY_SUB_WEIGHT.get(), CATERING_COMPLEXITY_SUB_CAP.get(),
+                    CATERING_COMPLEXITY_STEP_CRAFTING.get(), CATERING_COMPLEXITY_STEP_SMELTING.get(),
+                    CATERING_COMPLEXITY_STEP_CUTTING.get(), CATERING_COMPLEXITY_STEP_COOKING.get(),
+                    CATERING_COMPLEXITY_STEP_OTHER.get());
+        } catch (Throwable ignored) {
+            return com.experiencedbutter.villagetransit.food.FoodComplexity.Settings.DEFAULTS;
         }
     }
 
@@ -347,18 +430,111 @@ public final class VTConfig {
         }
     }
 
+    /** Effective effect weight table: configured base table (or built-in defaults when empty) plus overrides. */
     public static java.util.Map<String, Double> cateringEffectOverrides() {
+        java.util.Map<String, Double> merged = new java.util.LinkedHashMap<>();
         try {
-            java.util.List<String> list = new java.util.ArrayList<>();
-            for (Object o : CATERING_EFFECT_WEIGHT_OVERRIDES.get()) {
+            java.util.List<String> base = new java.util.ArrayList<>();
+            for (Object o : CATERING_EFFECT_WEIGHTS.get()) {
                 if (o instanceof String s) {
-                    list.add(s);
+                    base.add(s);
                 }
             }
-            return com.experiencedbutter.villagetransit.food.CateringBalance.parseOverrides(list);
+            if (base.isEmpty()) {
+                base = com.experiencedbutter.villagetransit.food.CateringBalance.defaultEffectWeightEntries();
+            }
+            merged.putAll(com.experiencedbutter.villagetransit.food.CateringBalance.parseOverrides(base));
+        } catch (Throwable ignored) {
+            merged.putAll(com.experiencedbutter.villagetransit.food.CateringBalance.DEFAULT_EFFECT_WEIGHTS);
+            merged.putAll(com.experiencedbutter.villagetransit.food.CateringBalance.INSTANT_EFFECT_WEIGHTS);
+        }
+        try {
+            java.util.List<String> overrides = new java.util.ArrayList<>();
+            for (Object o : CATERING_EFFECT_WEIGHT_OVERRIDES.get()) {
+                if (o instanceof String s) {
+                    overrides.add(s);
+                }
+            }
+            merged.putAll(com.experiencedbutter.villagetransit.food.CateringBalance.parseOverrides(overrides));
+        } catch (Throwable ignored) {
+        }
+        return merged;
+    }
+
+    public static java.util.List<? extends String> alcoholWords() {
+        try {
+            return CATERING_ALCOHOL_WORDS.get();
+        } catch (Throwable ignored) {
+            return java.util.List.of();
+        }
+    }
+
+    public static java.util.Map<String, Integer> kaleidoscopeTiers() {
+        try {
+            java.util.List<String> entries = new java.util.ArrayList<>();
+            for (Object o : CATERING_KALEIDOSCOPE_TIERS.get()) {
+                if (o instanceof String s) {
+                    entries.add(s);
+                }
+            }
+            java.util.Map<String, Integer> tiers = new java.util.LinkedHashMap<>();
+            for (String entry : entries) {
+                int eq = entry.indexOf('=');
+                if (eq <= 0 || eq == entry.length() - 1) {
+                    continue;
+                }
+                try {
+                    tiers.put(entry.substring(0, eq).trim(), Integer.parseInt(entry.substring(eq + 1).trim()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            return tiers;
         } catch (Throwable ignored) {
             return java.util.Map.of();
         }
+    }
+
+    public static boolean debugLogCateringFeeding() {
+        try {
+            return DEBUG_LOG_CATERING_FEEDING.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean debugLogCateringRefill() {
+        try {
+            return DEBUG_LOG_CATERING_REFILL.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean debugLogCateringConversion() {
+        try {
+            return DEBUG_LOG_CATERING_CONVERSION.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean debugCateringSeparateLog() {
+        try {
+            return DEBUG_CATERING_SEPARATE_LOG.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    public static String debugCateringLogFileName() {
+        try {
+            String name = DEBUG_CATERING_LOG_FILE_NAME.get();
+            if (name != null && !name.isBlank()) {
+                return name;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "create_village_transit.log";
     }
 
     static {
