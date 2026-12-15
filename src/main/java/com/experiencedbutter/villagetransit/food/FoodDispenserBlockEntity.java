@@ -19,7 +19,8 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class FoodDispenserBlockEntity extends BlockEntity implements net.minecraft.world.Container {
 
-    public static final int SLOTS = 9;
+    /** Same capacity as Create's postbox: 18 slots (2 rows of 9). */
+    public static final int SLOTS = 18;
     public static final int TARGET_NONE = 0;
     public static final int TARGET_STATION = 1;
     public static final int TARGET_CONNECTOR = 2;

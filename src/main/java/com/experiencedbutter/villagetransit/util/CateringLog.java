@@ -45,11 +45,14 @@ public final class CateringLog {
             return;
         }
         String line = "[" + category + "] " + message;
-        try {
-            CreateVillageTransit.LOGGER.info("[catering] {}", line);
-        } catch (Throwable ignored) {
+        if (VTConfig.debugCateringSeparateLog()) {
+            writeToFile(line);
+        } else {
+            try {
+                CreateVillageTransit.LOGGER.info("[catering] {}", line);
+            } catch (Throwable ignored) {
+            }
         }
-        writeToFile(line);
     }
 
     private static void writeToFile(String line) {

@@ -4,6 +4,10 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Fixes: postbox-sized dispenser storage & log defaults (0.3.0-beta update)
+- Food dispenser storage is now 18 slots (same capacity as Create's postbox) instead of 9; the GUI shows 2 rows of 9 slots.
+- debug.separateCateringLogFile now defaults to false: enabled catering records go to latest.log. Set it to true to write them to the separate file (debug.cateringLogFileName) instead — records are then no longer duplicated into latest.log.
+
 ### Configurable catering, debug records & dedicated log (0.3.0-beta update)
 - Recipe-complexity tuning, alcohol word/quality tables, the whole effect weight table and the alcohol quality multiplier are now server config options (`catering.*`).
 - New debug section (`debug.*`): `logCateringFeeding`, `logCateringRefill`, `logCateringConversion` (feeding records, shelf refill records, food conversion records), plus `separateCateringLogFile` / `cateringLogFileName`.
@@ -40,7 +44,7 @@ Catering update (beta). **Both client and server must update** (new blocks, item
 
 ### Food dispenser (create_village_transit:<colour>_food_dispenser, 16 colours)
 - Recoloured Create postbox texture (black frame / flag pole -> orange-yellow, derived at build time); recipe: matching `<colour>_postbox` + `minecraft:bread`; dye / water bucket recolour.
-- 9-slot restricted storage (supported, non-packaged, non-stackable foods only).
+- 18-slot restricted storage, same capacity as Create's postbox (supported, non-packaged, non-stackable foods only); GUI shows 2 rows of 9.
 - Create-postbox-style target selection binding: click the dispenser with an empty hand, then click a train station or a docking connector.
 - Dispenses at train arrival (station-bound) and while docked at a connector (physical structure): fills shelves first, then packs the rest into item vaults.
 

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-/** Minimal 9-slot dispenser screen (dark panel drawn in code, vanilla slot rendering). */
+/** Minimal 18-slot (2-row) dispenser screen (dark panel drawn in code, vanilla slot rendering). */
 public class FoodDispenserScreen extends AbstractContainerScreen<FoodDispenserMenu> {
 
     private static final int PANEL = 0xFF2B2B2B;
@@ -15,11 +15,11 @@ public class FoodDispenserScreen extends AbstractContainerScreen<FoodDispenserMe
     public FoodDispenserScreen(FoodDispenserMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 220;
-        this.imageHeight = 166;
+        this.imageHeight = 184;
         this.titleLabelX = 44;
         this.titleLabelY = 6;
         this.inventoryLabelX = 44;
-        this.inventoryLabelY = 74;
+        this.inventoryLabelY = 92;
     }
 
     @Override

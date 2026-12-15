@@ -16,7 +16,7 @@
 ### Food Dispenser (`create_village_transit:<colour>_food_dispenser`, 16 colours)
 - Modelled after Create's postbox (model + textures derived from the official Create jar at build time; black frame and flag pole recoloured orange-yellow).
 - Recipe: matching `<colour>_postbox` + `minecraft:bread` (shapeless). Recolour with dye, bleach with a water bucket.
-- 9-slot restricted storage: supported foods only, one per slot, non-stackable. Opens a 9-slot GUI on right-click.
+- 18-slot restricted storage (same as Create's postbox): supported foods only, one per slot, non-stackable. Opens an 18-slot (2-row) GUI on right-click.
 - **Binding (postbox-style)**: sneak + empty-hand click the dispenser, then click a train station or a docking connector.
 - Dispensing: at the bound station's train arrival (onto the train) or while docked at the bound connector (onto the physical structure): fills food shelves first, then packs the remaining portions and inserts them into item vaults.
 - Drops contents when broken / wrench-picked.

@@ -387,8 +387,8 @@ public final class VTConfig {
             .comment("Debug: log food conversions (packaging/unsealing, dispensing, player eating, containers).")
             .define("debug.logCateringConversion", false);
     private static final ModConfigSpec.BooleanValue DEBUG_CATERING_SEPARATE_LOG = B
-            .comment("Debug: also write enabled catering records to a separate log file in the logs folder.")
-            .define("debug.separateCateringLogFile", true);
+            .comment("Debug: write enabled catering records to a separate log file in the logs folder instead of latest.log (false = latest.log only).")
+            .define("debug.separateCateringLogFile", false);
     private static final ModConfigSpec.ConfigValue<String> DEBUG_CATERING_LOG_FILE_NAME = B
             .comment("Debug: file name (inside the logs folder) of the separate catering log.")
             .define("debug.cateringLogFileName", "create_village_transit.log");
@@ -522,7 +522,7 @@ public final class VTConfig {
         try {
             return DEBUG_CATERING_SEPARATE_LOG.get();
         } catch (Throwable ignored) {
-            return true;
+            return false;
         }
     }
 

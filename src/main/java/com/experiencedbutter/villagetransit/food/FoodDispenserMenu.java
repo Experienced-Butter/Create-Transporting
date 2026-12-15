@@ -11,7 +11,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/** 9-slot container menu of the food dispenser (server uses the block entity, client a mirrored simple container). */
+/** 18-slot (2-row) container menu of the food dispenser (server uses the block entity, client a mirrored simple container). */
 public class FoodDispenserMenu extends AbstractContainerMenu {
 
     public static final int SLOTS = FoodDispenserBlockEntity.SLOTS;
@@ -22,7 +22,9 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
         super(ModMenus.FOOD_DISPENSER.get(), containerId);
         this.pos = pos;
         for (int i = 0; i < SLOTS; i++) {
-            addSlot(new Slot(container, i, 8 + i * 18 + 36, 20) {
+            int row = i / 9;
+            int col = i % 9;
+            addSlot(new Slot(container, i, 8 + col * 18 + 36, 20 + row * 18) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return FoodRegistry.isSupportedFood(stack) && !Packaging.isPackaged(stack);
@@ -36,11 +38,11 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18 + 36, 84 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18 + 36, 102 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 8 + col * 18 + 36, 142));
+            addSlot(new Slot(inventory, col, 8 + col * 18 + 36, 160));
         }
     }
 
