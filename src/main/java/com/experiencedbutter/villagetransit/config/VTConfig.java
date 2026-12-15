@@ -269,6 +269,19 @@ public final class VTConfig {
     private static final ModConfigSpec.BooleanValue LOG_TRANSFERS = B.define("debug.logTransfers", false);
     private static final ModConfigSpec.BooleanValue LOG_ECONOMY = B.define("debug.logEconomy", false);
 
+    private static final ModConfigSpec.IntValue FOOD_FEED_INTERVAL = B
+            .comment("Traveller feeding period while travelling, in ticks (200 = 10 seconds).")
+            .defineInRange("food.feedIntervalTicks", 200, 20, 72000);
+
+    /** How often travelling travellers are fed from food shelves (ticks); falls back to 200 before config load. */
+    public static int foodFeedIntervalTicks() {
+        try {
+            return Math.max(20, FOOD_FEED_INTERVAL.get());
+        } catch (Throwable ignored) {
+            return 200;
+        }
+    }
+
     static {
         SPEC = B.build();
     }

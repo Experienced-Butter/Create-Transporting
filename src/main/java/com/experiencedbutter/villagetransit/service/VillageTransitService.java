@@ -105,7 +105,7 @@ public final class VillageTransitService {
                 com.experiencedbutter.villagetransit.aviation.AviationSplitWatch.poll(level, data);
             }
         }
-        if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % com.experiencedbutter.villagetransit.food.FoodFeeding.FEED_INTERVAL_TICKS == 0L) {
+        if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % com.experiencedbutter.villagetransit.config.VTConfig.foodFeedIntervalTicks() == 0L) {
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
                 com.experiencedbutter.villagetransit.food.FoodFeeding.feedStructures(level, data);
             }
