@@ -79,6 +79,8 @@ public final class ArrivalSettlement {
                 }
             }
             origins.add(passenger.origin());
+            manifest.mealCount().remove(entry.getKey());
+            manifest.mealBonus().remove(entry.getKey());
             iterator.remove();
             alighted++;
         }

@@ -49,11 +49,17 @@ public final class TrainManifest {
 
     /** Accumulated meal score per seat, paid out on top of the normal reward when the traveller gets off. */
     private final Map<SeatKey, Integer> mealBonus = new LinkedHashMap<>();
+    /** How many times each seat was served food/drink on this trip (fair rotation + per-traveller payout cap). */
+    private final Map<SeatKey, Integer> mealCount = new LinkedHashMap<>();
     /** Containers (bottles, bowls) owed back to the train's storage by the next arrival. */
     private final java.util.List<ItemStack> pendingContainers = new java.util.ArrayList<>();
 
     public Map<SeatKey, Integer> mealBonus() {
         return mealBonus;
+    }
+
+    public Map<SeatKey, Integer> mealCount() {
+        return mealCount;
     }
 
     public java.util.List<ItemStack> pendingContainers() {
@@ -125,6 +131,16 @@ public final class TrainManifest {
             bonusTag.add(entry);
         });
         tag.put("MealBonus", bonusTag);
+        ListTag mealCountTag = new ListTag();
+        mealCount.forEach((key, value) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("Carriage", key.carriage());
+            entry.putInt("Kind", key.kind());
+            entry.putLong("Seat", key.local().asLong());
+            entry.putInt("Value", value);
+            mealCountTag.add(entry);
+        });
+        tag.put("MealCount", mealCountTag);
         ListTag containers = new ListTag();
         for (ItemStack stack : pendingContainers) {
             containers.add(stack.save(registries));
@@ -168,6 +184,12 @@ public final class TrainManifest {
         for (int i = 0; i < bonusTag.size(); i++) {
             CompoundTag entry = bonusTag.getCompound(i);
             manifest.mealBonus.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
+                    entry.getInt("Kind")), entry.getInt("Value"));
+        }
+        ListTag mealCountTag = tag.getList("MealCount", Tag.TAG_COMPOUND);
+        for (int i = 0; i < mealCountTag.size(); i++) {
+            CompoundTag entry = mealCountTag.getCompound(i);
+            manifest.mealCount.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
                     entry.getInt("Kind")), entry.getInt("Value"));
         }
         ListTag containers = tag.getList("PendingContainers", Tag.TAG_COMPOUND);

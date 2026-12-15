@@ -246,7 +246,15 @@ public final class VTCommand {
                                     context.getSource().sendSuccess(() -> Component.literal(message), false);
                                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[econ] {}", message);
                                     return 1;
-                                })))                .then(Commands.literal("seatrescan").executes(context -> {
+                                })))                .then(Commands.literal("foodscore").executes(context -> {
+                    var stack = context.getSource().getPlayerOrException().getMainHandItem();
+                    String message = com.experiencedbutter.villagetransit.food.FoodDebug
+                            .describe(stack, context.getSource().getServer());
+                    context.getSource().sendSuccess(() -> Component.literal(message), false);
+                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[catering] {}", message);
+                    return 1;
+                }))
+                .then(Commands.literal("seatrescan").executes(context -> {
                     var level = context.getSource().getLevel();
                     var centre = BlockPos.containing(context.getSource().getPosition());
                     int found = 0;

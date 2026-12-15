@@ -125,7 +125,7 @@ public final class TrainTracker {
                     if (moving && feedManifest != null
                             && (!feedShelves.isEmpty() || !feedManifest.shelves().isEmpty())
                             && !feedManifest.seats().isEmpty()
-                            && com.experiencedbutter.villagetransit.food.FoodFeeding.feed(feedManifest, feedShelves) > 0) {
+                            && com.experiencedbutter.villagetransit.food.FoodFeeding.feed(feedManifest, feedShelves, server) > 0) {
                         data.setDirty();
                     }
                 }
@@ -228,6 +228,8 @@ public final class TrainTracker {
         if (!scanned.isEmpty()) {
             Set<TrainManifest.SeatKey> valid = new HashSet<>(scanned);
             manifest.seats().keySet().removeIf(key -> !valid.contains(key));
+                manifest.mealBonus().keySet().removeIf(key -> !valid.contains(key));
+                manifest.mealCount().keySet().removeIf(key -> !valid.contains(key));
         }
 
         ArrivalPipeline.Outcome outcome = ArrivalPipeline.apply(data, village, lamp.village, manifest,

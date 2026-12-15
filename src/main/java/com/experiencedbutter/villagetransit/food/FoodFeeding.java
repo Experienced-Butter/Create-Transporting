@@ -1,92 +1,165 @@
 package com.experiencedbutter.villagetransit.food;
 
+import com.experiencedbutter.villagetransit.config.VTConfig;
 import com.experiencedbutter.villagetransit.data.TrainManifest;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Traveller feeding: while a train is travelling, every 10 seconds each loaded shelf tries to feed one
- * traveller. The meal score is accumulated per seat in the manifest and paid out on arrival.
+ * Traveller feeding: while a train (or an undocked physical structure) is travelling, every feeding round
+ * (default 10 s) each shelf feeds at most one traveller and each traveller eats/drinks at most one portion.
+ * The meal value (see {@link CateringBalance}) is accumulated per seat in the manifest and paid out on arrival.
  */
 public final class FoodFeeding {
 
-    /** Traveller feeding period while travelling: 10 seconds. */
+    /** Default traveller feeding period while travelling: 10 seconds. */
     public static final int FEED_INTERVAL_TICKS = 200;
 
     private FoodFeeding() {
     }
 
+    /** Bookkeeping for one feeding round (one shelf -> one traveller, one traveller -> one portion). */
+    private static final class Round {
+        final TrainManifest manifest;
+        final List<TrainManifest.SeatKey> seats;
+        final boolean[] served;
+        final int[] carriage;
+        final int[] timesServed;
+
+        Round(TrainManifest manifest) {
+            this.manifest = manifest;
+            this.seats = new ArrayList<>(manifest.seats().keySet());
+            this.served = new boolean[seats.size()];
+            this.carriage = new int[seats.size()];
+            this.timesServed = new int[seats.size()];
+            for (int i = 0; i < seats.size(); i++) {
+                carriage[i] = seats.get(i).carriage();
+                timesServed[i] = manifest.mealCount().getOrDefault(seats.get(i), 0);
+            }
+        }
+
+        TrainManifest.SeatKey pick(int shelfCarriage) {
+            int index = CateringBalance.pickRider(carriage, timesServed, served, shelfCarriage);
+            if (index < 0) {
+                return null;
+            }
+            served[index] = true;
+            timesServed[index]++;
+            return seats.get(index);
+        }
+
+        /** Records the feeding; only the first N portions per traveller per trip pay out. */
+        void commit(TrainManifest.SeatKey rider, int value) {
+            int count = manifest.mealCount().merge(rider, 1, Integer::sum);
+            int credit = count <= VTConfig.cateringMealsPerTraveller() ? value : 0;
+            if (credit > 0) {
+                manifest.mealBonus().merge(rider, credit, Integer::sum);
+            }
+        }
+    }
+
+    /** Computes the payout value of one portion (fill + effects, scaled by recipe complexity and alcohol quality). */
+    public static int scoreFood(ItemStack food, MinecraftServer server) {
+        if (food == null || food.isEmpty() || server == null) {
+            return 0;
+        }
+        FoodProfile profile = FoodRegistry.profile(food);
+        if (profile == null) {
+            return 0;
+        }
+        double complexity = FoodComplexity.complexityOf(food, server);
+        boolean alcohol = FoodQuality.isAlcohol(food);
+        int tier = alcohol ? FoodQuality.qualityTier(food) : 1;
+        CateringBalance.MealInput input = new CateringBalance.MealInput(profile.nutrition(),
+                profile.saturation(), profile.effects(), complexity, tier, alcohol);
+        CateringBalance.Breakdown breakdown = CateringBalance.evaluate(input,
+                VTConfig.cateringSettings(), VTConfig.cateringEffectOverrides());
+        if (VTConfig.get().logTransfers) {
+            com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                    "[catering] item={} fill={} fillValue={} effects={} complexity={} x{} qualityTier={} x{} raw={} value={}",
+                    profile.itemId(), String.format("%.1f", breakdown.fill()),
+                    String.format("%.1f", breakdown.fillValue()), String.format("%.1f", breakdown.effectValue()),
+                    String.format("%.2f", complexity), String.format("%.2f", breakdown.complexityMultiplier()),
+                    tier, String.format("%.2f", breakdown.qualityMultiplier()),
+                    String.format("%.1f", breakdown.rawTotal()), breakdown.finalValue());
+        }
+        return breakdown.finalValue();
+    }
+
     /** Train feeding using Create's mounted shelf storages (displayed on the train and persisted in its NBT). */
-    public static int feed(TrainManifest manifest, java.util.List<FoodShelfMountedStorage> shelfStorages) {
+    public static int feed(TrainManifest manifest, List<FoodShelfMountedStorage> shelfStorages, MinecraftServer server) {
         if (shelfStorages == null || shelfStorages.isEmpty()) {
-            return feed(manifest);
+            return feed(manifest, server);
         }
         if (manifest.seats().isEmpty()) {
             return 0;
         }
+        Round round = new Round(manifest);
         int served = 0;
         for (FoodShelfMountedStorage shelf : shelfStorages) {
             ItemStack food = shelf.getItem();
-            if (food.isEmpty()) {
+            if (food.isEmpty() || FoodRegistry.profile(food) == null) {
                 continue;
             }
-            FoodProfile profile = FoodRegistry.profile(food);
-            if (profile == null) {
-                continue;
-            }
-            TrainManifest.SeatKey rider = pickRider(manifest, null);
+            TrainManifest.SeatKey rider = round.pick(-1);
             if (rider == null) {
-                continue;
+                break;
             }
-            int score = FoodRules.mealScore(profile.nutrition(), profile.saturation(), profile.effects().size());
-            manifest.mealBonus().merge(rider, score, Integer::sum);
+            round.commit(rider, scoreFood(food, server));
             shelf.setItem(ItemStack.EMPTY);
-            ItemStack container = FoodEating.containerOf(profile);
-            if (!container.isEmpty()) {
-                manifest.pendingContainers().add(container);
-            }
+            addContainer(manifest, FoodRegistry.profile(food));
             served++;
         }
         return served;
     }
 
-    /** @return number of portions that were served this round. */
-    public static int feed(TrainManifest manifest) {
+    /** Manifest-backed train feeding (fallback when no mounted shelf storage is loaded). */
+    public static int feed(TrainManifest manifest, MinecraftServer server) {
         if (manifest.shelves().isEmpty() || manifest.seats().isEmpty()) {
             return 0;
         }
+        Round round = new Round(manifest);
         int served = 0;
         for (TrainManifest.SeatKey shelfKey : manifest.shelfLayout()) {
             ItemStack food = manifest.shelves().get(shelfKey);
-            if (food == null || food.isEmpty()) {
+            if (food == null || food.isEmpty() || FoodRegistry.profile(food) == null) {
                 continue;
             }
-            FoodProfile profile = FoodRegistry.profile(food);
-            if (profile == null) {
-                continue;
-            }
-            TrainManifest.SeatKey rider = pickRider(manifest, shelfKey);
+            TrainManifest.SeatKey rider = round.pick(shelfKey.carriage());
             if (rider == null) {
-                continue;
+                break;
             }
-            int score = FoodRules.mealScore(profile.nutrition(), profile.saturation(), profile.effects().size());
-            manifest.mealBonus().merge(rider, score, Integer::sum);
+            round.commit(rider, scoreFood(food, server));
             manifest.shelves().remove(shelfKey);
-            ItemStack container = FoodEating.containerOf(profile);
-            if (!container.isEmpty()) {
-                manifest.pendingContainers().add(container);
-            }
+            addContainer(manifest, FoodRegistry.profile(food));
             served++;
         }
         return served;
     }
 
+    private static void addContainer(TrainManifest manifest, FoodProfile profile) {
+        if (profile == null) {
+            return;
+        }
+        ItemStack container = FoodEating.containerOf(profile);
+        if (!container.isEmpty()) {
+            manifest.pendingContainers().add(container);
+        }
+    }
+
     /**
-     * Physical structures: on every 10 s tick each shelf on a structure that is not docked feeds one traveller
-     * of that structure's manifest; afterwards empty shelves are refilled from packaged food in structure vaults.
+     * Physical structures: on every feeding round each shelf on a structure that is not docked feeds one
+     * traveller of that structure's manifest; afterwards empty shelves are refilled from packaged food in
+     * structure vaults.
      */
-    public static int feedStructures(net.minecraft.server.level.ServerLevel level,
+    public static int feedStructures(ServerLevel level,
                                      com.experiencedbutter.villagetransit.data.VillageTransitData data) {
         int served = 0;
+        MinecraftServer server = level.getServer();
         for (Object sub : com.experiencedbutter.villagetransit.aviation.SubLevelIndex.all(level)) {
             java.util.UUID structureId = com.experiencedbutter.villagetransit.aviation.SableBridge
                     .uniqueId(sub).orElse(null);
@@ -97,11 +170,12 @@ public final class FoodFeeding {
             if (manifest == null || manifest.seats().isEmpty() || isDocked(level, data, structureId)) {
                 continue;
             }
-            java.util.List<net.minecraft.world.level.block.entity.BlockEntity> entities =
+            List<net.minecraft.world.level.block.entity.BlockEntity> entities =
                     ContainerReturn.structureBlockEntities(level, structureId);
             if (entities.isEmpty()) {
                 continue;
             }
+            Round round = new Round(manifest);
             for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
                 if (!(be instanceof FoodShelfBlockEntity shelf) || shelf.held().isEmpty()) {
                     continue;
@@ -110,27 +184,21 @@ public final class FoodFeeding {
                 if (profile == null) {
                     continue;
                 }
-                TrainManifest.SeatKey rider = pickRider(manifest, null);
+                TrainManifest.SeatKey rider = round.pick(-1);
                 if (rider == null) {
                     break;
                 }
-                int score = FoodRules.mealScore(profile.nutrition(), profile.saturation(), profile.effects().size());
-                manifest.mealBonus().merge(rider, score, Integer::sum);
+                round.commit(rider, scoreFood(shelf.held(), server));
                 shelf.setHeld(ItemStack.EMPTY);
-                ItemStack container = FoodEating.containerOf(profile);
-                if (!container.isEmpty()) {
-                    manifest.pendingContainers().add(container);
-                }
+                addContainer(manifest, profile);
                 served++;
             }
             // Refill empty shelves with packaged food taken from the structure's vaults (unsealed).
             for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
-                if (!(be instanceof FoodShelfBlockEntity shelf) || shelf.held().isEmpty()) {
-                    if (be instanceof FoodShelfBlockEntity shelf && shelf.held().isEmpty()) {
-                        ItemStack packed = takePackagedFromVaults(entities);
-                        if (!packed.isEmpty()) {
-                            shelf.setHeld(Packaging.unseal(packed).copyWithCount(1));
-                        }
+                if (be instanceof FoodShelfBlockEntity shelf && shelf.held().isEmpty()) {
+                    ItemStack packed = takePackagedFromVaults(entities);
+                    if (!packed.isEmpty()) {
+                        shelf.setHeld(Packaging.unseal(packed).copyWithCount(1));
                     }
                 }
             }
@@ -138,7 +206,7 @@ public final class FoodFeeding {
         return served;
     }
 
-    private static boolean isDocked(net.minecraft.server.level.ServerLevel level,
+    private static boolean isDocked(ServerLevel level,
                                     com.experiencedbutter.villagetransit.data.VillageTransitData data,
                                     java.util.UUID structureId) {
         for (var entry : data.lampEntries()) {
@@ -161,7 +229,7 @@ public final class FoodFeeding {
     }
 
     private static ItemStack takePackagedFromVaults(
-            java.util.List<net.minecraft.world.level.block.entity.BlockEntity> entities) {
+            List<net.minecraft.world.level.block.entity.BlockEntity> entities) {
         for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
             if (!be.getClass().getName().endsWith("ItemVaultBlockEntity")) {
                 continue;
@@ -187,18 +255,5 @@ public final class FoodFeeding {
             }
         }
         return ItemStack.EMPTY;
-    }
-
-    private static TrainManifest.SeatKey pickRider(TrainManifest manifest, TrainManifest.SeatKey shelfKey) {
-        TrainManifest.SeatKey fallback = null;
-        for (TrainManifest.SeatKey seat : manifest.seats().keySet()) {
-            if (seat.carriage() == shelfKey.carriage()) {
-                return seat;
-            }
-            if (fallback == null) {
-                fallback = seat;
-            }
-        }
-        return fallback;
     }
 }

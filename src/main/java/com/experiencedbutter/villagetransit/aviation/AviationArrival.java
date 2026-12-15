@@ -63,6 +63,7 @@ public final class AviationArrival {
             }
             PassengerData passenger = Travellers.data(entry.getValue());
             if (passenger == null) {
+                manifest.mealCount().remove(entry.getKey());
                 it.remove();
                 continue;
             }
@@ -70,6 +71,7 @@ public final class AviationArrival {
             boolean patienceGone = aged == null;
             PassengerData after = patienceGone ? passenger.withPatience(0) : Travellers.data(aged);
             if (patienceGone || Rewards.wantsOff(after.purpose(), village, VTConfig.get())) {
+                manifest.mealCount().remove(entry.getKey());
                 it.remove();
                 gotOff.add(after);
                 alighted++;
