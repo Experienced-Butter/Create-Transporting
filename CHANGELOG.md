@@ -4,6 +4,10 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Train recomposition & immediate shelf refill
+- Per-carriage manifest data (travellers, shelf layout/contents, meal bonus/count, seat layout, pending containers) is now attached to the carriage itself: when trains are edited or recomposed (including Steam 'n' Rails' train coupler split/combine, which create new train ids and reorder carriages), the data follows each carriage to its new train and index instead of being lost or penalised as a dismantle.
+- Eating from a food shelf (by a player on a moving train or on a physical structure) immediately refills that shelf from packaged food in the vehicle's item vaults; train feeding rounds also refill shelves right after feeding instead of waiting for the next station arrival.
+
 ### Catering balance (0.3.0-beta update)
 
 - Feeding rounds: each food shelf feeds at most one traveller per round and each traveller eats/drinks at most

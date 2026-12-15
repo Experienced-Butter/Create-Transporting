@@ -86,6 +86,10 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
             if (player.isShiftKeyDown() && stack.isEmpty()) {
                 player.getInventory().placeItemBackInInventory(held.copy());
                 shelf.setHeld(ItemStack.EMPTY);
+                if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
+                    com.experiencedbutter.villagetransit.food.FoodDispensing.refillStructureShelf(
+                            serverLevel, shelf.structureId(), shelf);
+                }
                 return ItemInteractionResult.CONSUME;
             }
             // Eating from the shelf is a vehicle feature; in the world the shelf behaves like a plain depot.
@@ -105,6 +109,10 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
                     }
                 }
                 shelf.setHeld(ItemStack.EMPTY);
+                if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
+                    com.experiencedbutter.villagetransit.food.FoodDispensing.refillStructureShelf(
+                            serverLevel, shelf.structureId(), shelf);
+                }
                 return ItemInteractionResult.CONSUME;
             }
             if (onVehicle) {

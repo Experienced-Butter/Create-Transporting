@@ -62,6 +62,7 @@ public final class TrainTracker {
         LAST_DERAILED.clear();
         LAST_POS.clear();
         LAST_DIM.clear();
+        TrainRecomposition.reset();
         primed = false;
     }
 
@@ -72,7 +73,9 @@ public final class TrainTracker {
         boolean firstTick = !primed;
         primed = true;
 
-        for (Train train : new ArrayList<>(Create.RAILWAYS.trains.values())) {
+        List<Train> liveTrains = new ArrayList<>(Create.RAILWAYS.trains.values());
+        TrainRecomposition.reconcile(data, liveTrains, firstTick);
+        for (Train train : liveTrains) {
             seen.add(train.id);
             GlobalStation station = safeCurrentStation(train);
             UUID stationId = station == null ? null : station.id;
@@ -126,6 +129,10 @@ public final class TrainTracker {
                             && (!feedShelves.isEmpty() || !feedManifest.shelves().isEmpty())
                             && !feedManifest.seats().isEmpty()
                             && com.experiencedbutter.villagetransit.food.FoodFeeding.feed(feedManifest, feedShelves, server) > 0) {
+                        if (!feedShelves.isEmpty()) {
+                            com.experiencedbutter.villagetransit.food.FoodDispensing.refillShelvesFromStorage(
+                                    feedManifest, trainItemStorage(train), feedShelves);
+                        }
                         data.setDirty();
                     }
                 }

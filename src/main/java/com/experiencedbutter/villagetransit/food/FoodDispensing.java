@@ -237,4 +237,74 @@ public final class FoodDispensing {
         }
         return false;
     }
+
+    /** Extracts one packaged food portion from the train's non-shelf mounted storages, or EMPTY. */
+    public static ItemStack takePackagedFromContraption(com.simibubi.create.content.contraptions.Contraption contraption) {
+        if (contraption == null || contraption.getStorage() == null) {
+            return ItemStack.EMPTY;
+        }
+        for (var entry : contraption.getStorage().getAllItemStorages().entrySet()) {
+            if (entry.getValue() instanceof FoodShelfMountedStorage) {
+                continue;
+            }
+            IItemHandler handler = entry.getValue();
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
+                    ItemStack out = handler.extractItem(slot, 1, false);
+                    if (!out.isEmpty()) {
+                        return out;
+                    }
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Refills one train shelf immediately after a player ate from it (from packaged vault food). */
+    public static boolean refillShelfOnTrain(com.simibubi.create.content.contraptions.Contraption contraption,
+                                             FoodShelfMountedStorage shelf) {
+        if (shelf == null || !shelf.getItem().isEmpty()) {
+            return false;
+        }
+        ItemStack packed = takePackagedFromContraption(contraption);
+        if (packed.isEmpty()) {
+            return false;
+        }
+        shelf.setItem(Packaging.unseal(packed).copyWithCount(1));
+        return true;
+    }
+
+    /** Refills one physical-structure shelf immediately after a player ate from it (from structure vaults). */
+    public static boolean refillStructureShelf(net.minecraft.server.level.ServerLevel level, java.util.UUID structureId,
+                                               FoodShelfBlockEntity shelf) {
+        if (level == null || structureId == null || shelf == null || !shelf.held().isEmpty()) {
+            return false;
+        }
+        for (net.minecraft.world.level.block.entity.BlockEntity be
+                : ContainerReturn.structureBlockEntities(level, structureId)) {
+            if (!be.getClass().getName().endsWith("ItemVaultBlockEntity")) {
+                continue;
+            }
+            try {
+                if (!Boolean.TRUE.equals(be.getClass().getMethod("isController").invoke(be))) {
+                    continue;
+                }
+                var field = be.getClass().getDeclaredField("inventory");
+                field.setAccessible(true);
+                if (field.get(be) instanceof IItemHandler handler) {
+                    for (int slot = 0; slot < handler.getSlots(); slot++) {
+                        if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
+                            ItemStack out = handler.extractItem(slot, 1, false);
+                            if (!out.isEmpty()) {
+                                shelf.setHeld(Packaging.unseal(out).copyWithCount(1));
+                                return true;
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
+    }
 }

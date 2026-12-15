@@ -128,8 +128,16 @@ public abstract class AbstractContraptionEntityMixin {
                 }
                 if (shelfStorage != null) {
                     shelfStorage.setItem(ItemStack.EMPTY);
+                    com.experiencedbutter.villagetransit.food.FoodDispensing
+                            .refillShelfOnTrain(contraption, shelfStorage);
                 } else {
                     manifest.shelves().remove(key);
+                    ItemStack packed = com.experiencedbutter.villagetransit.food.FoodDispensing
+                            .takePackagedFromContraption(contraption);
+                    if (!packed.isEmpty()) {
+                        manifest.shelves().put(key,
+                                com.experiencedbutter.villagetransit.food.Packaging.unseal(packed).copyWithCount(1));
+                    }
                 }
                 data.setDirty();
                 cir.setReturnValue(true);
