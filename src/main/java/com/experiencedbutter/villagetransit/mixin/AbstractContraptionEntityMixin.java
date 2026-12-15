@@ -52,7 +52,7 @@ public abstract class AbstractContraptionEntityMixin {
         }
         StructureTemplate.StructureBlockInfo info = contraption.getBlocks().get(localPos);
         if (info != null && info.state().getBlock() instanceof com.experiencedbutter.villagetransit.food.FoodShelfBlock) {
-            foodShelfInteraction(player, carriage, localPos, side, hand, cir);
+            foodShelfInteraction(player, carriage, contraption, localPos, side, hand, cir);
             return;
         }
         if (info == null || !(info.state().getBlock() instanceof PassengerSeatBlock)) {
@@ -100,15 +100,22 @@ public abstract class AbstractContraptionEntityMixin {
     }
 
     /** Food shelf on a train: food lives in the train manifest (contraption block entities are not ticked). */
-    private void foodShelfInteraction(Player player, CarriageContraptionEntity carriage, BlockPos localPos,
-                                      Direction side, InteractionHand hand, CallbackInfoReturnable<Boolean> cir) {
+    private void foodShelfInteraction(Player player, CarriageContraptionEntity carriage, Contraption contraption,
+                                      BlockPos localPos, Direction side, InteractionHand hand,
+                                      CallbackInfoReturnable<Boolean> cir) {
         if (!(carriage.level() instanceof ServerLevel serverLevel)) {
             return;
         }
         VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
         TrainManifest manifest = data.peekManifest(carriage.trainId);
         TrainManifest.SeatKey key = new TrainManifest.SeatKey(carriage.carriageIndex, localPos.immutable());
-        ItemStack food = manifest == null ? null : manifest.shelves().get(key);
+        com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage shelfStorage =
+                contraption.getStorage() != null
+                        && contraption.getStorage().getAllItemStorages().get(localPos.immutable())
+                        instanceof com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage mounted
+                        ? mounted : null;
+        ItemStack food = shelfStorage != null ? shelfStorage.getItem()
+                : (manifest == null ? null : manifest.shelves().get(key));
         if (food != null && !food.isEmpty() && side == Direction.UP) {
             com.experiencedbutter.villagetransit.food.FoodProfile profile =
                     com.experiencedbutter.villagetransit.food.FoodRegistry.profile(food);
@@ -119,7 +126,11 @@ public abstract class AbstractContraptionEntityMixin {
                 if (!container.isEmpty()) {
                     manifest.pendingContainers().add(container);
                 }
-                manifest.shelves().remove(key);
+                if (shelfStorage != null) {
+                    shelfStorage.setItem(ItemStack.EMPTY);
+                } else {
+                    manifest.shelves().remove(key);
+                }
                 data.setDirty();
                 cir.setReturnValue(true);
                 return;
@@ -133,10 +144,14 @@ public abstract class AbstractContraptionEntityMixin {
         ItemStack held = player.getItemInHand(hand);
         if (com.experiencedbutter.villagetransit.food.FoodRegistry.isSupportedFood(held)
                 && !com.experiencedbutter.villagetransit.food.Packaging.isPackaged(held)) {
-            if (manifest == null) {
-                manifest = data.manifest(carriage.trainId);
+            if (shelfStorage != null) {
+                shelfStorage.setItem(held.copyWithCount(1));
+            } else {
+                if (manifest == null) {
+                    manifest = data.manifest(carriage.trainId);
+                }
+                manifest.shelves().put(key, held.copyWithCount(1));
             }
-            manifest.shelves().put(key, held.copyWithCount(1));
             if (!player.getAbilities().instabuild) {
                 held.shrink(1);
             }

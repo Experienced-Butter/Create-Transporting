@@ -17,8 +17,9 @@ public final class FoodDispensing {
     }
 
     public static void dispenseAtStation(TrainManifest manifest, List<IItemHandler> trainStorage,
+                                         List<FoodShelfMountedStorage> shelfStorages,
                                          net.minecraft.server.level.ServerLevel level, BlockPos stationPos) {
-        dispense(manifest, trainStorage, FoodDispenserBlockEntity.boundTo(level,
+        dispense(manifest, trainStorage, shelfStorages, FoodDispenserBlockEntity.boundTo(level,
                 FoodDispenserBlockEntity.TARGET_STATION, stationPos));
     }
 
@@ -96,11 +97,26 @@ public final class FoodDispensing {
     }
 
     /** After feeding: move packaged food from the train's storages back onto empty shelves and unseal it. */
-    public static int refillShelvesFromStorage(TrainManifest manifest, List<IItemHandler> storages) {
+    public static int refillShelvesFromStorage(TrainManifest manifest, List<IItemHandler> storages,
+                                               List<FoodShelfMountedStorage> shelfStorages) {
         if (storages == null || storages.isEmpty()) {
             return 0;
         }
         int moved = 0;
+        if (shelfStorages != null && !shelfStorages.isEmpty()) {
+            for (FoodShelfMountedStorage shelf : shelfStorages) {
+                if (!shelf.getItem().isEmpty()) {
+                    continue;
+                }
+                ItemStack packed = extractPackaged(storages);
+                if (packed.isEmpty()) {
+                    break;
+                }
+                shelf.setItem(Packaging.unseal(packed).copyWithCount(1));
+                moved++;
+            }
+            return moved;
+        }
         for (TrainManifest.SeatKey key : manifest.shelfLayout()) {
             ItemStack current = manifest.shelves().get(key);
             if (current != null && !current.isEmpty()) {
@@ -163,6 +179,7 @@ public final class FoodDispensing {
     }
 
     public static int dispense(TrainManifest manifest, List<IItemHandler> trainStorage,
+                               List<FoodShelfMountedStorage> shelfStorages,
                                List<FoodDispenserBlockEntity> dispensers) {
         if (dispensers.isEmpty()) {
             return 0;
@@ -174,7 +191,7 @@ public final class FoodDispensing {
                 if (food.isEmpty()) {
                     continue;
                 }
-                if (placeOnShelf(manifest, food)) {
+                if (placeOnShelf(manifest, shelfStorages, food)) {
                     dispenser.removeOne(slot);
                     moved++;
                     continue;
@@ -188,7 +205,17 @@ public final class FoodDispensing {
         return moved;
     }
 
-    private static boolean placeOnShelf(TrainManifest manifest, ItemStack food) {
+    private static boolean placeOnShelf(TrainManifest manifest, List<FoodShelfMountedStorage> shelfStorages,
+                                        ItemStack food) {
+        if (shelfStorages != null && !shelfStorages.isEmpty()) {
+            for (FoodShelfMountedStorage shelf : shelfStorages) {
+                if (shelf.getItem().isEmpty() && shelf.isItemValid(0, food)) {
+                    shelf.setItem(food.copyWithCount(1));
+                    return true;
+                }
+            }
+            return false;
+        }
         for (TrainManifest.SeatKey key : manifest.shelfLayout()) {
             ItemStack existing = manifest.shelves().get(key);
             if (existing == null || existing.isEmpty()) {

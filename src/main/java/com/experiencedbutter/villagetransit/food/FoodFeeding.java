@@ -15,6 +15,40 @@ public final class FoodFeeding {
     private FoodFeeding() {
     }
 
+    /** Train feeding using Create's mounted shelf storages (displayed on the train and persisted in its NBT). */
+    public static int feed(TrainManifest manifest, java.util.List<FoodShelfMountedStorage> shelfStorages) {
+        if (shelfStorages == null || shelfStorages.isEmpty()) {
+            return feed(manifest);
+        }
+        if (manifest.seats().isEmpty()) {
+            return 0;
+        }
+        int served = 0;
+        for (FoodShelfMountedStorage shelf : shelfStorages) {
+            ItemStack food = shelf.getItem();
+            if (food.isEmpty()) {
+                continue;
+            }
+            FoodProfile profile = FoodRegistry.profile(food);
+            if (profile == null) {
+                continue;
+            }
+            TrainManifest.SeatKey rider = pickRider(manifest, null);
+            if (rider == null) {
+                continue;
+            }
+            int score = FoodRules.mealScore(profile.nutrition(), profile.saturation(), profile.effects().size());
+            manifest.mealBonus().merge(rider, score, Integer::sum);
+            shelf.setItem(ItemStack.EMPTY);
+            ItemStack container = FoodEating.containerOf(profile);
+            if (!container.isEmpty()) {
+                manifest.pendingContainers().add(container);
+            }
+            served++;
+        }
+        return served;
+    }
+
     /** @return number of portions that were served this round. */
     public static int feed(TrainManifest manifest) {
         if (manifest.shelves().isEmpty() || manifest.seats().isEmpty()) {

@@ -120,9 +120,12 @@ public final class TrainTracker {
                     } catch (Throwable ignored) {
                         moving = false;
                     }
-                    if (moving && feedManifest != null && !feedManifest.shelves().isEmpty()
+                    List<com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage> feedShelves =
+                            trainShelfStorages(train);
+                    if (moving && feedManifest != null
+                            && (!feedShelves.isEmpty() || !feedManifest.shelves().isEmpty())
                             && !feedManifest.seats().isEmpty()
-                            && com.experiencedbutter.villagetransit.food.FoodFeeding.feed(feedManifest) > 0) {
+                            && com.experiencedbutter.villagetransit.food.FoodFeeding.feed(feedManifest, feedShelves) > 0) {
                         data.setDirty();
                     }
                 }
@@ -192,9 +195,10 @@ public final class TrainTracker {
         // and containers owed from meals eaten en route are handed back (or dropped at the station).
         try {
             List<net.neoforged.neoforge.items.IItemHandler> storage = trainItemStorage(train);
+            List<com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage> shelves = trainShelfStorages(train);
             com.experiencedbutter.villagetransit.food.FoodDispensing.dispenseAtStation(manifest,
-                    storage, level, lamp.village.pos());
-            com.experiencedbutter.villagetransit.food.FoodDispensing.refillShelvesFromStorage(manifest, storage);
+                    storage, shelves, level, lamp.village.pos());
+            com.experiencedbutter.villagetransit.food.FoodDispensing.refillShelvesFromStorage(manifest, storage, shelves);
             com.experiencedbutter.villagetransit.food.FoodDispensing.returnPendingContainers(manifest, storage,
                     level, lamp.village.pos().above());
         } catch (Throwable ignored) {
@@ -296,11 +300,42 @@ public final class TrainTracker {
                 continue;
             }
             var storage = entity.getContraption().getStorage();
-            if (storage != null && storage.getAllItems() != null) {
-                handlers.add(storage.getAllItems());
+            if (storage == null) {
+                continue;
+            }
+            for (var entry : storage.getAllItemStorages().entrySet()) {
+                if (entry.getValue() instanceof com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage) {
+                    // food shelves are filled with normal portions separately, never with packaged food
+                    continue;
+                }
+                handlers.add(entry.getValue());
             }
         }
         return handlers;
+    }
+
+    /** Mounted food shelf storages on the loaded carriages, in carriage/local order. */
+    private static List<com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage> trainShelfStorages(Train train) {
+        List<com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage> shelves = new ArrayList<>();
+        for (Carriage carriage : train.carriages) {
+            CarriageContraptionEntity entity = carriage.anyAvailableEntity();
+            if (entity == null || entity.getContraption() == null) {
+                continue;
+            }
+            var storage = entity.getContraption().getStorage();
+            if (storage == null) {
+                continue;
+            }
+            storage.getAllItemStorages().entrySet().stream()
+                    .sorted(java.util.Comparator.comparingInt(entry -> entry.getKey().getY()))
+                    .forEach(entry -> {
+                        if (entry.getValue()
+                                instanceof com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage shelf) {
+                            shelves.add(shelf);
+                        }
+                    });
+        }
+        return shelves;
     }
 
     private static Set<TrainManifest.SeatKey> findPlayerSeats(Train train) {
