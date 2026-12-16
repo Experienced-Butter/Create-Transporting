@@ -55,6 +55,8 @@ public class CreateVillageTransit {
         modBus.addListener((ModConfigEvent.Loading event) -> VTConfig.bake());
         modBus.addListener((ModConfigEvent.Reloading event) -> VTConfig.bake());
 
+        com.experiencedbutter.villagetransit.registry.ModScheduleInstructions.register();
+
         NeoForge.EVENT_BUS.addListener(VillageTransitService::onServerTick);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent event) ->
                 com.experiencedbutter.villagetransit.train.TrainTracker.reset());

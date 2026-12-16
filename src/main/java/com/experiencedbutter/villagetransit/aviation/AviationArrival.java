@@ -93,6 +93,84 @@ public final class AviationArrival {
     }
 
     /**
+     * Station action / redstone trigger: all NPC travellers on the docked structure get off at this station.
+     * Travellers whose origin is this station go back to its waiting list without payout; everyone else is
+     * settled through {@link AviationEconomy#settle} like a normal arrival. Player occupants stay seated.
+     *
+     * @return number of NPC travellers removed from the structure (0 = no-op)
+     */
+    public static int disembarkAll(ServerLevel level, VillageTransitData data, LampRecord lamp,
+                                   UUID structureId, Object subLevel, long now) {
+        if (level == null || data == null || lamp == null || !lamp.hasVillage() || structureId == null) {
+            return 0;
+        }
+        StationRecord village = data.get(lamp.village);
+        if (village == null
+                || village.state != com.experiencedbutter.villagetransit.data.VillageStationState.ACTIVE) {
+            return 0;
+        }
+        if (!AviationPassengerState.allowsTransfer(data, structureId)) {
+            return 0;
+        }
+        TrainManifest manifest = data.peekManifest(structureId);
+        if (manifest == null || manifest.seats().isEmpty()) {
+            return 0;
+        }
+        int removed = 0;
+        List<PassengerData> gotOff = new ArrayList<>();
+        for (Iterator<Map.Entry<TrainManifest.SeatKey, ItemStack>> it = manifest.seats().entrySet().iterator();
+             it.hasNext(); ) {
+            Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();
+            if (entry.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+                continue;
+            }
+            ItemStack stack = entry.getValue();
+            if (Travellers.isMarker(stack)) {
+                continue; // player seat: never forced off
+            }
+            PassengerData passenger = Travellers.data(stack);
+            if (passenger == null) {
+                manifest.mealCount().remove(entry.getKey());
+                manifest.mealBonus().remove(entry.getKey());
+                it.remove();
+                continue;
+            }
+            ItemStack aged = Travellers.ageOnBoard(stack);
+            PassengerData after = aged == null ? passenger.withPatience(0) : Travellers.data(aged);
+            manifest.mealCount().remove(entry.getKey());
+            it.remove();
+            removed++;
+            if (com.experiencedbutter.villagetransit.train.DisembarkRules.isOriginAtStation(passenger, lamp.village)) {
+                // Just boarded here (or native to this station): step off and wait here again, no payout.
+                manifest.mealBonus().remove(entry.getKey());
+                village.passengers.add((aged != null ? aged : stack).copy());
+            } else {
+                gotOff.add(after != null ? after : passenger);
+            }
+        }
+        if (!gotOff.isEmpty()) {
+            AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff, now);
+            AviationTrack.reset(structureId);
+        }
+        if (!manifest.pendingContainers().isEmpty()) {
+            Iterator<ItemStack> it = manifest.pendingContainers().iterator();
+            while (it.hasNext()) {
+                ItemStack container = it.next();
+                if (!com.experiencedbutter.villagetransit.food.ContainerReturn.offer(level, structureId, container)) {
+                    net.minecraft.world.level.block.Block.popResource(level, lamp.village.pos().above(),
+                            container.copy());
+                }
+                it.remove();
+            }
+        }
+        data.setDirty();
+        if (VTConfig.get().logTransfers) {
+            CreateVillageTransit.LOGGER.info("[aviation] disembark-all structure {} at {} -> removed {} settled {} waiting {}",
+                    shortId(structureId), lamp.village.pos(), removed, gotOff.size(), village.passengers.size());
+        }
+        return removed;
+    }
+    /**
      * Fills empty seats while a structure stays docked; arrivals alone would leave a seat placed after
      * docking empty until the next trip.
      */

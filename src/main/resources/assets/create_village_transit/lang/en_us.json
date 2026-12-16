@@ -136,5 +136,15 @@
   "message.create_village_transit.dispenser_target_valid": "Can place here",
   "message.create_village_transit.dispenser_target_too_far": "Too far from the binding target",
   "message.create_village_transit.dispenser_target_invalid": "Binding target is no longer valid",
-  "message.create_village_transit.dispenser_target_none": "No binding target selected: right-click a train station or docking connector first"
+  "message.create_village_transit.dispenser_target_none": "No binding target selected: right-click a train station or docking connector first",
+  "gui.create_village_transit.lamp.disembark": "Disembark Passengers",
+  "create_village_transit.schedule.instruction.disembark_passengers": "Disembark Passengers",
+  "schedule.create_village_transit.disembark_passengers": "Disembark Passengers",
+  "schedule.create_village_transit.disembark_passengers.tooltip": "Makes every passenger get off the train at the current station",
+  "message.create_village_transit.lamp_unload_done": "Disembarked %s passenger(s)",
+  "message.create_village_transit.lamp_unload_empty": "No passengers to disembark",
+  "message.create_village_transit.lamp_unload_no_connector": "Platform lamp is not bound to a docking connector",
+  "message.create_village_transit.lamp_unload_no_village": "Platform lamp is not bound to a village station",
+  "message.create_village_transit.lamp_unload_not_docked": "No physical structure is docked at the connector",
+  "message.create_village_transit.lamp_unload_paused": "Passenger transfer is paused for this structure"
 }

@@ -4,6 +4,13 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Feature: "Disembark Passengers" schedule action & platform-lamp disembark
+- New Create train schedule action `create_village_transit:disembark_passengers` ("Disembark Passengers" / "卸下乘客"; immediate action, no conditions). Registered in Create's `Schedule.INSTRUCTION_TYPES` on both client and server; appears in the schedule editor's "Add Action" list.
+- Execution: at the station the train is currently stopped at (must be linked to a village station via a platform lamp), every NPC traveller on board gets off. Travellers whose origin is this very station step off back to its waiting list without payout (freshly boarded passengers are preserved); all other travellers are settled with the normal arrival rules (distance payout, route records, meal bonuses, owner credit, hourly limits). Player-occupied seats stay untouched. Unlinked/unknown stations or an empty train are a no-op (passengers remain). Containers owed are returned, seat NPCs resync immediately and the schedule advances immediately.
+- Physical structures (Sable): same forced-disembark logic (`AviationArrival.disembarkAll`) using the existing aviation settlement. Triggered either by a new "Disembark Passengers" button in the platform lamp GUI (when the lamp is bound to a docking connector), or by activating the platform lamp with a redstone signal (rising edge, once per activation). Docked structures that are paused for passenger transfer, unbound lamps, unlocked connectors and structures without passengers are safe no-ops; the button shows a status message, redstone stays silent.
+- Refactor: `ArrivalSettlement.settle(..., forceAll)` and `ArrivalPipeline.apply(..., forceAll, allowBoarding)` share the normal settlement path; pure rule helpers in `DisembarkRules`. New tests `DisembarkTest` cover the rules and all new localisation keys.
+
+
 ### Fix: shelf content sync when food is taken/eaten
 - Taking (or eating) food from a shelf cleared the server block entity, but the client block entity was not reliably refreshed when the held item became empty, so the removed food stayed visible on the shelf and further clicks appeared to do nothing. The shelf now pushes an explicit `ShelfSyncPayload` (position + held stack, empty allowed) to all players tracking the chunk whenever `setHeld` changes, and the client block entity applies it directly.
 

@@ -28,7 +28,16 @@ public final class ArrivalPipeline {
                                 TrainManifest manifest, List<TrainManifest.SeatKey> seats,
                                 Set<TrainManifest.SeatKey> playerSeats, UUID owner,
                                 long now, VTConfig.Snapshot cfg) {
-        ArrivalSettlement.Result settlement = ArrivalSettlement.settle(manifest, village, villageKey, now, cfg, data);
+        return apply(data, village, villageKey, manifest, seats, playerSeats, owner, now, cfg, false, true);
+    }
+
+    /** Full arrival settlement; {@code forceAll} = disembark every NPC traveller, {@code allowBoarding} = board waiting villagers. */
+    public static Outcome apply(VillageTransitData data, StationRecord village, GlobalPos villageKey,
+                                TrainManifest manifest, List<TrainManifest.SeatKey> seats,
+                                Set<TrainManifest.SeatKey> playerSeats, UUID owner,
+                                long now, VTConfig.Snapshot cfg, boolean forceAll, boolean allowBoarding) {
+        ArrivalSettlement.Result settlement = ArrivalSettlement.settle(manifest, village, villageKey, now, cfg, data,
+                forceAll);
         long paid = settlement.total();
         long credited = 0L;
 
@@ -56,7 +65,7 @@ public final class ArrivalPipeline {
             }
         }
 
-        int boarded = SeatBoarding.board(manifest, seats, playerSeats, village);
+        int boarded = allowBoarding ? SeatBoarding.board(manifest, seats, playerSeats, village) : 0;
         com.experiencedbutter.villagetransit.api.VillageTransitApi.fireArrival(
                 new com.experiencedbutter.villagetransit.api.ArrivalSummary(owner, false, villageKey,
                         settlement.alighted(), settlement.stayed(), boarded, paid, owner));

@@ -24,13 +24,17 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
     private static final int ROW_H = 34;
     private static final int SLOT_X = 10;
     private static final int SLOT_SIZE = 20;
+    private static final int BUTTON_X = 8;
+    private static final int BUTTON_Y = 119;
+    private static final int BUTTON_W = 160;
+    private static final int BUTTON_H = 15;
 
     private int ticks;
 
     public PlatformLampScreen(PlatformLampMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 120;
+        this.imageHeight = 140;
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelY = 1000;
@@ -53,6 +57,17 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
         graphics.fill(x, y, x + 1, y + imageHeight, BORDER);
         graphics.fill(x + imageWidth - 1, y, x + imageWidth, y + imageHeight, BORDER);
 
+        LampDataPayload cacheData = ClientLampCache.get(menu.pos());
+        if (cacheData != null && cacheData.hasConnector()) {
+            boolean hover = mouseX >= x + BUTTON_X && mouseX <= x + BUTTON_X + BUTTON_W
+                    && mouseY >= y + BUTTON_Y && mouseY <= y + BUTTON_Y + BUTTON_H;
+            int fill = hover ? 0xFF3F6B4F : 0xFF2F4F3F;
+            graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + BUTTON_H, fill);
+            graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + 1, BORDER);
+            graphics.fill(x + BUTTON_X, y + BUTTON_Y + BUTTON_H - 1, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + BUTTON_H, BORDER);
+            graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + 1, y + BUTTON_Y + BUTTON_H, BORDER);
+            graphics.fill(x + BUTTON_X + BUTTON_W - 1, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + BUTTON_H, BORDER);
+        }
         for (int i = 0; i < 2; i++) {
             int rowY = y + ROW_Y + i * ROW_H;
             graphics.fill(x + SLOT_X - 2, rowY - 2, x + SLOT_X + SLOT_SIZE + 2, rowY + SLOT_SIZE + 2, 0xFF3A3A3A);
@@ -117,6 +132,11 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             default -> Component.translatable("gui.create_village_transit.lamp.village_inactive");
         };
         graphics.drawString(this.font, status, 8, 110, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
+        if (data.hasConnector()) {
+            Component label = Component.translatable("gui.create_village_transit.lamp.disembark");
+            graphics.drawString(this.font, label, BUTTON_X + (BUTTON_W - this.font.width(label)) / 2,
+                    BUTTON_Y + 3, TEXT, false);
+        }
     }
 
     private String coords(net.minecraft.core.BlockPos pos) {
@@ -127,6 +147,14 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double localX = mouseX - this.leftPos;
         double localY = mouseY - this.topPos;
+        LampDataPayload cache = ClientLampCache.get(menu.pos());
+        if (button == 0 && cache != null && cache.hasConnector()
+                && localX >= BUTTON_X && localX <= BUTTON_X + BUTTON_W
+                && localY >= BUTTON_Y && localY <= BUTTON_Y + BUTTON_H) {
+            PacketDistributor.sendToServer(new com.experiencedbutter.villagetransit.network.LampActionPayload(
+                    menu.pos(), com.experiencedbutter.villagetransit.network.LampActionPayload.ACTION_UNLOAD_PASSENGERS));
+            return true;
+        }
         if (button == 0 && localX >= SLOT_X - 2 && localX <= SLOT_X + SLOT_SIZE + 2) {
             for (int i = 0; i < 2; i++) {
                 int rowY = ROW_Y + i * ROW_H;

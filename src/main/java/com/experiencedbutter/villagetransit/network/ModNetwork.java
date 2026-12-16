@@ -31,6 +31,7 @@ public final class ModNetwork {
         registrar.playToServer(StationActionPayload.TYPE, StationActionPayload.STREAM_CODEC, ModNetwork::handleAction);
         registrar.playToClient(LampDataPayload.TYPE, LampDataPayload.STREAM_CODEC, ModNetwork::handleLampData);
         registrar.playToServer(LampBindPayload.TYPE, LampBindPayload.STREAM_CODEC, ModNetwork::handleLampBind);
+        registrar.playToServer(LampActionPayload.TYPE, LampActionPayload.STREAM_CODEC, ModNetwork::handleLampAction);
         registrar.playToClient(DispenserTargetRequestPayload.TYPE, DispenserTargetRequestPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetRequest);
         registrar.playToServer(DispenserTargetApplyPayload.TYPE, DispenserTargetApplyPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetApply);
         registrar.playToClient(ShelfSyncPayload.TYPE, ShelfSyncPayload.STREAM_CODEC, ModNetwork::handleShelfSync);
@@ -125,6 +126,75 @@ public final class ModNetwork {
         });
     }
 
+    private static void handleLampAction(LampActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            if (payload.action() != LampActionPayload.ACTION_UNLOAD_PASSENGERS) {
+                return;
+            }
+            ServerLevel level = player.serverLevel();
+            BlockPos lampPos = payload.lampPos();
+            if (player.distanceToSqr(lampPos.getX() + 0.5, lampPos.getY() + 0.5, lampPos.getZ() + 0.5) > 4096) {
+                return;
+            }
+            VillageTransitData data = VillageTransitData.get(player.getServer());
+            com.experiencedbutter.villagetransit.data.LampRecord lamp =
+                    data.getLamp(GlobalPos.of(level.dimension(), lampPos));
+            if (lamp == null) {
+                return;
+            }
+            if (!lamp.hasConnector()) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.lamp_unload_no_connector"), true);
+                return;
+            }
+            if (!lamp.hasVillage()) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.lamp_unload_no_village"), true);
+                return;
+            }
+            ServerLevel connLevel = player.getServer().getLevel(lamp.connectorPos.dimension());
+            if (connLevel == null || !connLevel.isLoaded(lamp.connectorPos.pos())) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.lamp_unload_not_docked"), true);
+                return;
+            }
+            net.minecraft.world.level.block.entity.BlockEntity be = connLevel.getBlockEntity(lamp.connectorPos.pos());
+            if (!com.experiencedbutter.villagetransit.aviation.DockBridge.isConnector(be)
+                    || !com.experiencedbutter.villagetransit.aviation.DockBridge.isLocked(be)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.lamp_unload_not_docked"), true);
+                return;
+            }
+            java.util.UUID structureId = com.experiencedbutter.villagetransit.aviation.DockBridge
+                    .dockedSubLevel(be).orElse(null);
+            if (structureId == null) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.lamp_unload_not_docked"), true);
+                return;
+            }
+            if (!com.experiencedbutter.villagetransit.aviation.AviationPassengerState
+                    .allowsTransfer(data, structureId)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.lamp_unload_paused"), true);
+                return;
+            }
+            Object live = com.experiencedbutter.villagetransit.aviation.SubLevelIndex.find(connLevel, structureId);
+            if (live == null) {
+                player.displayClientMessage(net.minecraft.network.chat.Component
+                        .translatable("message.create_village_transit.lamp_unload_not_docked"), true);
+                return;
+            }
+            int removed = com.experiencedbutter.villagetransit.aviation.AviationArrival.disembarkAll(connLevel, data,
+                    lamp, structureId, live, player.getServer().overworld().getGameTime());
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    removed > 0 ? "message.create_village_transit.lamp_unload_done"
+                            : "message.create_village_transit.lamp_unload_empty", removed), true);
+            sendLampData(player, level, lampPos);
+        });
+    }
     private static void handleShelfSync(ShelfSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> com.experiencedbutter.villagetransit.client.ClientShelfSync
                 .apply(payload.pos(), payload.held()));

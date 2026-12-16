@@ -301,7 +301,7 @@ public final class TrainTracker {
         return shelves;
     }
     /** Combined item handler of all mounted item storages (item vaults) of the train, or null if none are loaded. */
-    private static List<net.neoforged.neoforge.items.IItemHandler> trainItemStorage(Train train) {
+    static List<net.neoforged.neoforge.items.IItemHandler> trainItemStorage(Train train) {
         List<net.neoforged.neoforge.items.IItemHandler> handlers = new ArrayList<>();
         for (Carriage carriage : train.carriages) {
             CarriageContraptionEntity entity = carriage.anyAvailableEntity();

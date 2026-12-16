@@ -29,6 +29,15 @@ public final class ArrivalSettlement {
 
     public static Result settle(TrainManifest manifest, StationRecord village, GlobalPos villageKey,
                                 long now, VTConfig.Snapshot cfg, VillageTransitData data) {
+        return settle(manifest, village, villageKey, now, cfg, data, false);
+    }
+
+    /**
+     * @param forceAll when true every NPC traveller gets off at this station (schedule "disembark passengers");
+     *                 travellers whose origin is this station are put back on its waiting list and pay nothing.
+     */
+    public static Result settle(TrainManifest manifest, StationRecord village, GlobalPos villageKey,
+                                long now, VTConfig.Snapshot cfg, VillageTransitData data, boolean forceAll) {
         long total = 0L;
         int alighted = 0;
         int stayed = 0;
@@ -50,7 +59,16 @@ public final class ArrivalSettlement {
             ItemStack aged = Travellers.ageOnBoard(entry.getValue());
             boolean patienceLost = aged == null;
             PassengerData after = patienceLost ? passenger.withPatience(0) : Travellers.data(aged);
-            boolean wantsOff = patienceLost || Rewards.wantsOff(after.purpose(), village, cfg);
+            if (forceAll && village != null && DisembarkRules.isOriginAtStation(passenger, villageKey)) {
+                // Boarded at this very station (or native to it): just step off and wait here again.
+                village.passengers.add((aged != null ? aged : entry.getValue()).copy());
+                manifest.mealCount().remove(entry.getKey());
+                manifest.mealBonus().remove(entry.getKey());
+                iterator.remove();
+                alighted++;
+                continue;
+            }
+            boolean wantsOff = DisembarkRules.wantsOff(forceAll, patienceLost, Rewards.wantsOff(after.purpose(), village, cfg));
             if (!wantsOff) {
                 if (cfg.logTransfers) {
                     com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(

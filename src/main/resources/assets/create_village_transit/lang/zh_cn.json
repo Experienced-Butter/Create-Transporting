@@ -136,5 +136,15 @@
   "message.create_village_transit.dispenser_target_valid": "可以放置",
   "message.create_village_transit.dispenser_target_too_far": "距离绑定目标过远",
   "message.create_village_transit.dispenser_target_invalid": "绑定目标已失效",
-  "message.create_village_transit.dispenser_target_none": "未选择绑定目标：请先右键列车站点或对接连接器"
+  "message.create_village_transit.dispenser_target_none": "未选择绑定目标：请先右键列车站点或对接连接器",
+  "gui.create_village_transit.lamp.disembark": "卸下乘客",
+  "create_village_transit.schedule.instruction.disembark_passengers": "卸下乘客",
+  "schedule.create_village_transit.disembark_passengers": "卸下乘客",
+  "schedule.create_village_transit.disembark_passengers.tooltip": "执行时让列车上所有乘客在当前站点下车",
+  "message.create_village_transit.lamp_unload_done": "已卸下 %s 名乘客",
+  "message.create_village_transit.lamp_unload_empty": "当前没有可卸下的乘客",
+  "message.create_village_transit.lamp_unload_no_connector": "站台灯未绑定对接连接器",
+  "message.create_village_transit.lamp_unload_no_village": "站台灯未绑定村庄站点",
+  "message.create_village_transit.lamp_unload_not_docked": "对接连接器当前没有连接物理结构",
+  "message.create_village_transit.lamp_unload_paused": "该物理结构已暂停旅客转移"
 }
