@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.5-beta — 2026-12-17
+
+Interaction & dismantle fixes (beta). Both client and server should update (client HUD text, server schedule action, additional mixins).
+
+### Fixed
+- **Dispenser binding cancel feedback**: switching off the Food Dispenser item now shows a red action-bar warning **"放置取消 / Placement cancelled"** while clearing the pending binding target.
+- **Disembark Passengers schedule action**: if Create invokes the action while the train has no current station yet (the short window during arrival/departure), the action now waits and retries instead of being silently skipped and consumed. It runs once the train is actually stopped at a station; unlinked stations still do nothing and advance normally.
+- **Train dismantle & packaged food**: unmounting a Create Item Vault now unseals every packaged stack before the inventory is applied back to the world vault; drops through `Block.popResource` / `popResourceFromFace` also unseal packaged stacks. Dismantling a train never leaves packaged food items in the world or in the restored vault — they become normal food.
 ## 0.3.4-beta — 2026-12-16
 
 Balance/frequency tweak (beta).

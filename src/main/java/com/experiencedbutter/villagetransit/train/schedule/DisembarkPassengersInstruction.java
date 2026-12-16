@@ -63,6 +63,12 @@ public class DisembarkPassengersInstruction extends ScheduleInstruction {
     public DiscoveredPath start(ScheduleRuntime runtime, Level level) {
         if (runtime != null) {
             if (level instanceof ServerLevel serverLevel && runtime.train != null) {
+                // Create can invoke an immediate entry in the few ticks between the train arriving and
+                // currentStation being assigned (or right as it departs). Wait for the train to actually be
+                // stopped at a station; returning null leaves the schedule on this entry so it is retried next tick.
+                if (runtime.train.getCurrentStation() == null) {
+                    return null;
+                }
                 TrainDisembark.disembarkAll(runtime.train, serverLevel);
             }
             runtime.state = ScheduleRuntime.State.PRE_TRANSIT;

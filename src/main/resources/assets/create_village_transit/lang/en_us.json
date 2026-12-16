@@ -147,5 +147,6 @@
   "message.create_village_transit.lamp_unload_no_village": "Platform lamp is not bound to a village station",
   "message.create_village_transit.lamp_unload_not_docked": "No physical structure is docked at the connector",
   "message.create_village_transit.lamp_unload_paused": "Passenger transfer is paused for this structure",
-  "gui.create_village_transit.trade.output": "Output: %s"
+  "gui.create_village_transit.trade.output": "Output: %s",
+  "message.create_village_transit.dispenser_placement_cancelled": "Placement cancelled"
 }

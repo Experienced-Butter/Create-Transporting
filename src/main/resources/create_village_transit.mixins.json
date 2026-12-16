@@ -9,7 +9,9 @@
     "ContainersMixin",
     "WrapperMountedItemStorageMixin",
 "CombinedInvWrapperMixin",
-"ItemHandlerWrapperMixin"
+"ItemHandlerWrapperMixin",
+"ItemVaultMountedStorageMixin",
+"BlockPopResourceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

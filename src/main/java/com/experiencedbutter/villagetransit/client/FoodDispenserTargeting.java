@@ -34,6 +34,8 @@ public final class FoodDispenserTargeting {
     private static final String KEY_TOO_FAR = "message.create_village_transit.dispenser_target_too_far";
     private static final String KEY_INVALID_TARGET = "message.create_village_transit.dispenser_target_invalid";
     private static final String KEY_NO_TARGET = "message.create_village_transit.dispenser_target_none";
+    private static final String KEY_CANCELLED = "message.create_village_transit.dispenser_placement_cancelled";
+    private static final int COLOR_CANCELLED = 0xFF5555;
 
     private static int activeType = FoodDispenserBlockEntity.TARGET_NONE;
     private static BlockPos activeTargetPos;
@@ -121,8 +123,9 @@ public final class FoodDispenserTargeting {
             return;
         }
         if (!(player.getMainHandItem().getItem() instanceof FoodDispenserItem)) {
-            // Switching off the dispenser item cancels the pending binding selection.
+            // Switching off the dispenser item cancels the pending binding selection with a red warning.
             if (hasTarget()) {
+                sendStatus(minecraft, KEY_CANCELLED, COLOR_CANCELLED);
                 clear();
             }
             return;
