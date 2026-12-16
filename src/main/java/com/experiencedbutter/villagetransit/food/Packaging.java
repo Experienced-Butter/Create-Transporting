@@ -33,6 +33,11 @@ public final class Packaging {
     }
 
     public static ItemStack unseal(ItemStack stack) {
+        return unseal(stack, true);
+    }
+
+    /** Unseals a packaged stack; {@code logConversion=false} is used for simulated extractions. */
+    public static ItemStack unseal(ItemStack stack, boolean logConversion) {
         if (!isPackaged(stack)) {
             return stack == null ? ItemStack.EMPTY : stack;
         }
@@ -40,8 +45,10 @@ public final class Packaging {
         copy.remove(ModDataComponents.PACKAGED.get());
         copy.remove(DataComponents.MAX_STACK_SIZE);
         copy.remove(DataComponents.CUSTOM_NAME);
-        com.experiencedbutter.villagetransit.util.CateringLog.conversion("unseal: "
-                + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(copy.getItem()) + " -> normal");
+        if (logConversion) {
+            com.experiencedbutter.villagetransit.util.CateringLog.conversion("unseal: "
+                    + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(copy.getItem()) + " -> normal");
+        }
         return copy;
     }
 

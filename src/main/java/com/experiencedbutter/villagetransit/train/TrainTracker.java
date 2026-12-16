@@ -52,6 +52,8 @@ public final class TrainTracker {
     private static boolean primed;
     /** Last seat layout seen while the carriage was loaded; used when the train is far away. */
     private static final Map<UUID, List<TrainManifest.SeatKey>> LAST_SEATS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Station at which a forced disembark ran; periodic boarding is suppressed there until the train departs. */
+    private static final Map<UUID, UUID> SUPPRESS_BOARDING_STATION = new HashMap<>();
 
     private TrainTracker() {
     }
@@ -63,6 +65,7 @@ public final class TrainTracker {
         LAST_POS.clear();
         LAST_DIM.clear();
         TrainRecomposition.reset();
+        SUPPRESS_BOARDING_STATION.clear();
         primed = false;
     }
 
@@ -80,6 +83,9 @@ public final class TrainTracker {
             GlobalStation station = safeCurrentStation(train);
             UUID stationId = station == null ? null : station.id;
             UUID previous = LAST_STATION.put(train.id, stationId);
+            if (stationId == null || !stationId.equals(SUPPRESS_BOARDING_STATION.get(train.id))) {
+                SUPPRESS_BOARDING_STATION.remove(train.id);
+            }
 
             if (!firstTick && stationId != null && !stationId.equals(previous)) {
                 onArrival(server, data, train, station, now, cfg);
@@ -117,6 +123,7 @@ public final class TrainTracker {
                 }
                 if (stationId != null) {
                     dispenseFood(server, data, train, station);
+                    boardWhileStopped(server, data, train, station, scanned);
                 }
                 if (now % com.experiencedbutter.villagetransit.config.VTConfig.foodFeedIntervalTicks() == 0L) {
                     TrainManifest feedManifest = data.peekManifest(train.id);
@@ -159,6 +166,54 @@ public final class TrainTracker {
         }
     }
 
+    /** Suppresses periodic boarding at the train's current station after a forced disembark action. */
+    public static void suppressBoardingAtCurrentStation(Train train) {
+        if (train == null) {
+            return;
+        }
+        try {
+            GlobalStation station = safeCurrentStation(train);
+            if (station != null) {
+                SUPPRESS_BOARDING_STATION.put(train.id, station.id);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** While a train is stopped at a linked active village station, waiting travellers can fill free seats. */
+    private static void boardWhileStopped(MinecraftServer server, VillageTransitData data, Train train,
+                                          GlobalStation station, List<TrainManifest.SeatKey> scanned) {
+        if (station == null || station.id.equals(SUPPRESS_BOARDING_STATION.get(train.id))) {
+            return;
+        }
+        LampRecord lamp = data.findLampForStation(station.id);
+        if (lamp == null || !lamp.hasVillage()) {
+            return;
+        }
+        StationRecord village = data.get(lamp.village);
+        if (village == null || village.state != VillageStationState.ACTIVE || village.passengers.isEmpty()) {
+            return;
+        }
+        TrainManifest manifest = data.manifest(train.id);
+        List<TrainManifest.SeatKey> seats = scanned == null || scanned.isEmpty()
+                ? List.copyOf(manifest.layout()) : scanned;
+        if (seats.isEmpty()) {
+            return;
+        }
+        Set<TrainManifest.SeatKey> playerSeats = findPlayerSeats(train);
+        int boarded = SeatBoarding.board(manifest, seats, playerSeats, village);
+        if (boarded > 0) {
+            data.setDirty();
+            try {
+                SeatNpcs.sync(train, manifest);
+            } catch (Throwable ignored) {
+            }
+            if (VTConfig.get().logTransfers) {
+                CreateVillageTransit.LOGGER.info("[boarding] train {} at {} -> boarded {} onboard {} waiting {}",
+                        train.id, lamp.village.pos(), boarded, manifest.size(), village.passengers.size());
+            }
+        }
+    }
     /** Periodic food loading while a train is stopped at a linked village station (also covers trains already parked on load). */
     private static void dispenseFood(MinecraftServer server, VillageTransitData data, Train train, GlobalStation station) {
         if (station == null) {

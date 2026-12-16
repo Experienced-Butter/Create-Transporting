@@ -7,7 +7,9 @@
     "AbstractContraptionEntityMixin",
     "ItemStackHandlerMixin",
     "ContainersMixin",
-    "WrapperMountedItemStorageMixin"
+    "WrapperMountedItemStorageMixin",
+"CombinedInvWrapperMixin",
+"ItemHandlerWrapperMixin"
   ],
   "injectors": {
     "defaultRequire": 1

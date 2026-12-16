@@ -56,6 +56,8 @@ public final class TrainDisembark {
             if (village == null || village.state != VillageStationState.ACTIVE) {
                 return 0;
             }
+            // Do not let the periodic stopped-train boarding immediately put passengers back while it waits here.
+            TrainTracker.suppressBoardingAtCurrentStation(train);
             TrainManifest manifest = data.peekManifest(train.id);
             if (manifest == null || manifest.seats().isEmpty()) {
                 return 0;

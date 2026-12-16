@@ -15,8 +15,8 @@ public class WrapperMountedItemStorageMixin {
     private void cvtransit$unsealExtracted(int slot, int amount, boolean simulate,
                                            CallbackInfoReturnable<ItemStack> cir) {
         ItemStack result = cir.getReturnValue();
-        if (!simulate && result != null && !result.isEmpty() && Packaging.isPackaged(result)) {
-            cir.setReturnValue(Packaging.unseal(result));
+        if (result != null && !result.isEmpty() && Packaging.isPackaged(result)) {
+            cir.setReturnValue(Packaging.unseal(result, !simulate));
         }
     }
 }

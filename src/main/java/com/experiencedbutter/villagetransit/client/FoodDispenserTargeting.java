@@ -121,6 +121,10 @@ public final class FoodDispenserTargeting {
             return;
         }
         if (!(player.getMainHandItem().getItem() instanceof FoodDispenserItem)) {
+            // Switching off the dispenser item cancels the pending binding selection.
+            if (hasTarget()) {
+                clear();
+            }
             return;
         }
         if (!hasTarget()) {

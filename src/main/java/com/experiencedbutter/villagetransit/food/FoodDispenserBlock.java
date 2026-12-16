@@ -74,20 +74,16 @@ public class FoodDispenserBlock extends BaseEntityBlock implements com.simibubi.
         if (player.isShiftKeyDown() && stack.getItem() instanceof net.minecraft.world.item.BlockItem) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (!stack.isEmpty() && FoodRegistry.isSupportedFood(stack)) {
-            if (level.isClientSide) {
-                return ItemInteractionResult.SUCCESS;
-            }
-            if (level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity dispenser && dispenser.accept(stack)) {
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                }
-            }
-            return ItemInteractionResult.CONSUME;
+        // Any non-sneaking right-click opens the dispenser GUI, regardless of the held item (including food).
+        // Food is stored through the GUI slots; sneaking with a block item still places a block above.
+        if (level.isClientSide) {
+            return ItemInteractionResult.SUCCESS;
         }
-        // Empty hand or any other held item (including the dispenser item): hand over to vanilla's
-        // useWithoutItem path, which opens the GUI just like Create's postbox block does.
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!(level.getBlockEntity(pos) instanceof FoodDispenserBlockEntity)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        openMenu(player, pos);
+        return ItemInteractionResult.CONSUME;
     }
 
     @Override

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3-beta — 2026-12-16
+
+Interaction & passenger fixes (beta). Both client and server should update (client targeting/GUI, server boarding/profile; mixin additions).
+
+### Fixed
+- **Dispenser binding cancel**: switching the hotbar/main hand away from the Food Dispenser item now clears the pending binding target selection (HUD outline/line disappears) instead of staying in binding mode.
+- **Food Dispenser GUI with food in hand**: any non-sneaking right-click on a Food Dispenser now opens the GUI regardless of the held item (including supported food). Food is inserted through the GUI slots; sneak + block item still places a block above.
+- **Packaged food escaping through the portable storage interface**: added unsealing safety nets on NeoForge `CombinedInvWrapper.extractItem` and Create's `ItemHandlerWrapper.extractItem`, and unsealing now also applies to simulated extractions (silent, no conversion log spam). Packaged food taken out through the Portable Storage Interface / chutes / funnels / wrappers is returned as normal food.
+- **Waiting travellers not boarding a parked train**: while a train is stopped at a linked active village station, waiting travellers now fill free seats once per second (also covers trains already parked on world load and travellers generated while the train waits). A forced "Disembark Passengers" action suppresses this periodic boarding at that station until the train departs.
 ## 0.3.2-beta — 2026-12-16
 
 Bug-fix release (beta). Both client and server should update (creative tab items, GUI fix, train food dispensing fix).

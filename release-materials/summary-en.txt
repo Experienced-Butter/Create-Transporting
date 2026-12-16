@@ -1,2 +1,2 @@
-"create_village_transit" | Minecraft 1.21.1 | NeoForge 21.1 | Create 6.0.10 | MIT | 0.3.2-beta
+"create_village_transit" | Minecraft 1.21.1 | NeoForge 21.1 | Create 6.0.10 | MIT | 0.3.3-beta
 Turns villages into Create passenger stations: travellers gather at village stations, platform lamps link them to train stations or docking connectors, passenger seats carry them, arrivals pay the owner, accidents charge the owner. Also adds a full catering system (food shelves, 16 food dispensers, packaged vault food, meal scoring), a Disembark Passengers schedule action, and optional air transport with Create: Aeronautics.
