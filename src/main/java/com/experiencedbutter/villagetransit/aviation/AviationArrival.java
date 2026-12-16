@@ -84,6 +84,10 @@ public final class AviationArrival {
             AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff, now);
             AviationTrack.reset(structureId);
         }
+        // Drop meal bonuses belonging to seats that no longer exist (e.g. when settle() returned early
+        // because every removed traveller was within the free distance).
+        manifest.mealBonus().keySet().removeIf(key -> !manifest.seats().containsKey(key));
+        manifest.mealCount().keySet().removeIf(key -> !manifest.seats().containsKey(key));
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
         data.setDirty();
         if (VTConfig.get().logTransfers) {
@@ -152,6 +156,10 @@ public final class AviationArrival {
             AviationEconomy.settle(level.getServer(), data, subLevel, lamp.village, gotOff, now);
             AviationTrack.reset(structureId);
         }
+        // Drop meal bonuses belonging to seats that no longer exist (e.g. when settle() returned early
+        // because every removed traveller was within the free distance).
+        manifest.mealBonus().keySet().removeIf(key -> !manifest.seats().containsKey(key));
+        manifest.mealCount().keySet().removeIf(key -> !manifest.seats().containsKey(key));
         if (!manifest.pendingContainers().isEmpty()) {
             Iterator<ItemStack> it = manifest.pendingContainers().iterator();
             while (it.hasNext()) {
