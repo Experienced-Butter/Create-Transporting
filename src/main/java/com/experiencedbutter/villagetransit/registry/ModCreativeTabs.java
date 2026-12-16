@@ -25,6 +25,8 @@ public final class ModCreativeTabs {
                     .displayItems((params, output) -> {
                         output.accept(ModItems.VILLAGE_STATION.get());
                         output.accept(ModItems.PLATFORM_LAMP.get());
+                        output.accept(ModItems.FOOD_SHELF.get());
+                        ModItems.FOOD_DISPENSER_ITEMS.values().forEach(item -> output.accept(item.get()));
                         output.accept(ModItems.TRADE_STATION.get());
                         ModItems.passengerSeats().forEach((color, item) -> output.accept(item.get()));
                         com.experiencedbutter.villagetransit.economy.Coins.ALL

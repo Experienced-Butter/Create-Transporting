@@ -2,6 +2,8 @@ package com.experiencedbutter.villagetransit.client;
 
 import com.experiencedbutter.villagetransit.food.FoodDispenserMenu;
 import com.simibubi.create.foundation.gui.AllGuiTextures;
+import com.simibubi.create.foundation.gui.AllIcons;
+import com.simibubi.create.foundation.gui.widget.IconButton;
 import com.simibubi.create.foundation.gui.menu.AbstractSimiContainerScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -22,6 +24,11 @@ public class FoodDispenserScreen extends AbstractSimiContainerScreen<FoodDispens
         setWindowSize(background.getWidth(), background.getHeight() + AllGuiTextures.PLAYER_INVENTORY.getHeight());
         super.init();
         clearWidgets();
+        // Same confirm checkmark as Create's package port / postbox screen; the window is read-only so it just closes.
+        IconButton confirm = new IconButton(getGuiLeft() + background.getWidth() - 33,
+                getGuiTop() + background.getHeight() - 24, AllIcons.I_CONFIRM);
+        confirm.withCallback(this::onClose);
+        addRenderableWidget(confirm);
     }
 
     @Override

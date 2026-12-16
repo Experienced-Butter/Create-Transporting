@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2-beta — 2026-12-16
+
+Bug-fix release (beta). Both client and server should update (creative tab items, GUI fix, train food dispensing fix).
+
+### Fixed
+- **Missing creative tab entries**: Food Shelf and all 16 Food Dispensers are now included in Create: Village Transit's creative tab.
+- **Food Dispenser GUI confirm button**: the bottom-right checkmark is now Create's real `IconButton` (same position and icon as Create's package port screen); clicking it closes the GUI instead of being a dead background pixel.
+- **Train not loading food from dispensers**: arrival food loading now binds the dispenser lookup to the actual **Create train station block position** (`lamp.trainStationPos`). It previously passed the village station position, so dispensers bound to the Create station never matched and food stayed in the dispenser.
+- **Stopped-train food loading**: food dispensing also runs once per second while a train is stopped at a linked village station, so trains already parked on world load (or dispensers filled after arrival) load food without needing to leave and return.
 ## 0.3.1-beta — 2026-12-16
 
 Trade station & coin update (beta). **Both client and server must update** (new recipes, GUI). The published `0.3.0-beta` (Catering Update) remains available on CurseForge/GitHub.

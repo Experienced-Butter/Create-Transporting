@@ -115,6 +115,9 @@ public final class TrainTracker {
                         data.setDirty();
                     }
                 }
+                if (stationId != null) {
+                    dispenseFood(server, data, train, station);
+                }
                 if (now % com.experiencedbutter.villagetransit.config.VTConfig.foodFeedIntervalTicks() == 0L) {
                     TrainManifest feedManifest = data.peekManifest(train.id);
                     boolean moving;
@@ -156,6 +159,51 @@ public final class TrainTracker {
         }
     }
 
+    /** Periodic food loading while a train is stopped at a linked village station (also covers trains already parked on load). */
+    private static void dispenseFood(MinecraftServer server, VillageTransitData data, Train train, GlobalStation station) {
+        if (station == null) {
+            return;
+        }
+        LampRecord lamp = data.findLampForStation(station.id);
+        if (lamp == null || !lamp.hasVillage()) {
+            return;
+        }
+        StationRecord village = data.get(lamp.village);
+        if (village == null || village.state != VillageStationState.ACTIVE) {
+            return;
+        }
+        ServerLevel level = server.getLevel(lamp.village.dimension());
+        if (level != null) {
+            dispenseFood(server, data, train, lamp, level);
+        }
+    }
+
+    private static void dispenseFood(MinecraftServer server, VillageTransitData data, Train train,
+                                     LampRecord lamp, ServerLevel level) {
+        BlockPos targetPos = stationDispenserTarget(lamp, level);
+        if (targetPos == null) {
+            return;
+        }
+        TrainManifest manifest = data.manifest(train.id);
+        try {
+            List<net.neoforged.neoforge.items.IItemHandler> storage = trainItemStorage(train);
+            List<com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage> shelves = trainShelfStorages(train);
+            com.experiencedbutter.villagetransit.food.FoodDispensing.dispenseAtStation(manifest,
+                    storage, shelves, level, targetPos);
+            com.experiencedbutter.villagetransit.food.FoodDispensing.refillShelvesFromStorage(manifest, storage, shelves);
+            com.experiencedbutter.villagetransit.food.FoodDispensing.returnPendingContainers(manifest, storage,
+                    level, lamp.village.pos().above());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Food dispensers are bound to the Create station block, not to the village station block. */
+    private static BlockPos stationDispenserTarget(LampRecord lamp, ServerLevel level) {
+        if (lamp.trainStationPos != null && lamp.trainStationPos.dimension().equals(level.dimension())) {
+            return lamp.trainStationPos.pos();
+        }
+        return null;
+    }
     private static GlobalStation safeCurrentStation(Train train) {
         try {
             return train.getCurrentStation();
@@ -198,18 +246,9 @@ public final class TrainTracker {
             return;
         }
         TrainManifest manifest = data.manifest(train.id);
-        // Food: dispensers bound to this station load food, then shelves refill from packaged vault food,
-        // and containers owed from meals eaten en route are handed back (or dropped at the station).
-        try {
-            List<net.neoforged.neoforge.items.IItemHandler> storage = trainItemStorage(train);
-            List<com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage> shelves = trainShelfStorages(train);
-            com.experiencedbutter.villagetransit.food.FoodDispensing.dispenseAtStation(manifest,
-                    storage, shelves, level, lamp.village.pos());
-            com.experiencedbutter.villagetransit.food.FoodDispensing.refillShelvesFromStorage(manifest, storage, shelves);
-            com.experiencedbutter.villagetransit.food.FoodDispensing.returnPendingContainers(manifest, storage,
-                    level, lamp.village.pos().above());
-        } catch (Throwable ignored) {
-        }
+        // Food: dispensers bound to this train station load food, then shelves refill from packaged vault
+        // food, and containers owed from meals eaten en route are handed back (or dropped at the station).
+        dispenseFood(server, data, train, lamp, level);
         int waitingBefore = village.passengers.size();
         int freeSeatsBefore = 0;
 
