@@ -8,7 +8,7 @@ modId = "create_village_transit_debug"
 version = "0.1.0"
 displayName = "Create: Village Transit Debug Addon"
 authors = "Experienced_Butter"
-description = '''DEBUG ONLY addon for Create: Village Transit. Adds /cvdebug commands to create packaged-marker food directly in inventories. Do not ship.'''
+description = '''DEBUG ONLY addon for Create: Village Transit. Adds /cvdebug commands to create packaged-marker food, inspect/change server config at runtime (e.g. traveller refresh speed) and relax village-station placement for testing (any distance, multiple stations per village). Do not ship.'''
 
 [[dependencies.create_village_transit_debug]]
 modId = "neoforge"
