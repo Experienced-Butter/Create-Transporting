@@ -109,7 +109,7 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
 
         int coinIndex = menu.outputCoin();
         ItemStack coinStack = new ItemStack(Coins.ALL.get(coinIndex).get());
-        graphics.renderItem(coinStack, DROPDOWN_X + 2, DROPDOWN_Y + 1);
+        renderCoinIcon(graphics, coinStack, DROPDOWN_X + 4.0F, DROPDOWN_Y + 1.0F);
         String coinName = Component.translatable(coinStack.getItem().getDescriptionId()).getString();
         Component label = Component.translatable("gui.create_village_transit.trade.output", coinName);
         graphics.drawString(this.font, label, DROPDOWN_X + 22, DROPDOWN_Y + 3, TEXT, false);
@@ -163,13 +163,21 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
                 graphics.fill(x + 1, rowY, x + DROPDOWN_W - 1, rowY + OPTION_H, 0xFF2F3A2F);
             }
             ItemStack stack = new ItemStack(Coins.ALL.get(index).get());
-            graphics.renderItem(stack, x + 3, rowY);
+            renderCoinIcon(graphics, stack, x + 5.0F, rowY + 0.5F);
             String name = Component.translatable(stack.getItem().getDescriptionId()).getString();
             graphics.drawString(this.font, name, x + 22, rowY + 2, index == selected ? GOLD : TEXT, false);
         }
         graphics.pose().popPose();
     }
 
+    /** Renders a coin icon at 75% scale so it fits cleanly inside the 14px dropdown and 13px option rows. */
+    private void renderCoinIcon(GuiGraphics graphics, ItemStack stack, float x, float y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0.0F);
+        graphics.pose().scale(0.75F, 0.75F, 1.0F);
+        graphics.renderItem(stack, 0, 0);
+        graphics.pose().popPose();
+    }
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double localX = mouseX - this.leftPos;
