@@ -114,9 +114,9 @@ With Create: Aeronautics (and its dependencies) installed, physical structures c
 
 Place a **Trade Station** to manage your wallet. It binds to its owner when placed and can display the owner's balance and deposit/withdraw coins as items.
 
-The Trade Station has deposit and withdraw modes: deposit converts coins in its storage into the owner's balance, and withdraw converts the owner's balance into coins. Both modes require a redstone signal to operate.
+The Trade Station has deposit and withdraw modes: deposit converts all coins in its storage into the owner's balance, while withdraw lets you pick one coin type from a dropdown in the GUI and mints only that coin from the owner's balance. Both modes require a redstone signal to operate.
 
-There are 7 coin tiers — Copper, Iron, Gold, Amethyst, Diamond, Emerald and Netherite — each 10× the previous value. They have no direct conversion; coins can only be obtained through the Trade Station's withdraw mode and are intended as a material for server admins and modpack authors.
+There are 7 coin tiers — Copper, Iron, Gold, Amethyst, Diamond, Emerald and Netherite — each 10× the previous value. Higher coins can be broken down into 10 of the next lower coin in a crafting table (shapeless). Coins are intended as a material for server admins and modpack authors.
 
 ### Accidents
 

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "create_village_transit:emerald_coin" }
+  ],
+  "result": { "id": "create_village_transit:diamond_coin", "count": 10 }
+}

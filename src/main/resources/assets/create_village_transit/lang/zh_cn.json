@@ -146,5 +146,6 @@
   "message.create_village_transit.lamp_unload_no_connector": "站台灯未绑定对接连接器",
   "message.create_village_transit.lamp_unload_no_village": "站台灯未绑定村庄站点",
   "message.create_village_transit.lamp_unload_not_docked": "对接连接器当前没有连接物理结构",
-  "message.create_village_transit.lamp_unload_paused": "该物理结构已暂停旅客转移"
+  "message.create_village_transit.lamp_unload_paused": "该物理结构已暂停旅客转移",
+  "gui.create_village_transit.trade.output": "输出：%s"
 }

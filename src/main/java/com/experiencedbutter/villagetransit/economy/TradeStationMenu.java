@@ -22,6 +22,7 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 public class TradeStationMenu extends AbstractContainerMenu {
 
     public static final int BUTTON_TOGGLE_MODE = 300;
+    public static final int BUTTON_SELECT_COIN_BASE = 310;
     public static final int COIN_SLOTS = 7;
 
     private final BlockPos pos;
@@ -40,11 +41,11 @@ public class TradeStationMenu extends AbstractContainerMenu {
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, 9 + row * 9 + col, 8 + col * 18, 84 + row * 18));
+                addSlot(new Slot(inventory, 9 + row * 9 + col, 8 + col * 18, 102 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 8 + col * 18, 142));
+            addSlot(new Slot(inventory, col, 8 + col * 18, 160));
         }
         addDataSlots(data);
     }
@@ -69,6 +70,11 @@ public class TradeStationMenu extends AbstractContainerMenu {
         return (data.get(2) & 2) != 0;
     }
 
+    /** Index into Coins.ALL of the coin type minted in withdraw mode. */
+    public int outputCoin() {
+        return Math.max(0, Math.min(Coins.ALL.size() - 1, data.get(3)));
+    }
+
     @Override
     public void broadcastChanges() {
         if (station != null && station.getLevel() instanceof ServerLevel level) {
@@ -78,6 +84,7 @@ public class TradeStationMenu extends AbstractContainerMenu {
             data.set(1, (int) (balance >>> 32));
             int flags = (station.withdrawMode ? 1 : 0) | (station.isPowered(level) ? 2 : 0);
             data.set(2, flags);
+            data.set(3, Math.max(0, Math.min(Coins.ALL.size() - 1, station.outputCoin)));
         }
         super.broadcastChanges();
     }
@@ -98,6 +105,16 @@ public class TradeStationMenu extends AbstractContainerMenu {
                 } else {
                     station.deposit(data);
                 }
+            }
+            return true;
+        }
+        if (id >= BUTTON_SELECT_COIN_BASE && id < BUTTON_SELECT_COIN_BASE + Coins.ALL.size()) {
+            station.outputCoin = id - BUTTON_SELECT_COIN_BASE;
+            station.setChanged();
+            var data = com.experiencedbutter.villagetransit.data.VillageTransitData
+                    .get(serverPlayer.serverLevel().getServer());
+            if (station.withdrawMode && station.isPowered(serverPlayer.serverLevel())) {
+                station.refill(data);
             }
             return true;
         }

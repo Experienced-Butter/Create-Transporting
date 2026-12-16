@@ -1,12 +1,14 @@
 package com.experiencedbutter.villagetransit.client;
 
+import com.experiencedbutter.villagetransit.economy.Coins;
 import com.experiencedbutter.villagetransit.economy.TradeStationMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
-/** Trade station: coin slots, deposit/withdraw switch and the player inventory. */
+/** Trade station: coin slots, deposit/withdraw switch, output coin dropdown and the player inventory. */
 public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu> {
 
     private static final int PANEL = 0xFF2B2B2B;
@@ -19,14 +21,24 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
     private static final int GOOD = 0xFF2FD27A;
 
     private static final int BUTTON_X = 8;
-    private static final int BUTTON_Y = 58;
+    private static final int BUTTON_Y = 56;
     private static final int BUTTON_W = 84;
     private static final int BUTTON_H = 14;
+    private static final int POWER_X = 96;
+    private static final int POWER_Y = 59;
+
+    private static final int DROPDOWN_X = 8;
+    private static final int DROPDOWN_Y = 74;
+    private static final int DROPDOWN_W = 160;
+    private static final int DROPDOWN_H = 14;
+    private static final int OPTION_H = 13;
+
+    private boolean dropdownOpen;
 
     public TradeStationScreen(TradeStationMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 168;
+        this.imageHeight = 188;
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelY = 1000;
@@ -48,16 +60,27 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                slotBackground(graphics, x + 8 + col * 18, y + 84 + row * 18);
+                slotBackground(graphics, x + 8 + col * 18, y + 102 + row * 18);
             }
         }
         for (int col = 0; col < 9; col++) {
-            slotBackground(graphics, x + 8 + col * 18, y + 142);
+            slotBackground(graphics, x + 8 + col * 18, y + 160);
         }
 
+        // Mode toggle button
         graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + BUTTON_H, 0xFF4A5D3A);
         graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + 1, BORDER);
         graphics.fill(x + BUTTON_X, y + BUTTON_Y + BUTTON_H - 1, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + BUTTON_H, BORDER);
+
+        // Output coin dropdown box
+        graphics.fill(x + DROPDOWN_X, y + DROPDOWN_Y, x + DROPDOWN_X + DROPDOWN_W,
+                y + DROPDOWN_Y + DROPDOWN_H, dropdownOpen ? 0xFF3A3A5A : 0xFF2A2A2A);
+        graphics.fill(x + DROPDOWN_X, y + DROPDOWN_Y, x + DROPDOWN_X + DROPDOWN_W, y + DROPDOWN_Y + 1, BORDER);
+        graphics.fill(x + DROPDOWN_X, y + DROPDOWN_Y + DROPDOWN_H - 1, x + DROPDOWN_X + DROPDOWN_W,
+                y + DROPDOWN_Y + DROPDOWN_H, BORDER);
+        graphics.fill(x + DROPDOWN_X, y + DROPDOWN_Y, x + DROPDOWN_X + 1, y + DROPDOWN_Y + DROPDOWN_H, BORDER);
+        graphics.fill(x + DROPDOWN_X + DROPDOWN_W - 1, y + DROPDOWN_Y, x + DROPDOWN_X + DROPDOWN_W,
+                y + DROPDOWN_Y + DROPDOWN_H, BORDER);
     }
 
     private void slotBackground(GuiGraphics graphics, int x, int y) {
@@ -82,13 +105,85 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
         Component power = menu.powered()
                 ? Component.translatable("gui.create_village_transit.trade.powered")
                 : Component.translatable("gui.create_village_transit.trade.unpowered");
-        graphics.drawString(this.font, power, 100, BUTTON_Y + 3, menu.powered() ? GOOD : SUBTLE, false);
+        graphics.drawString(this.font, power, POWER_X, POWER_Y, menu.powered() ? GOOD : SUBTLE, false);
+
+        int coinIndex = menu.outputCoin();
+        ItemStack coinStack = new ItemStack(Coins.ALL.get(coinIndex).get());
+        graphics.renderItem(coinStack, DROPDOWN_X + 2, DROPDOWN_Y + 1);
+        String coinName = Component.translatable(coinStack.getItem().getDescriptionId()).getString();
+        Component label = Component.translatable("gui.create_village_transit.trade.output", coinName);
+        graphics.drawString(this.font, label, DROPDOWN_X + 22, DROPDOWN_Y + 3, TEXT, false);
+        // small downward arrow on the right
+        int ax = DROPDOWN_X + DROPDOWN_W - 12;
+        int ay = DROPDOWN_Y + 5;
+        for (int i = 0; i < 4; i++) {
+            graphics.fill(ax + i, ay + i, DROPDOWN_X + DROPDOWN_W - 4 - i, ay + i + 1, TEXT);
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (dropdownOpen) {
+            renderDropdownList(graphics, mouseX, mouseY);
+        }
+    }
+
+    private void renderDropdownList(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = this.leftPos + DROPDOWN_X;
+        int y = this.topPos + DROPDOWN_Y + DROPDOWN_H;
+        int count = Coins.ALL.size();
+        int height = count * OPTION_H + 2;
+        graphics.fill(x, y, x + DROPDOWN_W, y + height, 0xF01E1E1E);
+        graphics.fill(x, y, x + DROPDOWN_W, y + 1, BORDER);
+        graphics.fill(x, y + height - 1, x + DROPDOWN_W, y + height, BORDER);
+        graphics.fill(x, y, x + 1, y + height, BORDER);
+        graphics.fill(x + DROPDOWN_W - 1, y, x + DROPDOWN_W, y + height, BORDER);
+        int selected = menu.outputCoin();
+        for (int row = 0; row < count; row++) {
+            int index = count - 1 - row;
+            int rowY = y + 1 + row * OPTION_H;
+            boolean hover = mouseX >= x + 1 && mouseX <= x + DROPDOWN_W - 1
+                    && mouseY >= rowY && mouseY < rowY + OPTION_H;
+            if (hover) {
+                graphics.fill(x + 1, rowY, x + DROPDOWN_W - 1, rowY + OPTION_H, 0xFF3A4A5A);
+            } else if (index == selected) {
+                graphics.fill(x + 1, rowY, x + DROPDOWN_W - 1, rowY + OPTION_H, 0xFF2F3A2F);
+            }
+            ItemStack stack = new ItemStack(Coins.ALL.get(index).get());
+            graphics.renderItem(stack, x + 3, rowY);
+            String name = Component.translatable(stack.getItem().getDescriptionId()).getString();
+            graphics.drawString(this.font, name, x + 22, rowY + 2, index == selected ? GOLD : TEXT, false);
+        }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double localX = mouseX - this.leftPos;
         double localY = mouseY - this.topPos;
+        if (dropdownOpen) {
+            int listTop = DROPDOWN_Y + DROPDOWN_H + 1;
+            int count = Coins.ALL.size();
+            int listBottom = listTop + count * OPTION_H;
+            if (button == 0 && localX >= DROPDOWN_X && localX <= DROPDOWN_X + DROPDOWN_W
+                    && localY >= listTop && localY < listBottom) {
+                int row = (int) ((localY - listTop) / OPTION_H);
+                int index = count - 1 - row;
+                if (index >= 0 && index < count && this.minecraft != null && this.minecraft.gameMode != null) {
+                    this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId,
+                            TradeStationMenu.BUTTON_SELECT_COIN_BASE + index);
+                }
+                dropdownOpen = false;
+                return true;
+            }
+            dropdownOpen = false;
+            return true;
+        }
+        if (button == 0 && localX >= DROPDOWN_X && localX < DROPDOWN_X + DROPDOWN_W
+                && localY >= DROPDOWN_Y && localY < DROPDOWN_Y + DROPDOWN_H) {
+            dropdownOpen = true;
+            return true;
+        }
         if (button == 0 && localX >= BUTTON_X && localX < BUTTON_X + BUTTON_W
                 && localY >= BUTTON_Y && localY < BUTTON_Y + BUTTON_H) {
             if (this.minecraft != null && this.minecraft.gameMode != null) {

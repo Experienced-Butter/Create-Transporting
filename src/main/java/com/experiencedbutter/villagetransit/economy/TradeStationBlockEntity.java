@@ -41,6 +41,8 @@ public class TradeStationBlockEntity extends BlockEntity {
 
     /** false = coins become balance, true = balance becomes coins. */
     public boolean withdrawMode;
+    /** Index into {@link Coins#ALL} of the only denomination minted in withdraw mode. */
+    public int outputCoin;
     public UUID owner;
 
     private int tickCounter;
@@ -91,7 +93,10 @@ public class TradeStationBlockEntity extends BlockEntity {
         }
     }
 
-    /** Mints coins from the balance into the slots (largest denominations first). */
+    /**
+     * Mints coins from the balance in withdraw mode. Only the coin type selected in {@code outputCoin} is
+     * minted; up to {@code economy.maxMintPerRefill} coins are produced per refill tick.
+     */
     public void refill(VillageTransitData data) {
         if (data == null || owner == null || level == null || level.isClientSide) {
             return;
@@ -100,32 +105,36 @@ public class TradeStationBlockEntity extends BlockEntity {
         if (data.balance(owner) <= 0) {
             return;
         }
-        int perSlot = cfg.maxMintPerRefill;
-        for (int i = Coins.ALL.size() - 1; i >= 0; i--) {
-            CoinItem coin = Coins.ALL.get(i).get();
-            ItemStack current = inventory.getStackInSlot(i);
+        int index = Math.max(0, Math.min(Coins.ALL.size() - 1, outputCoin));
+        CoinItem coin = Coins.ALL.get(index).get();
+        int perRefill = Math.max(1, cfg.maxMintPerRefill);
+        int minted = 0;
+        // Top up existing stacks of the selected coin first, then use empty coin slots.
+        for (int slot = 0; slot < inventory.getSlots() && minted < perRefill; slot++) {
+            ItemStack current = inventory.getStackInSlot(slot);
             if (!current.isEmpty() && current.getItem() != coin) {
                 continue;
             }
-            int room = coin.getDefaultMaxStackSize() - current.getCount();
-            int maxCoins = (int) Math.min(Math.min(room, perSlot), data.balance(owner) / coin.faceValue());
+            int room = Math.min(coin.getDefaultMaxStackSize() - current.getCount(), perRefill - minted);
+            int maxCoins = (int) Math.min(room, data.balance(owner) / coin.faceValue());
             for (int c = 0; c < maxCoins; c++) {
                 if (data.balance(owner) < coin.faceValue()) {
                     break;
                 }
                 data.addBalance(owner, -coin.faceValue());
-                ItemStack stack = inventory.getStackInSlot(i);
-                if (stack.isEmpty()) {
-                    inventory.setStackInSlot(i, new ItemStack(coin, 1));
+                if (inventory.getStackInSlot(slot).isEmpty()) {
+                    inventory.setStackInSlot(slot, new ItemStack(coin, 1));
                 } else {
-                    stack.grow(1);
+                    inventory.getStackInSlot(slot).grow(1);
                 }
+                minted++;
             }
         }
-        setChanged();
-        data.setDirty();
+        if (minted > 0) {
+            setChanged();
+            data.setDirty();
+        }
     }
-
     /** Mints a single coin of the given denomination into its slot, if the balance allows it. */
     public boolean mintOne(VillageTransitData data, int index) {
         if (data == null || owner == null || index < 0 || index >= Coins.ALL.size()) {
@@ -166,6 +175,7 @@ public class TradeStationBlockEntity extends BlockEntity {
             tag.put("Owner", NbtUtils.createUUID(owner));
         }
         tag.putBoolean("WithdrawMode", withdrawMode);
+        tag.putInt("OutputCoin", outputCoin);
     }
 
     @Override
@@ -174,5 +184,6 @@ public class TradeStationBlockEntity extends BlockEntity {
         inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
         owner = tag.contains("Owner") ? NbtUtils.loadUUID(tag.get("Owner")) : null;
         withdrawMode = tag.getBoolean("WithdrawMode");
+        outputCoin = Math.max(0, Math.min(Coins.ALL.size() - 1, tag.getInt("OutputCoin")));
     }
 }

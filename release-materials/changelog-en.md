@@ -35,6 +35,9 @@
 - All catering tunables moved to server config `catering.*` (including `dispenserBindRange`, complexity/quality/effect weights, alcohol words and quality tiers).
 - New `debug.*` options for feeding/refill/conversion records, with optional dedicated log file (default off; records go to `latest.log` by default).
 
+### Trade Station output coin selector & coin breaking recipes
+- Trade Station withdraw mode now has a dropdown in the GUI to select exactly one coin type to mint; powered stations mint only that coin (up to `economy.maxMintPerRefill` per refill tick, filling matching stacks or empty slots). Deposit mode still deposits every coin stored in the station.
+- Added 6 shapeless crafting recipes: 1 higher coin → 10 of the next lower coin (Iron→Copper, Gold→Iron, Amethyst→Gold, Diamond→Amethyst, Emerald→Diamond, Netherite→Emerald).
 ### Notes
 - Beta release: both client and server must update. Sable/Create: Aeronautics remain optional for air transport.
 - Known limitations: a few code-driven drinks (e.g. Farmer's Delight hot cocoa, Vinery juices/empty bottle) are not treated as supported foods; structure-side catering/disembark features are new and should be tested in your world.

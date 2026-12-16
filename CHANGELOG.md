@@ -4,6 +4,10 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Trade Station output coin dropdown & coin breaking recipes
+- Trade Station withdraw mode has a GUI dropdown selecting exactly one coin type; powered stations mint only that coin (filling matching stacks / empty slots, capped by `economy.maxMintPerRefill` per tick). Deposit mode still deposits all stored coins.
+- Added 6 shapeless recipes: 1 higher coin → 10 of the next lower coin (Iron→Copper, Gold→Iron, Amethyst→Gold, Diamond→Amethyst, Emerald→Diamond, Netherite→Emerald).
+
 ### Dev tooling: debug-only addon for packaged-marker testing
 - New separate debug-only addon module (`src/debugAddon`, task `debugAddonJar`, output `build/debug-addon/create_village_transit_debug-0.1.0.jar`). It is never part of the release jar; copy it into dev `mods` folders only.
 - `/cvdebug pack`, `/cvdebug packitem <namespace:item>` and `/cvdebug unseal` create packaged-marker food stacks directly in the player's inventory and unseal them, so packaged display/rules can be tested without a train or vault. All production rules (FoodRegistry rejects packaged, extraction unseals, vault-only packaging) stay unchanged.
