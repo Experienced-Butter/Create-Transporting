@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "Create: Village Transit Debug Addon (debug only)",
+    "pack_format": 34,
+    "supported_formats": [34, 48]
+  }
+}

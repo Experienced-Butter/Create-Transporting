@@ -4,6 +4,11 @@
 
 Catering update (beta). **Both client and server must update** (new blocks, items, data component, mixins).
 
+### Dev tooling: debug-only addon for packaged-marker testing
+- New separate debug-only addon module (`src/debugAddon`, task `debugAddonJar`, output `build/debug-addon/create_village_transit_debug-0.1.0.jar`). It is never part of the release jar; copy it into dev `mods` folders only.
+- `/cvdebug pack`, `/cvdebug packitem <namespace:item>` and `/cvdebug unseal` create packaged-marker food stacks directly in the player's inventory and unseal them, so packaged display/rules can be tested without a train or vault. All production rules (FoodRegistry rejects packaged, extraction unseals, vault-only packaging) stay unchanged.
+
+
 ### Feature: "Disembark Passengers" schedule action & platform-lamp disembark
 - New Create train schedule action `create_village_transit:disembark_passengers` ("Disembark Passengers" / "卸下乘客"; immediate action, no conditions). Registered in Create's `Schedule.INSTRUCTION_TYPES` on both client and server; appears in the schedule editor's "Add Action" list.
 - Execution: at the station the train is currently stopped at (must be linked to a village station via a platform lamp), every NPC traveller on board gets off. Travellers whose origin is this very station step off back to its waiting list without payout (freshly boarded passengers are preserved); all other travellers are settled with the normal arrival rules (distance payout, route records, meal bonuses, owner credit, hourly limits). Player-occupied seats stay untouched. Unlinked/unknown stations or an empty train are a no-op (passengers remain). Containers owed are returned, seat NPCs resync immediately and the schedule advances immediately.

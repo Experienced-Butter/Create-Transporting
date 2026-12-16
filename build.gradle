@@ -275,3 +275,22 @@ tasks.register('recolorCreateTextures') {
 tasks.named('processResources') {
     dependsOn tasks.named('recolorCreateTextures')
 }
+
+
+// ------------------------------------------------------------------ debug-only addon mod (never shipped)
+def debugAddonClassesDir = layout.buildDirectory.dir('debug-addon/classes')
+tasks.register('compileDebugAddon', JavaCompile) {
+    dependsOn tasks.named('classes')
+    source = fileTree('src/debugAddon/java')
+    classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+    destinationDirectory = debugAddonClassesDir
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+tasks.register('debugAddonJar', Jar) {
+    dependsOn tasks.named('compileDebugAddon')
+    archiveFileName = 'create_village_transit_debug-0.1.0.jar'
+    destinationDirectory = layout.buildDirectory.dir('debug-addon')
+    from debugAddonClassesDir
+    from('src/debugAddon/resources')
+}
