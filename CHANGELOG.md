@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4-beta — 2026-12-16
+
+Balance/frequency tweak (beta).
+
+### Changed
+- Stopped-train boarding attempts now run **once every 5 seconds** (100 ticks) instead of every second. Arrival still boards waiting travellers immediately in the normal arrival pass; trains already parked when the world loads get their first periodic attempt 5 seconds later. Forced "Disembark Passengers" still suppresses periodic boarding at that station until departure.
 ## 0.3.3-beta — 2026-12-16
 
 Interaction & passenger fixes (beta). Both client and server should update (client targeting/GUI, server boarding/profile; mixin additions).

@@ -54,6 +54,9 @@ public final class TrainTracker {
     private static final Map<UUID, List<TrainManifest.SeatKey>> LAST_SEATS = new java.util.concurrent.ConcurrentHashMap<>();
     /** Station at which a forced disembark ran; periodic boarding is suppressed there until the train departs. */
     private static final Map<UUID, UUID> SUPPRESS_BOARDING_STATION = new HashMap<>();
+    /** Next game tick at which the stopped-train boarding pass may run (every 5 seconds). */
+    private static final Map<UUID, Long> NEXT_BOARDING_TICK = new HashMap<>();
+    private static final long BOARDING_ATTEMPT_INTERVAL = 100L;
 
     private TrainTracker() {
     }
@@ -66,6 +69,7 @@ public final class TrainTracker {
         LAST_DIM.clear();
         TrainRecomposition.reset();
         SUPPRESS_BOARDING_STATION.clear();
+        NEXT_BOARDING_TICK.clear();
         primed = false;
     }
 
@@ -85,6 +89,9 @@ public final class TrainTracker {
             UUID previous = LAST_STATION.put(train.id, stationId);
             if (stationId == null || !stationId.equals(SUPPRESS_BOARDING_STATION.get(train.id))) {
                 SUPPRESS_BOARDING_STATION.remove(train.id);
+            }
+            if (stationId == null) {
+                NEXT_BOARDING_TICK.remove(train.id);
             }
 
             if (!firstTick && stationId != null && !stationId.equals(previous)) {
@@ -123,7 +130,15 @@ public final class TrainTracker {
                 }
                 if (stationId != null) {
                     dispenseFood(server, data, train, station);
-                    boardWhileStopped(server, data, train, station, scanned);
+                    Long nextBoard = NEXT_BOARDING_TICK.get(train.id);
+                    if (nextBoard == null) {
+                        nextBoard = now + BOARDING_ATTEMPT_INTERVAL;
+                        NEXT_BOARDING_TICK.put(train.id, nextBoard);
+                    }
+                    if (now >= nextBoard) {
+                        boardWhileStopped(server, data, train, station, scanned);
+                        NEXT_BOARDING_TICK.put(train.id, now + BOARDING_ATTEMPT_INTERVAL);
+                    }
                 }
                 if (now % com.experiencedbutter.villagetransit.config.VTConfig.foodFeedIntervalTicks() == 0L) {
                     TrainManifest feedManifest = data.peekManifest(train.id);
@@ -336,6 +351,7 @@ public final class TrainTracker {
         ArrivalPipeline.Outcome outcome = ArrivalPipeline.apply(data, village, lamp.village, manifest,
                 seats, playerSeats, train.owner, now, cfg);
 
+        NEXT_BOARDING_TICK.put(train.id, now + BOARDING_ATTEMPT_INTERVAL);
         if (cfg.logTransfers) {
             CreateVillageTransit.LOGGER.info("[transfer] train {} at {} -> alighted {} stayed {} boarded {} paid {} waiting {} seats {} free {}",
                     train.id, lamp.village.pos(), outcome.alighted(), outcome.stayed(), outcome.boarded(), outcome.paid(), waitingBefore, seats.size(), freeSeatsBefore);
