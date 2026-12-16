@@ -129,12 +129,24 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
         }
     }
 
+    @Override
+    protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        // While the dropdown is open it covers the player inventory; suppress hovered-slot tooltips behind it.
+        if (!dropdownOpen) {
+            super.renderTooltip(graphics, mouseX, mouseY);
+        }
+    }
+
     private void renderDropdownList(GuiGraphics graphics, int mouseX, int mouseY) {
+        // Slot item icons are drawn at a higher GUI z than plain fills/text. Lift the whole popup above them
+        // (and above the container tooltip layer) so the inventory cannot show through the open list.
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 600.0F);
         int x = this.leftPos + DROPDOWN_X;
         int y = this.topPos + DROPDOWN_Y + DROPDOWN_H;
         int count = Coins.ALL.size();
         int height = count * OPTION_H + 2;
-        graphics.fill(x, y, x + DROPDOWN_W, y + height, 0xF01E1E1E);
+        graphics.fill(x, y, x + DROPDOWN_W, y + height, 0xFF1E1E1E);
         graphics.fill(x, y, x + DROPDOWN_W, y + 1, BORDER);
         graphics.fill(x, y + height - 1, x + DROPDOWN_W, y + height, BORDER);
         graphics.fill(x, y, x + 1, y + height, BORDER);
@@ -155,6 +167,7 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
             String name = Component.translatable(stack.getItem().getDescriptionId()).getString();
             graphics.drawString(this.font, name, x + 22, rowY + 2, index == selected ? GOLD : TEXT, false);
         }
+        graphics.pose().popPose();
     }
 
     @Override
