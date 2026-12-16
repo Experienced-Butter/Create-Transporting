@@ -1,165 +1,157 @@
-# Create: Village Transit / 机械动力：通勤运输
+# 机械动力：通勤运输（Create: Village Transit）
 
-<img src="logo.png" alt="Create: Village Transit" width="160" align="right">
+*——村庄之间，列车穿行，旅客与期待一同奔赴远方——*
 
-> **Release 0.1.1** · Minecraft 1.21.1 · NeoForge 21.1 · Create 6.0.10 · MIT
+欢迎来到机械动力：通勤运输！
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-green)]()
-[![NeoForge](https://img.shields.io/badge/NeoForge-21.1-orange)]()
-[![Create](https://img.shields.io/badge/Create-6.0.10-blue)]()
-[![License](https://img.shields.io/badge/License-MIT-yellow)]()
+本 Mod 为机械动力原版铁路添加了村庄间客运玩法，同时也支持通过物理结构（需要可选前置 Create: Aeronautics / Sable）进行航空客运。铁路客运系统继承了 Create 铁路系统一贯的跨未加载区块运行能力，性能开销极小。
 
-A **Create** add-on that turns villages into passenger stations. Villages attract travellers,
-platform lamps link a village to a train station, passenger seats carry travellers on trains,
-and every arrival pays the train owner for the people who got off.
+本 Mod 配置文件完整，绝大多数重要参数与关键算法都可以自行调整，尽可能为服务器管理员与整合包作者提供最大限度的自由。
 
-> 一个 Create 附属模组：把村庄变成客运站点。村庄会自然产生旅客，站台路灯把村庄与列车站点绑定，
-> 旅客座垫把旅客装上车，列车到站时按目的、耐心与距离向车主结算报酬。
+**当前版本：0.3.0-beta（餐饮更新）**
+**支持版本：Minecraft 1.21.1 · NeoForge 21.1+ · 需要 Create 6.0.10+**
 
----
+## Mod 核心玩法
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+### 1、旅客生成
 
-## Features / 玩法
+在自然生成的村庄（兼容各类地形 Mod，可在配置文件中修改）中放置“村庄站点”方块。
 
-| Block / Item | 中文 | Purpose |
-|---|---|---|
-| Village Station | 村庄站点 | Census of the surrounding village, traveller list, manual refresh |
-| Platform Lamp | 站台路灯 | Binds one village station to one train station (two filter-like slots) |
-| Passenger Seat ×16 | 旅客座垫 | Works like a Create seat in the world; holds one traveller on a train |
-| Trade Station | 交易站 | Shows the owner's balance; withdraw / deposit coins, hopper & pipe friendly |
-| Passenger | 旅客 | Non-stackable item carrying purpose, patience and origin |
-| Coins ×7 | 硬币 | Copper … Netherite, face values `10 … 10^7` |
+村庄站点将自动识别所处村庄的村民人口与职业情况，并作为生成“旅客”的依据。
 
-**Travellers** have a purpose (Travel / Relocate / Trade) and patience (1–8, plus an ultra-patient
-variant that never expires while waiting). Every list update decrements patience; patience 0 means
-the traveller gives up and leaves. Boarding happens in arrival order; on board, patience is
-decremented at every station and the traveller leaves when patience runs out or when the arriving
-village matches the preference of their purpose.
+每个旅客都有自己的目的与耐心值，这将影响后续的逻辑判断。
 
-**Rewards** scale with purpose base value, remaining patience and travel distance (with a dead zone
-and soft cap), are reduced for repeated runs on the same village pair, and are paid into the train
-owner's wallet — even while the owner is offline. Crashes, derailments and dismantling charge the
-owner based on where the accident happened.
+随后，村庄站点将定期刷新旅客，并随着时间推移持续更新旅客列表。
 
-Everything — census interval, travel chance, purpose weights, patience weights, reward bases,
-distance curve, anti-farm limits, link distance, auto-withdraw — is configurable. See
-[DESIGN.md](DESIGN.md) for the full specification.
+### 2、旅客登车
 
----
+放置一个“站台路灯”方块，并将其分别绑定至一个列车站点与一个村庄站点，即可将该列车站点与村庄站点联系起来。
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+如果有列车停靠此列车站点，则村庄站点里的旅客会尝试登车。
 
-## Requirements
+列车乘客承载上限由车上的“旅客座垫”数量决定，每个旅客座垫可以承载一名旅客。已经被玩家占用的旅客座垫无法承载旅客。
 
-- Minecraft **1.21.1**
-- NeoForge **21.1.x**
-- Create **6.0.10** (compatible with `6.0.x`)
+登车后旅客将随着列车前进，去往其他地区（可以跨过未加载区块）。
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+### 3、旅客下车
 
-## Installation
+当车上有旅客的列车到达另一个有村庄站点的列车站点时，车上的旅客会尝试下车。
 
-Drop the jar into `mods/` next to Create. No other dependencies.
+此时，旅客们将查看绑定的村庄站点的情况，并根据自己的目的选择是否下车，如果不下车则耐心值下降。特别地，耐心值归零的旅客一定会下车。
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+下车的旅客将根据始发点与终点间的直线距离、自身目的与剩余耐心值计算报酬，并直接计入车主账户名下。
 
-## Building
+需要注意，两个相距过近的村庄站点间无法进行客运，以此避免两村对开刷钱。
 
-```bash
-./gradlew build
-# jar: build/libs/create_village_transit-<version>.jar
-```
+在旅客下车之后，所到达的村庄站点的旅客将尝试上车，形成循环。
 
-Requires JDK 21. The Gradle wrapper is included.
+旅客在列车上（或未对接的物理结构上）行进时，车上的“食物置物台”会定期为旅客提供餐食，旅客用餐获得的餐补会在到站结算时一并计入报酬。详情见下方“餐饮服务”。
 
-> On networks where `maven.neoforged.net` needs a proxy, set `systemProp.https.proxyHost` /
-> `systemProp.https.proxyPort` in `gradle.properties`.
+### 4、餐饮服务
 
-#> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+0.3.0 版本为客运加入了完整的餐饮系统，让长途旅行更有温度。
 
-## Dev commands
+**食物置物台**
 
-```bash
-./gradlew runServer        # dedicated dev server (run/server)
-./gradlew runClientQuick   # client that joins 127.0.0.1:25565 directly
-./gradlew test             # pure maths unit tests (13 cases)
-```
+- 食物置物台一次只能放置一份不可堆叠的食物，食物会直接摆放在台面上；面包、金苹果、蜂蜜瓶等平面物品会平摊在台面上，3D 模型食物则保持正常显示。
+- 在世界中，它的放置与取回方式与原版机械动力置物台一致：右键顶面取回或放置，侧面与底面就是普通方块；潜行并右键顶面可以在上方放置方块。
+- 放到列车或物理结构上时，玩家可以空手右键顶面直接食用；吃完后若车上保险库里有封装食物，会立刻补充一份。
+- 配方为机械动力置物台加面包；被破坏或用扳手拾取时会连同上面的食物一起掉落。
 
-With RCON enabled on the dev server, `tools/rcon.ps1 -Command "cvtransit …"` drives the in-game
-self checks:
+**食物配发站**
 
-| Command | Checks |
-|---|---|
-| `selftest` / `status` | places a station with beds + villagers, prints every station's census |
-| `simulate` | arrival settlement (ageing, purpose rules, payout) |
-| `board` | seat filling order, player seats skipped |
-| `accident` | crash penalty, debt allowed |
-| `econ` | withdraw-before-mint, deposit, debt blocks withdrawal |
-| `lamp` | six binding branches (success / duplicate / type / range / slot / unloaded) |
-| `chunks` / `perf` / `packet` | loaded chunks, scheduler cost of the last tick, and wire size of a station snapshot |
-| `load <n> [travellers]` | dev only: creates synthetic stations for load / save-size measurements |
-| `trains` / `links` | live view of Create trains and of every lamp's wiring, for testing with a real train |
-| `persist write` / `persist check` | survival of stations, manifests and wallets across a restart |
+- 有 16 种颜色，外观与机械动力邮箱一致，可用任意染料在工作台换成其他颜色，也可以用机械动力的鼓风机加水的洗涤方式洗回白色。
+- 拥有与邮箱相同的 18 格存储空间，只能存放受支持的食物，每格一份；右键打开与邮箱同款的界面，界面上方的地址栏会显示当前绑定的目标类型与坐标。
+- 绑定方式参考机械动力邮箱：手持配发站物品，先右键一个已连接轨道的 Create 列车站点或对接连接器来选择绑定目标，再右键普通方块表面将其放置并绑定；已经选定目标后再次右键另一个站点或连接器即可更换目标；按住 Shift 右键则可以把配发站贴到站点或连接器旁边。没有选择目标、距离过远或目标失效时不会放置，并在屏幕下方给出提示（绑定距离可在配置文件中调整）。
+- 当列车到站，或物理结构停靠到绑定的对接连接器时，配发站会把食物优先放到空的食物置物台上，放不下的部分会封装起来存入 Create 物品保险库。
 
-Manual checklist for things that need a human (a real train, mouse clicks, textures): [TESTPLAN.md](TESTPLAN.md).
+**封装食物**
 
-#> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+- 多余的餐食会被封装成“封装的某某食物”，堆叠上限为 1，图标外带橙黄色边框。
+- 封装食物只应该存在于车辆的 Create 物品保险库中；通过界面、溜槽、漏斗、传送带、机械臂、移动式物品接口，或者其它 Mod 的物流管道从保险库取出时，会立刻恢复成普通食物；破坏保险库或拆解列车/结构时掉落出来的也是普通食物。
+- 封装状态下的食物不会被咀嚼、放置到置物台或存进配发站。
 
-## How it is verified
+**餐食评分与喂食**
 
-| Layer | Evidence |
-|---|---|
-| Build | `./gradlew build` green, jar attached to every CI run |
-| Payout maths | 13 JUnit cases (dead zone, saturation, patience, caps, degenerate settings) |
-| Station loop | in-game: census → `ACTIVE`, villagers killed → `INVALID`, travellers keep growing |
-| Settlement / boarding / crash | driven through `cvtransit simulate / board / accident` against real code |
-| Money invariants | `cvtransit econ`: withdraw-before-mint, deposit, debt blocks withdrawal |
-| Lamp branches | `cvtransit lamp`: success + 5 rejection reasons |
-| Persistence | write → flush → restart → `cvtransit persist check` returns identical values |
-| No stray chunk loads | `cvtransit chunks` stays flat while a far away station exists |
-| GUI | auto-cycled screens + window capture (`-Dcvtransit.guiDemo`) |
+- 列车或未对接的物理结构在行进时，每 10 秒（可配置）每台食物置物台会为一名旅客提供一份餐食；同一轮中每台置物台最多服务一名旅客，每名旅客最多吃一份，保证公平轮换。
+- 一份餐食的价值由饱食度（营养值加饱和度，设有上限）、配方复杂度、效果以及酒类品质共同决定：复杂的菜肴、带有正面效果的食物和经过陈酿或高品质的酒类更有价值；酒类即使带有负面效果也不会低于一个保底分数。
+- 每名旅客每趟旅程最多只有前 3 份餐食会转化为餐补（可配置），单份餐食的价值也有上限；餐后留下的容器（玻璃瓶、碗等）会优先放回车辆储物，否则掉落在站台上。
+- 可以在游戏中使用 `/cvtransit foodscore` 查看主手食物的评分明细；在配置文件 `catering.*` 中可以调整几乎所有的评分权重、复杂度算法、效果权重表、酒类词表与品质档位。调试用的进食、补货、食物转换记录可在 `debug.*` 中开启，并可选择写入独立的日志文件。
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+**支持的食物**
 
-## Status (0.1.0)
+- 原版食物、药水、谜之炖菜、蜂蜜瓶、牛奶桶、蛋糕等；
+- Farmer's Delight 及其附属（可放置的大菜会折算成单人份）、Kaleidoscope 系列、Let's Do: Vinery（包含其代码驱动的饮品效果）；
+- Create: Food、Create: Central Kitchen 等提供原版食物组件的食物；
+- 可以通过物品标签 `#cvtransit:food_blacklist` 排除不希望参与餐饮系统的食物。
 
-Implemented: village census with throttling and full-chunk guard, traveller generation and ageing,
-station GUI with manual survey, platform lamp binding, 16 passenger seats (Create seat tag),
-train arrival/crash/dismantle tracking with boarding, alighting, payouts and penalties, wallets,
-seven coin denominations and the trade station (deposit / withdraw / pipe access).
+### 5、时刻表动作「卸下乘客」
 
-`./gradlew test` runs the pure payout maths (13 cases). The add-on has exactly **one** mixin, used
-only to refuse players a seat that already carries a traveller; everything else is public API.
-Remaining gaps are listed in [DESIGN.md](DESIGN.md) §13.2.
+在 Create 的列车时刻表中可以添加「卸下乘客」动作。
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Release notes live in
-[CHANGELOG.md](CHANGELOG.md).
+- 当动作执行时，列车上所有旅客都会在当前停靠的、已绑定村庄站点的车站下车并正常结算报酬；玩家占用的座位不会被驱赶。
+- 刚在本站上车的旅客会回到本站台的等候列表；如果当前站点没有绑定村庄站点，则不会发生任何事，旅客原样留在车上。
+- 时刻表执行完这个动作后会继续运行后续条目。
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+对于物理结构，站台灯提供了同样的功能：已绑定对接连接器的站台灯界面底部有「卸下乘客」按钮；用红石信号激活站台灯（每次激活触发一次）也会让当前对接的物理结构上的全部旅客下车。物理结构侧复用与列车相同的结算规则；结构处于旅客转移暂停状态、未对接或未绑定时不会执行。
 
-## Design notes / 设计要点
+### 6、航空运输（可选）
 
-- **No mixins.** Only Create's public API is used; trains are observed by polling
-  `Create.RAILWAYS.trains`, so the add-on keeps working across minor Create updates.
-- **Runs while unloaded.** Station state lives in a `SavedData` (like Create's package ports keep
-  an offline buffer), so travellers keep being generated and counted while the chunk is unloaded.
-- **Cheap census.** Village scans are throttled, staggered (at most one station per tick) and
-  refuse to run on partially loaded chunks, so village size is never under-reported.
-- **One village, one station.** A village can only be claimed once, with a configurable minimum
-  distance between stations.
+安装 Create: Aeronautics（以及其前置）后，本 Mod 支持用物理结构运输旅客：
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+- 把站台路灯的第二个槽位绑定到对接连接器，物理结构与该连接器完成对接后即视为到站，开始正常的下客与上客。
+- 旅客坐在物理结构的旅客座垫上，外观由座垫方块实体绘制；飞行途中可以带着旅客移动、拆分或合并结构。
+- 航空线路会根据航行高度自动区分飞行器与地面载具，拥有各自的报酬系数、速度奖励与防刷限制；到站报酬会按比例分给结构名牌主人与结构上的玩家。
+- 可以使用 `/cvtransit passengers` 查看或管理物理结构上的旅客（暂停/恢复上下客、把旅客送回最近村庄等）。
 
-## Contributing
+## 经济系统与事故惩罚
 
-Issues and pull requests are welcome — especially **art** (see the asset list in `DESIGN.md`).
-The prototype textures are generated placeholders and are meant to be replaced by hand-drawn ones;
-any texture can be swapped by dropping a same-named PNG into
-`src/main/resources/assets/create_village_transit/textures/`.
+### 经济系统
 
-> v0.2.x 航空线（可选前置 Sable + Create: Simulated）测试步骤见 AERONAUTICS-TESTING.md。
+玩家可以放置“交易站”方块，交易站在放置时会绑定主人，在其中可以查看其主人的账户当前资产量，并存入/取出物品形式货币。
 
-## License
+交易站有存入/取出两种模式，存入模式将自动转换交易站所有存储栏位中的货币到其主人的账户，取出模式将自动转换其主人账户中的所有资产为货币。两种模式均需要红石信号激活才会工作。
 
-MIT — see [LICENSE](LICENSE).
+货币目前有 7 档，分别是：铜、铁、金、紫水晶、钻石、绿宝石、下界合金，每级之间面额相差 10 倍，且目前还没有直接互相转换的方式。其除了在交易站获取以外没有别的获取途径，必须通过交易站取出模式获取。且其当前也没有任何实用意义，主要作为原材料供服务器管理员与整合包作者开发玩法使用。
+
+### 事故惩罚
+
+如果列车运输旅客途中发生了事故（列车脱轨、列车相撞）或者被拆解，则将根据列车上现有旅客的情况计算惩罚，并直接从车主账户中扣除。
+
+惩罚计算方式与到站下车奖励计算方式相似，只是以事故发生点作为终点参与计算，且假设目的被满足。
+
+所以，正式客运列车应当使用信号系统与自动驾驶，尽力避免列车事故。
+
+## 配置与调试
+
+本 Mod 使用服务端配置文件，涵盖了村庄普查间隔、旅客生成概率、目的与耐心权重、报酬公式、距离曲线、防刷限制、站台灯与航空参数、餐饮评分、餐食喂食间隔、绑定距离等大量可调项；在 `debug.*` 中还可以打开进食、补货、食物转换等调试记录，并可让这些记录写入一个独立的日志文件。
+
+更多技术文档、测试步骤与更新记录见仓库内的 `DESIGN.md`、`AERONAUTICS-TESTING.md`、`TESTPLAN.md` 与 `CHANGELOG.md`。
+
+## 前置与安装
+
+1. 为 Minecraft 1.21.1 安装 NeoForge 21.1 或更高版本；
+2. 安装 Create 6.0.10（或兼容的 6.0.x 版本）；
+3. 如需航空/物理结构玩法，可选择安装 Create: Aeronautics 及其前置 Sable；
+4. 把本 Mod 的 jar 放入 `mods/` 文件夹；
+5. 客户端与服务端都需要安装本 Mod（本 Mod 添加了方块、物品、界面与服务端逻辑）。
+
+## 许可证与杂项
+
+本 Mod 采用 MIT 许可证，源代码在 GitHub 上开源。
+
+如果发现 BUG 可以在 GitHub 提 Issue，也可以直接自行修复后提 PR。
+
+因为本项目目前没有画师，因此部分美术资源仅做暂时占位或基于机械动力原版素材改色，日后可能会补上。
+
+模组源码：https://github.com/Experienced-Butter/Create-Transporting
+
+问题反馈：https://github.com/Experienced-Butter/Create-Transporting/issues
+
+## 后话
+
+这个 Mod 最初只是给制作组的航空学 Mod 服自己使用的玩法 Mod。但是因为相关系统和设计已经比较完善，所以发布至社区以供游玩。
+
+制作组组长是个铁路狂，在服务器里建了数十公里的铁路，但是往来繁忙的列车上却空空荡荡。于是就想到了让列车运输旅客，再把货币设置为必需材料，以此让铁路真的有用起来。
+
+同时，制作组欢迎社区玩家提供意见、反馈 BUG；如果有社区技术玩家愿意加入制作组、进一步丰富本 Mod 的功能或者提供美术素材也十分欢迎。

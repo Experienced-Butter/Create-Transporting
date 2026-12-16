@@ -88,6 +88,7 @@ public final class AviationArrival {
         // because every removed traveller was within the free distance).
         manifest.mealBonus().keySet().removeIf(key -> !manifest.seats().containsKey(key));
         manifest.mealCount().keySet().removeIf(key -> !manifest.seats().containsKey(key));
+        returnPendingContainers(level, structureId, manifest, lamp.village.pos().above());
         int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
         data.setDirty();
         if (VTConfig.get().logTransfers) {
@@ -160,23 +161,28 @@ public final class AviationArrival {
         // because every removed traveller was within the free distance).
         manifest.mealBonus().keySet().removeIf(key -> !manifest.seats().containsKey(key));
         manifest.mealCount().keySet().removeIf(key -> !manifest.seats().containsKey(key));
-        if (!manifest.pendingContainers().isEmpty()) {
-            Iterator<ItemStack> it = manifest.pendingContainers().iterator();
-            while (it.hasNext()) {
-                ItemStack container = it.next();
-                if (!com.experiencedbutter.villagetransit.food.ContainerReturn.offer(level, structureId, container)) {
-                    net.minecraft.world.level.block.Block.popResource(level, lamp.village.pos().above(),
-                            container.copy());
-                }
-                it.remove();
-            }
-        }
+        returnPendingContainers(level, structureId, manifest, lamp.village.pos().above());
         data.setDirty();
         if (VTConfig.get().logTransfers) {
             CreateVillageTransit.LOGGER.info("[aviation] disembark-all structure {} at {} -> removed {} settled {} waiting {}",
                     shortId(structureId), lamp.village.pos(), removed, gotOff.size(), village.passengers.size());
         }
         return removed;
+    }
+    /** Returns containers owed by eaten meals to the structure's vaults, or drops them at the station. */
+    private static void returnPendingContainers(ServerLevel level, UUID structureId, TrainManifest manifest,
+                                                net.minecraft.core.BlockPos dropPos) {
+        if (manifest.pendingContainers().isEmpty()) {
+            return;
+        }
+        Iterator<ItemStack> it = manifest.pendingContainers().iterator();
+        while (it.hasNext()) {
+            ItemStack container = it.next();
+            if (!com.experiencedbutter.villagetransit.food.ContainerReturn.offer(level, structureId, container)) {
+                net.minecraft.world.level.block.Block.popResource(level, dropPos, container.copy());
+            }
+            it.remove();
+        }
     }
     /**
      * Fills empty seats while a structure stays docked; arrivals alone would leave a seat placed after
