@@ -234,9 +234,12 @@ public final class VTConfig {
             .defineInRange("reward.routeFatigueFloor", 0.2, 0.0, 1.0);
 
     // ---------------------------------------------------------------- lamp
-    private static final ModConfigSpec.IntValue MAX_LINK_DISTANCE = B
-            .comment("Maximum distance between a platform lamp and the blocks it links.")
-            .defineInRange("lamp.maxLinkDistance", 30, 1, 128);
+    private static final ModConfigSpec.IntValue MAX_VILLAGE_DISTANCE = B
+            .comment("Maximum distance (blocks) between a platform lamp and its village station.")
+            .defineInRange("lamp.maxVillageDistance", 64, 1, 512);
+    private static final ModConfigSpec.IntValue MAX_STATION_DISTANCE = B
+            .comment("Maximum distance (blocks) between a platform lamp and a train station or docking connector.")
+            .defineInRange("lamp.maxStationDistance", 64, 1, 512);
     private static final ModConfigSpec.BooleanValue ALLOW_SHARED_LINKS = B
             .comment("Allow several lamps to bind the same train station.")
             .define("lamp.allowSharedLinks", true);
@@ -660,7 +663,8 @@ public final class VTConfig {
         public final double routeFatigueK;
         public final double routeFatigueFloor;
 
-        public final int maxLinkDistance;
+        public final int maxVillageDistance;
+        public final int maxStationDistance;
         public final boolean allowSharedLinks;
 
         public final long maxBalance;
@@ -750,7 +754,8 @@ public final class VTConfig {
             routeFatigueK = 4.0;
             routeFatigueFloor = 0.2;
 
-            maxLinkDistance = 30;
+            maxVillageDistance = 64;
+            maxStationDistance = 64;
             allowSharedLinks = true;
 
             maxBalance = 9_000_000_000_000_000L;
@@ -841,7 +846,8 @@ public final class VTConfig {
             routeFatigueK = Math.max(0.1, ROUTE_FATIGUE_K.get());
             routeFatigueFloor = ROUTE_FATIGUE_FLOOR.get();
 
-            maxLinkDistance = MAX_LINK_DISTANCE.get();
+            maxVillageDistance = MAX_VILLAGE_DISTANCE.get();
+            maxStationDistance = MAX_STATION_DISTANCE.get();
             allowSharedLinks = ALLOW_SHARED_LINKS.get();
 
             maxBalance = MAX_BALANCE.get();

@@ -51,6 +51,8 @@ public final class TrainManifest {
     private final Map<SeatKey, Integer> mealBonus = new LinkedHashMap<>();
     /** Chronological value of every meal portion consumed per seat; the distance-based allowance is applied on alighting. */
     private final Map<SeatKey, java.util.List<Integer>> mealValues = new LinkedHashMap<>();
+    /** Actual rail/route distance travelled by the occupant of each seat (blocks), used for the full-meal allowance. */
+    private final Map<SeatKey, Double> seatTravelDistance = new LinkedHashMap<>();
     /** How many times each seat was served food/drink on this trip (fair rotation). */
     private final Map<SeatKey, Integer> mealCount = new LinkedHashMap<>();
     /** Containers (bottles, bowls) owed back to the train's storage by the next arrival. */
@@ -62,6 +64,10 @@ public final class TrainManifest {
 
     public Map<SeatKey, java.util.List<Integer>> mealValues() {
         return mealValues;
+    }
+
+    public Map<SeatKey, Double> seatTravelDistance() {
+        return seatTravelDistance;
     }
 
     public Map<SeatKey, Integer> mealCount() {
@@ -150,6 +156,19 @@ public final class TrainManifest {
             mealValuesTag.add(entry);
         });
         tag.put("MealValues", mealValuesTag);
+        ListTag seatDistanceTag = new ListTag();
+        seatTravelDistance.forEach((key, distance) -> {
+            if (distance == null || distance <= 0.0) {
+                return;
+            }
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("Carriage", key.carriage());
+            entry.putInt("Kind", key.kind());
+            entry.putLong("Seat", key.local().asLong());
+            entry.putDouble("Distance", distance);
+            seatDistanceTag.add(entry);
+        });
+        tag.put("SeatDistance", seatDistanceTag);
         ListTag mealCountTag = new ListTag();
         mealCount.forEach((key, value) -> {
             CompoundTag entry = new CompoundTag();
@@ -223,6 +242,12 @@ public final class TrainManifest {
                 legacy.add(entry.getValue());
                 manifest.mealValues.put(entry.getKey(), legacy);
             }
+        }
+        ListTag seatDistanceTag = tag.getList("SeatDistance", Tag.TAG_COMPOUND);
+        for (int i = 0; i < seatDistanceTag.size(); i++) {
+            CompoundTag entry = seatDistanceTag.getCompound(i);
+            manifest.seatTravelDistance.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
+                    entry.getInt("Kind")), entry.getDouble("Distance"));
         }
         ListTag mealCountTag = tag.getList("MealCount", Tag.TAG_COMPOUND);
         for (int i = 0; i < mealCountTag.size(); i++) {

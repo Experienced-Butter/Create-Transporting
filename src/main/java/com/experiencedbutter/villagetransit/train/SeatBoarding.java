@@ -27,6 +27,7 @@ public final class SeatBoarding {
                 continue;
             }
             manifest.seats().put(seat, village.passengers.remove(0));
+            manifest.seatTravelDistance().put(seat, 0.0);
             boarded++;
         }
         return boarded;

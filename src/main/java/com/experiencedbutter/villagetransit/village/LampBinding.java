@@ -41,9 +41,6 @@ public final class LampBinding {
         if (!level.isLoaded(target)) {
             return Result.fail("message.create_village_transit.target_unloaded");
         }
-        if (lampPos.distSqr(target) > (double) cfg.maxLinkDistance * cfg.maxLinkDistance) {
-            return Result.fail("message.create_village_transit.target_too_far");
-        }
         if (lampPos.equals(target)) {
             return Result.fail("message.create_village_transit.target_self");
         }
@@ -52,6 +49,9 @@ public final class LampBinding {
         LampRecord lamp = data.getOrCreateLamp(level.dimension(), lampPos);
 
         if (slot == 0) {
+            if (lampPos.distSqr(target) > (double) cfg.maxVillageDistance * cfg.maxVillageDistance) {
+                return Result.fail("message.create_village_transit.target_too_far");
+            }
             if (!(level.getBlockState(target).getBlock() instanceof VillageStationBlock)) {
                 return Result.fail("message.create_village_transit.target_not_village");
             }
@@ -68,6 +68,9 @@ public final class LampBinding {
         }
 
         if (slot == 1) {
+            if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
+                return Result.fail("message.create_village_transit.target_too_far");
+            }
             BlockEntity connectorBe = level.getBlockEntity(target);
             BlockEntity be = level.getBlockEntity(target);
             if (be != null && com.experiencedbutter.villagetransit.aviation.DockBridge.isConnector(be)) {

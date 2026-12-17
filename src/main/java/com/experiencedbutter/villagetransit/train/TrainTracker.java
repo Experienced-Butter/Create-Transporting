@@ -56,6 +56,8 @@ public final class TrainTracker {
     private static final Map<UUID, UUID> SUPPRESS_BOARDING_STATION = new HashMap<>();
     /** Next game tick at which the stopped-train boarding pass may run (every 5 seconds). */
     private static final Map<UUID, Long> NEXT_BOARDING_TICK = new HashMap<>();
+    /** Last observed carriage position per train while moving, used to accumulate route distance per seat. */
+    private static final Map<UUID, Vec3> LAST_TICK_POS = new HashMap<>();
     private static final long BOARDING_ATTEMPT_INTERVAL = 100L;
 
     private TrainTracker() {
@@ -70,6 +72,7 @@ public final class TrainTracker {
         TrainRecomposition.reset();
         SUPPRESS_BOARDING_STATION.clear();
         NEXT_BOARDING_TICK.clear();
+        LAST_TICK_POS.clear();
         primed = false;
     }
 
@@ -104,6 +107,8 @@ public final class TrainTracker {
                 data.removeManifest(train.id);
             }
             LAST_DERAILED.put(train.id, derailed);
+
+            trackSeatTravelDistance(train, data, now);
 
             if (firstTick || now % 20L == 0L) {
                 cachePosition(train);
@@ -229,6 +234,52 @@ public final class TrainTracker {
             }
         }
     }
+    /**
+     * Accumulates the actual rail distance travelled by each occupied NPC seat while the train is moving.
+     * This is used for the distance-based full-meal allowance (so loop routes count their full path, not
+     * just the straight-line distance between the two stations). Teleports/chunk reloads are ignored.
+     */
+    private static void trackSeatTravelDistance(Train train, VillageTransitData data, long now) {
+        Vec3 position = null;
+        for (Carriage carriage : train.carriages) {
+            CarriageContraptionEntity entity = carriage.anyAvailableEntity();
+            if (entity != null) {
+                position = entity.position();
+                break;
+            }
+        }
+        boolean atStation;
+        try {
+            atStation = train.getCurrentStation() != null;
+        } catch (Throwable ignored) {
+            atStation = true;
+        }
+        if (atStation || position == null) {
+            LAST_TICK_POS.remove(train.id);
+            return;
+        }
+        Vec3 previous = LAST_TICK_POS.put(train.id, position);
+        if (previous == null) {
+            return;
+        }
+        double moved = previous.distanceTo(position);
+        if (!(moved > 0.0) || moved > 12.0) {
+            return; // teleport / reload jump
+        }
+        TrainManifest manifest = data.peekManifest(train.id);
+        if (manifest == null || manifest.seats().isEmpty()) {
+            return;
+        }
+        for (Map.Entry<TrainManifest.SeatKey, ItemStack> entry : manifest.seats().entrySet()) {
+            if (Travellers.isMarker(entry.getValue())) {
+                continue;
+            }
+            manifest.seatTravelDistance().merge(entry.getKey(), moved, Double::sum);
+        }
+        if (now % 20L == 0L) {
+            data.setDirty();
+        }
+    }
     /** Periodic food loading while a train is stopped at a linked village station (also covers trains already parked on load). */
     private static void dispenseFood(MinecraftServer server, VillageTransitData data, Train train, GlobalStation station) {
         if (station == null) {
@@ -346,6 +397,7 @@ public final class TrainTracker {
             manifest.seats().keySet().removeIf(key -> !valid.contains(key));
                 manifest.mealBonus().keySet().removeIf(key -> !valid.contains(key));
                 manifest.mealValues().keySet().removeIf(key -> !valid.contains(key));
+                manifest.seatTravelDistance().keySet().removeIf(key -> !valid.contains(key));
                 manifest.mealCount().keySet().removeIf(key -> !valid.contains(key));
         }
 

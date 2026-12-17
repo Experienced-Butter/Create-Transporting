@@ -57,6 +57,7 @@ public final class ArrivalSettlement {
                 manifest.mealCount().remove(entry.getKey());
                 manifest.mealBonus().remove(entry.getKey());
                 manifest.mealValues().remove(entry.getKey());
+                manifest.seatTravelDistance().remove(entry.getKey());
                 iterator.remove();
                 continue;
             }
@@ -69,6 +70,7 @@ public final class ArrivalSettlement {
                 manifest.mealCount().remove(entry.getKey());
                 manifest.mealBonus().remove(entry.getKey());
                 manifest.mealValues().remove(entry.getKey());
+                manifest.seatTravelDistance().remove(entry.getKey());
                 iterator.remove();
                 alighted++;
                 continue;
@@ -92,16 +94,34 @@ public final class ArrivalSettlement {
                         String.format("%.2f", village.unemployedRatio()), wantsOff);
             }
             double distance = distanceBetween(passenger.origin(), villageKey, cfg);
+            double routeDistance = manifest.seatTravelDistance().getOrDefault(entry.getKey(), 0.0);
+            double mealDistance = Math.max(distance, routeDistance);
+            java.util.List<Integer> mealPortions = manifest.mealValues().get(entry.getKey());
+            int fullMeals = MealAllowance.fullMeals(mealDistance, VTConfig.cateringFullMealSpeed(),
+                    VTConfig.foodFeedIntervalTicks());
+            long mealPaid = distance > cfg.freeDistance ? MealAllowance.payout(mealPortions, mealDistance) : 0L;
+            if (cfg.logTransfers && mealPortions != null && !mealPortions.isEmpty()) {
+                int raw = 0;
+                for (Integer portion : mealPortions) {
+                    raw += portion == null ? 0 : portion;
+                }
+                com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                        "[meal] portions={} raw={} straightDistance={} routeDistance={} fullMeals={} overRatio={} paid={}",
+                        mealPortions.size(), raw, String.format("%.1f", distance),
+                        String.format("%.1f", routeDistance), fullMeals,
+                        String.format("%.2f", VTConfig.cateringOverAllowanceRatio()), mealPaid);
+            }
             // No income for short hops: coming back to (or near) the origin pays nothing.
             if (distance > cfg.freeDistance) {
                 double routeFactor = data.currentRouteFactor(passenger.origin(), villageKey, now, cfg);
                 total += Rewards.payout(after.purpose(), after.patience(), distance, routeFactor, cfg);
-                total += MealAllowance.payout(manifest.mealValues().get(entry.getKey()), distance);
+                total += mealPaid;
             }
             origins.add(passenger.origin());
             manifest.mealCount().remove(entry.getKey());
             manifest.mealBonus().remove(entry.getKey());
             manifest.mealValues().remove(entry.getKey());
+            manifest.seatTravelDistance().remove(entry.getKey());
             iterator.remove();
             alighted++;
         }
