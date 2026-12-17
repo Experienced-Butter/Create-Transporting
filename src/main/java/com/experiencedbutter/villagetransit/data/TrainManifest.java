@@ -47,15 +47,21 @@ public final class TrainManifest {
         return layout;
     }
 
-    /** Accumulated meal score per seat, paid out on top of the normal reward when the traveller gets off. */
+    /** Raw sum of meal values per seat (kept for diagnostics, legacy saves and recomposition compatibility). */
     private final Map<SeatKey, Integer> mealBonus = new LinkedHashMap<>();
-    /** How many times each seat was served food/drink on this trip (fair rotation + per-traveller payout cap). */
+    /** Chronological value of every meal portion consumed per seat; the distance-based allowance is applied on alighting. */
+    private final Map<SeatKey, java.util.List<Integer>> mealValues = new LinkedHashMap<>();
+    /** How many times each seat was served food/drink on this trip (fair rotation). */
     private final Map<SeatKey, Integer> mealCount = new LinkedHashMap<>();
     /** Containers (bottles, bowls) owed back to the train's storage by the next arrival. */
     private final java.util.List<ItemStack> pendingContainers = new java.util.ArrayList<>();
 
     public Map<SeatKey, Integer> mealBonus() {
         return mealBonus;
+    }
+
+    public Map<SeatKey, java.util.List<Integer>> mealValues() {
+        return mealValues;
     }
 
     public Map<SeatKey, Integer> mealCount() {
@@ -131,6 +137,19 @@ public final class TrainManifest {
             bonusTag.add(entry);
         });
         tag.put("MealBonus", bonusTag);
+        ListTag mealValuesTag = new ListTag();
+        mealValues.forEach((key, values) -> {
+            if (values == null || values.isEmpty()) {
+                return;
+            }
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("Carriage", key.carriage());
+            entry.putInt("Kind", key.kind());
+            entry.putLong("Seat", key.local().asLong());
+            entry.putIntArray("Values", values.stream().mapToInt(Integer::intValue).toArray());
+            mealValuesTag.add(entry);
+        });
+        tag.put("MealValues", mealValuesTag);
         ListTag mealCountTag = new ListTag();
         mealCount.forEach((key, value) -> {
             CompoundTag entry = new CompoundTag();
@@ -185,6 +204,25 @@ public final class TrainManifest {
             CompoundTag entry = bonusTag.getCompound(i);
             manifest.mealBonus.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
                     entry.getInt("Kind")), entry.getInt("Value"));
+        }
+        ListTag mealValuesTag = tag.getList("MealValues", Tag.TAG_COMPOUND);
+        for (int i = 0; i < mealValuesTag.size(); i++) {
+            CompoundTag entry = mealValuesTag.getCompound(i);
+            int[] raw = entry.getIntArray("Values");
+            java.util.List<Integer> values = new java.util.ArrayList<>(raw.length);
+            for (int value : raw) {
+                values.add(value);
+            }
+            manifest.mealValues.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
+                    entry.getInt("Kind")), values);
+        }
+        // Legacy saves (0.3.5-beta and earlier) only stored the capped meal total; keep it as one portion.
+        for (Map.Entry<SeatKey, Integer> entry : manifest.mealBonus.entrySet()) {
+            if (!manifest.mealValues.containsKey(entry.getKey()) && entry.getValue() != null && entry.getValue() > 0) {
+                java.util.List<Integer> legacy = new java.util.ArrayList<>();
+                legacy.add(entry.getValue());
+                manifest.mealValues.put(entry.getKey(), legacy);
+            }
         }
         ListTag mealCountTag = tag.getList("MealCount", Tag.TAG_COMPOUND);
         for (int i = 0; i < mealCountTag.size(); i++) {

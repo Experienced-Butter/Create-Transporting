@@ -69,7 +69,7 @@ public final class VTConfig {
             .comment("Spawn real villager entities on sub-level seats. Off by default: the client draws them instead, which does not lag behind the hull.")
             .define("aeronautics.spawnSeatVillagers", false);    private static final ModConfigSpec.IntValue AVIATION_HOURLY_CAP = B
             .comment("Per-structure aviation payout cap per hour, in cents. 0 = unlimited (independent of the train cap).")
-            .defineInRange("aeronautics.hourlyCapPerStructure", 20000, 0, 10_000_000);    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
+            .defineInRange("aeronautics.hourlyCapPerStructure", 200000, 0, 10_000_000);    private static final ModConfigSpec.BooleanValue AVIATION_REQUIRE_NAME = B
             .comment("Skip aviation payouts when the structure has no nameplate matching a player.")
             .define("aeronautics.requireNameplateOwner", true);    private static final ModConfigSpec.EnumValue<VillageCheckMode> CHECK_MODE = B
             .comment("How a village station decides that it sits inside a village.",
@@ -219,10 +219,10 @@ public final class VTConfig {
             .defineInRange("reward.accidentPenaltyFactor", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.IntValue MAX_PAYOUT_PER_ARRIVAL = B
             .comment("Cap of the total payout of a single arrival. 0 disables the cap.")
-            .defineInRange("reward.maxPayoutPerArrival", 4000, 0, 10000000);
+            .defineInRange("reward.maxPayoutPerArrival", 50000, 0, 10000000);
     private static final ModConfigSpec.IntValue HOURLY_CAP_PER_STATION = B
             .comment("Safety cap of rewards per village station per hour. 0 disables the cap.")
-            .defineInRange("reward.hourlyCapPerStation", 6000, 0, 100000000);
+            .defineInRange("reward.hourlyCapPerStation", 300000, 0, 100000000);
     private static final ModConfigSpec.BooleanValue ROUTE_FATIGUE_ENABLED = B
             .comment("Repeated runs between the same two villages pay less (anti farm).")
             .define("reward.routeFatigueEnabled", true);
@@ -316,9 +316,14 @@ public final class VTConfig {
     private static final ModConfigSpec.IntValue CATERING_MAX_MEAL_VALUE = B
             .comment("Catering: absolute cap for a single portion's value.")
             .defineInRange("catering.maxMealValue", 60, 0, 100000);
-    private static final ModConfigSpec.IntValue CATERING_MEALS_PER_TRAVELLER = B
-            .comment("Catering: how many portions per traveller per trip still pay out (later ones are eaten but not paid).")
-            .defineInRange("catering.mealsPerTravellerPerTrip", 3, 1, 100);
+    private static final ModConfigSpec.DoubleValue CATERING_FULL_MEAL_SPEED = B
+            .comment("Catering: train speed in blocks/second used to estimate how many full-value meals fit into the origin-to-destination distance.",
+                    "Full-value portions = floor(distance / (speed * food.feedIntervalTicks / 20)).",
+                    "Default 28 = Create's default unpowered train top speed (raise to 40 for powered trains or lower for slow modpacks).")
+            .defineInRange("catering.fullMealSpeed", 28.0, 1.0, 200.0);
+    private static final ModConfigSpec.DoubleValue CATERING_OVER_ALLOWANCE_RATIO = B
+            .comment("Catering: payout ratio for meal portions beyond the distance-based full allowance (1.0 = full, 0.5 = half value).")
+            .defineInRange("catering.overAllowanceRatio", 0.5, 0.0, 1.0);
     private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> CATERING_EFFECT_WEIGHT_OVERRIDES = B
             .comment("Catering: effect weight overrides, entries like \"minecraft:regeneration=4.0\" (per 30 s unit, amplifier 0).")
             .defineList("catering.effectWeightOverrides", java.util.List.of(),
@@ -425,11 +430,21 @@ public final class VTConfig {
         }
     }
 
-    public static int cateringMealsPerTraveller() {
+    /** Assumed full train speed (blocks/second) for the distance-based full-value meal allowance. */
+    public static double cateringFullMealSpeed() {
         try {
-            return Math.max(1, CATERING_MEALS_PER_TRAVELLER.get());
+            return Math.max(1.0, CATERING_FULL_MEAL_SPEED.get());
         } catch (Throwable ignored) {
-            return 3;
+            return 28.0;
+        }
+    }
+
+    /** Payout ratio for meal portions beyond the distance-based full allowance. */
+    public static double cateringOverAllowanceRatio() {
+        try {
+            return Math.max(0.0, Math.min(1.0, CATERING_OVER_ALLOWANCE_RATIO.get()));
+        } catch (Throwable ignored) {
+            return 0.5;
         }
     }
 
@@ -677,7 +692,7 @@ public final class VTConfig {
             aviationOwnerShare = 0.6;
             aviationFreeDistance = 256;
             aviationRequireName = true;
-            aviationHourlyCap = 20000;
+            aviationHourlyCap = 200000;
             spawnSeatVillagers = false;
             aircraftThreshold = 30;
             groundPremium = 1.25;
@@ -728,8 +743,8 @@ public final class VTConfig {
             capTrade = 1.5;
             crossDimensionDistance = 4096;
             accidentPenaltyFactor = 1.0;
-            maxPayoutPerArrival = 4000;
-            hourlyCapPerStation = 6000;
+            maxPayoutPerArrival = 50000;
+            hourlyCapPerStation = 300000;
             routeFatigueEnabled = true;
             routeFatigueHalfLifeSeconds = 1800;
             routeFatigueK = 4.0;

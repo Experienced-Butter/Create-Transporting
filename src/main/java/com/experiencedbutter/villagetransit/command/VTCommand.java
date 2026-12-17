@@ -107,7 +107,7 @@ public final class VTCommand {
                                                 level.getGameTime()));
                                     }
                                     var payout = com.experiencedbutter.villagetransit.aviation.AviationEconomy
-                                            .settle(level.getServer(), data, sub, arrival, sample, level.getGameTime());
+                                            .settle(level.getServer(), data, sub, arrival, sample, java.util.List.of(), level.getGameTime());
                                     String message = "payouttest: distance=" + distance
                                             + " total=" + payout.total()
                                             + " owner=" + payout.ownerShare()

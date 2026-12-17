@@ -1,6 +1,12 @@
 package com.experiencedbutter.villagetransit.debug;
 
 import com.experiencedbutter.villagetransit.config.VTConfig;
+import com.experiencedbutter.villagetransit.food.CateringBalance;
+import com.experiencedbutter.villagetransit.food.FoodComplexity;
+import com.experiencedbutter.villagetransit.food.FoodEffect;
+import com.experiencedbutter.villagetransit.food.FoodProfile;
+import com.experiencedbutter.villagetransit.food.FoodQuality;
+import com.experiencedbutter.villagetransit.food.FoodRegistry;
 import com.experiencedbutter.villagetransit.food.Packaging;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -9,8 +15,10 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -27,10 +35,14 @@ import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Locale;
 import java.util.TreeMap;
 
 /**
@@ -213,6 +225,11 @@ public class DebugAddon {
                         .then(Commands.argument("item", ResourceLocationArgument.id())
                                 .executes(DebugAddon::packItem)))
                 .then(Commands.literal("unseal").executes(DebugAddon::unsealHeld))
+                .then(Commands.literal("fooddump")
+                        .executes(context -> dumpFoods(context.getSource(), ""))
+                        .then(Commands.argument("filter", StringArgumentType.greedyString())
+                                .executes(context -> dumpFoods(context.getSource(),
+                                        StringArgumentType.getString(context, "filter")))))
                 .then(Commands.literal("config")
                         .then(Commands.literal("list")
                                 .executes(context -> listConfig(context.getSource(), ""))
@@ -343,6 +360,186 @@ public class DebugAddon {
         }
     }
 
+    // ------------------------------------------------------------------ integration food dump
+
+    private static final java.util.Set<String> FOOD_DUMP_NAMESPACES = java.util.Set.of(
+            "farmersdelight", "kaleidoscope_cookery", "kaleidoscope_tavern", "vinery",
+            "createfood", "create_central_kitchen");
+
+    private static int dumpFoods(CommandSourceStack source, String filter) {
+        MinecraftServer server = source.getServer();
+        String needle = filter == null ? "" : filter.trim().toLowerCase(Locale.ROOT);
+        Path logDir;
+        try {
+            logDir = server.getServerDirectory().resolve("logs");
+        } catch (Throwable ignored) {
+            logDir = Path.of("logs");
+        }
+        Path out = logDir.resolve("cvdebug-food-dump.tsv");
+        StringBuilder sb = new StringBuilder();
+        sb.append("namespace\titem_id\tsupported\thas_food_component\tnutrition\tsaturation\tcan_always_eat\tdrink")
+                .append("\teffects_count\teffects\tcontainer\tadapter\tsource_item\talcohol\tquality_tier")
+                .append("\tcomplexity\tfill\tfill_value\teffect_value\tcomplexity_mult\tquality_mult\traw_total\tfinal_value\tnotes\n");
+        int total = 0;
+        int supportedCount = 0;
+        Map<String, int[]> perNamespace = new TreeMap<>();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (item == Items.AIR) {
+                continue;
+            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+            String namespace = id.getNamespace();
+            boolean matches = needle.isEmpty() || namespace.equalsIgnoreCase(needle)
+                    || id.toString().toLowerCase(Locale.ROOT).contains(needle);
+            if (!matches) {
+                continue;
+            }
+            ItemStack stack = new ItemStack(item);
+            boolean hasFoodComponent = stack.get(DataComponents.FOOD) != null;
+            FoodProfile profile = FoodRegistry.profile(stack);
+            boolean supported = profile != null;
+            boolean integrationNamespace = FOOD_DUMP_NAMESPACES.contains(namespace);
+            if (!supported && !hasFoodComponent && !integrationNamespace && !namespace.equals("minecraft")) {
+                continue;
+            }
+            if (namespace.equals("minecraft") && !supported && !hasFoodComponent) {
+                continue;
+            }
+            int nutrition = profile != null ? profile.nutrition()
+                    : (hasFoodComponent ? stack.get(DataComponents.FOOD).nutrition() : 0);
+            float saturation = profile != null ? profile.saturation()
+                    : (hasFoodComponent ? stack.get(DataComponents.FOOD).saturation() : 0.0F);
+            boolean canAlwaysEat = profile != null ? profile.canAlwaysEat()
+                    : (hasFoodComponent && stack.get(DataComponents.FOOD).canAlwaysEat());
+            boolean drink = profile != null && profile.drink();
+            java.util.List<FoodEffect> effects = profile != null
+                    ? profile.effects() : rawEffects(stack);
+            boolean alcohol = FoodQuality.isAlcohol(stack);
+            int qualityTier = FoodQuality.qualityTier(stack);
+            double complexity = 0.0;
+            if (supported) {
+                try {
+                    complexity = FoodComplexity.complexityOf(stack, server);
+                } catch (Throwable ignored) {
+                }
+            }
+            double fill = 0.0, fillValue = 0.0, effectValue = 0.0;
+            double complexityMult = 1.0, qualityMult = 1.0, rawTotal = 0.0;
+            int finalValue = 0;
+            if (supported) {
+                try {
+                    CateringBalance.MealInput input = new CateringBalance.MealInput(
+                            profile.nutrition(), profile.saturation(), profile.effects(), complexity,
+                            alcohol ? qualityTier : 1, alcohol);
+                    CateringBalance.Breakdown breakdown = CateringBalance.evaluate(input,
+                            VTConfig.cateringSettings(), VTConfig.cateringEffectOverrides());
+                    fill = breakdown.fill();
+                    fillValue = breakdown.fillValue();
+                    effectValue = breakdown.effectValue();
+                    complexityMult = breakdown.complexityMultiplier();
+                    qualityMult = breakdown.qualityMultiplier();
+                    rawTotal = breakdown.rawTotal();
+                    finalValue = breakdown.finalValue();
+                } catch (Throwable ignored) {
+                }
+            }
+            StringBuilder effectsText = new StringBuilder();
+            for (FoodEffect effect : effects) {
+                if (effectsText.length() > 0) {
+                    effectsText.append(';');
+                }
+                effectsText.append(effect.effectId()).append(':').append(effect.durationTicks())
+                        .append(':').append(effect.amplifier()).append(':').append(effect.chance());
+            }
+            java.util.List<String> notes = new ArrayList<>();
+            if (!hasFoodComponent && !supported) {
+                notes.add("no FOOD component");
+            } else if (!supported) {
+                notes.add("FOOD component but unsupported");
+            }
+            if (profile != null && profile.hasCodeDrivenEffects()) {
+                notes.add("code-driven effects=" + profile.effectAdapter());
+            }
+            if (profile != null && profile.sourceItemId() != null) {
+                notes.add("serving of " + profile.sourceItemId());
+            }
+            if (!alcohol && qualityTier > 1) {
+                notes.add("quality tier from component");
+            }
+            sb.append(namespace).append('\t')
+                    .append(id).append('\t')
+                    .append(supported).append('\t')
+                    .append(hasFoodComponent).append('\t')
+                    .append(nutrition).append('\t')
+                    .append(String.format(Locale.ROOT, "%.2f", saturation)).append('\t')
+                    .append(canAlwaysEat).append('\t')
+                    .append(drink).append('\t')
+                    .append(effects.size()).append('\t')
+                    .append(clean(effectsText.toString())).append('\t')
+                    .append(profile == null || profile.containerItemId() == null ? "" : profile.containerItemId()).append('\t')
+                    .append(profile == null || profile.effectAdapter() == null ? "" : profile.effectAdapter()).append('\t')
+                    .append(profile == null || profile.sourceItemId() == null ? "" : profile.sourceItemId()).append('\t')
+                    .append(alcohol).append('\t')
+                    .append(qualityTier).append('\t')
+                    .append(String.format(Locale.ROOT, "%.3f", complexity)).append('\t')
+                    .append(String.format(Locale.ROOT, "%.2f", fill)).append('\t')
+                    .append(String.format(Locale.ROOT, "%.2f", fillValue)).append('\t')
+                    .append(String.format(Locale.ROOT, "%.2f", effectValue)).append('\t')
+                    .append(String.format(Locale.ROOT, "%.2f", complexityMult)).append('\t')
+                    .append(String.format(Locale.ROOT, "%.2f", qualityMult)).append('\t')
+                    .append(String.format(Locale.ROOT, "%.2f", rawTotal)).append('\t')
+                    .append(finalValue).append('\t')
+                    .append(clean(String.join("; ", notes))).append('\n');
+            total++;
+            if (supported) {
+                supportedCount++;
+            }
+            int[] counts = perNamespace.computeIfAbsent(namespace, k -> new int[2]);
+            counts[0]++;
+            if (supported) {
+                counts[1]++;
+            }
+        }
+        try {
+            Files.createDirectories(logDir);
+            Files.writeString(out, sb.toString(), StandardCharsets.UTF_8);
+        } catch (Throwable error) {
+            source.sendFailure(Component.literal("[cvdebug] Could not write food dump: " + error));
+            return 0;
+        }
+        StringBuilder summary = new StringBuilder("[cvdebug] Food dump: ").append(total)
+                .append(" items, ").append(supportedCount).append(" supported -> ").append(out.toAbsolutePath());
+        for (Map.Entry<String, int[]> entry : perNamespace.entrySet()) {
+            summary.append(" | ").append(entry.getKey()).append('=')
+                    .append(entry.getValue()[1]).append('/').append(entry.getValue()[0]);
+        }
+        String text = summary.toString();
+        source.sendSuccess(() -> Component.literal(text), false);
+        LOGGER.info(text);
+        return total;
+    }
+
+    private static java.util.List<FoodEffect> rawEffects(ItemStack stack) {
+        java.util.List<FoodEffect> result = new ArrayList<>();
+        try {
+            var food = stack.get(DataComponents.FOOD);
+            if (food == null) {
+                return result;
+            }
+            for (var possible : food.effects()) {
+                var instance = possible.effect();
+                result.add(new FoodEffect(
+                        net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(instance.getEffect().value()).toString(),
+                        instance.getDuration(), instance.getAmplifier(), possible.probability()));
+            }
+        } catch (Throwable ignored) {
+        }
+        return result;
+    }
+
+    private static String clean(String text) {
+        return text == null ? "" : text.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+    }
     // ------------------------------------------------------------------ packaged food commands
 
     private static int packHeld(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

@@ -5,6 +5,7 @@ import com.experiencedbutter.villagetransit.config.VTConfig;
 import com.experiencedbutter.villagetransit.data.VillageTransitData;
 import com.experiencedbutter.villagetransit.data.WalletNames;
 import com.experiencedbutter.villagetransit.economy.Rewards;
+import com.experiencedbutter.villagetransit.food.MealAllowance;
 import com.experiencedbutter.villagetransit.passenger.PassengerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -43,12 +44,15 @@ public final class AviationEconomy {
      * @param nowTick  current game time (overworld)
      */
     public static Payout settle(MinecraftServer server, VillageTransitData data, Object subLevel,
-                                net.minecraft.core.GlobalPos arrival, List<PassengerData> alighted, long nowTick) {
+                                net.minecraft.core.GlobalPos arrival, List<PassengerData> alighted,
+                                List<java.util.List<Integer>> mealPortions, long nowTick) {
         VTConfig.Snapshot cfg = VTConfig.get();
         long gross = 0L;
+        long mealTotal = 0L;
         double distanceSum = 0.0;
         int count = 0;
-        for (PassengerData passenger : alighted) {
+        for (int i = 0; i < alighted.size(); i++) {
+            PassengerData passenger = alighted.get(i);
             double distance = com.experiencedbutter.villagetransit.train.ArrivalSettlement
                     .distanceBetween(passenger.origin(), arrival, cfg);
             if (distance <= cfg.aviationFreeDistance) {
@@ -60,6 +64,9 @@ public final class AviationEconomy {
             double routeFactor = AviationRules.scaledRouteFactor(trainFactor, cfg.aviationFatigueScale);
             data.registerRouteArrival(passenger.origin(), arrival, nowTick, cfg);
             gross += Rewards.payout(passenger.purpose(), passenger.patience(), distance, routeFactor, cfg);
+            java.util.List<Integer> portions = mealPortions != null && i < mealPortions.size()
+                    ? mealPortions.get(i) : java.util.List.of();
+            mealTotal += MealAllowance.payout(portions, distance);
         }
         if (gross <= 0) {
             return new Payout(0, 0, 0, null, 0);
@@ -69,20 +76,7 @@ public final class AviationEconomy {
         boolean aircraft = AviationTrack.isAircraft(structureId, cfg.aircraftThreshold);
         double premium = aircraft ? cfg.aviationPremium : cfg.groundPremium;
         double factor = aircraft ? consumeSpeedFactor(structureId, nowTick, averageDistance, cfg.aviationSpeedBonus) : 1.0;
-        long total = Math.round(gross * premium * factor);
-        try {
-            com.experiencedbutter.villagetransit.data.TrainManifest foodManifest = structureId == null ? null : data.peekManifest(structureId);
-            if (foodManifest != null && !foodManifest.mealBonus().isEmpty()) {
-                long meal = 0L;
-                for (Integer value : foodManifest.mealBonus().values()) {
-                    meal += value == null ? 0 : value;
-                }
-                foodManifest.mealBonus().clear();
-                total += meal;
-                data.setDirty();
-            }
-        } catch (Throwable ignored) {
-        }
+        long total = Math.round(gross * premium * factor) + mealTotal;
         if (cfg.logEconomy && factor > 1.0) {
             CreateVillageTransit.LOGGER.info("[aviation] speed bonus x{} over {} blocks", String.format("%.2f", factor),
                     String.format("%.0f", averageDistance));

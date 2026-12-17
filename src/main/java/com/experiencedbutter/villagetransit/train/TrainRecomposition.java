@@ -51,6 +51,7 @@ public final class TrainRecomposition {
         final List<TrainManifest.SeatKey> shelfLayout = new ArrayList<>();
         final List<Map.Entry<TrainManifest.SeatKey, ItemStack>> shelves = new ArrayList<>();
         final List<Map.Entry<TrainManifest.SeatKey, Integer>> mealBonus = new ArrayList<>();
+        final List<Map.Entry<TrainManifest.SeatKey, List<Integer>>> mealValues = new ArrayList<>();
         final List<Map.Entry<TrainManifest.SeatKey, Integer>> mealCount = new ArrayList<>();
     }
 
@@ -200,7 +201,7 @@ public final class TrainRecomposition {
     private static boolean isEmpty(TrainManifest manifest) {
         return manifest.seats().isEmpty() && manifest.shelves().isEmpty() && manifest.layout().isEmpty()
                 && manifest.shelfLayout().isEmpty()
-                && manifest.mealBonus().isEmpty() && manifest.mealCount().isEmpty()
+                && manifest.mealBonus().isEmpty() && manifest.mealValues().isEmpty() && manifest.mealCount().isEmpty()
                 && manifest.pendingContainers().isEmpty();
     }
 
@@ -230,6 +231,11 @@ public final class TrainRecomposition {
                 payload.mealBonus.add(Map.entry(entry.getKey(), entry.getValue()));
             }
         }
+        for (Map.Entry<TrainManifest.SeatKey, List<Integer>> entry : manifest.mealValues().entrySet()) {
+            if (entry.getKey().carriage() == carriageIndex) {
+                payload.mealValues.add(Map.entry(entry.getKey(), new ArrayList<>(entry.getValue())));
+            }
+        }
         for (Map.Entry<TrainManifest.SeatKey, Integer> entry : manifest.mealCount().entrySet()) {
             if (entry.getKey().carriage() == carriageIndex) {
                 payload.mealCount.add(Map.entry(entry.getKey(), entry.getValue()));
@@ -243,6 +249,7 @@ public final class TrainRecomposition {
         manifest.shelfLayout().removeIf(key -> key.carriage() == carriageIndex);
         manifest.shelves().keySet().removeIf(key -> key.carriage() == carriageIndex);
         manifest.mealBonus().keySet().removeIf(key -> key.carriage() == carriageIndex);
+        manifest.mealValues().keySet().removeIf(key -> key.carriage() == carriageIndex);
         manifest.mealCount().keySet().removeIf(key -> key.carriage() == carriageIndex);
     }
 
@@ -267,6 +274,10 @@ public final class TrainRecomposition {
         }
         for (Map.Entry<TrainManifest.SeatKey, Integer> entry : payload.mealBonus) {
             target.mealBonus().merge(remap(entry.getKey(), newCarriage), entry.getValue(), Integer::sum);
+        }
+        for (Map.Entry<TrainManifest.SeatKey, List<Integer>> entry : payload.mealValues) {
+            target.mealValues().computeIfAbsent(remap(entry.getKey(), newCarriage), key -> new ArrayList<>())
+                    .addAll(entry.getValue());
         }
         for (Map.Entry<TrainManifest.SeatKey, Integer> entry : payload.mealCount) {
             target.mealCount().merge(remap(entry.getKey(), newCarriage), entry.getValue(), Integer::sum);

@@ -1,6 +1,7 @@
 package com.experiencedbutter.villagetransit.food;
 
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -36,10 +37,20 @@ public final class FoodQuality {
             }
         } catch (Throwable ignored) {
         }
-        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String path = id.getPath();
         java.util.List<String> words = alcoholWords();
         for (String word : words) {
             if (path.contains(word) && !path.contains("vinegar")) {
+                return true;
+            }
+        }
+        // Vinery's code-driven drinks (eiswein, creepers_crush, bottle_mojang_noir, ...) have no nutrition or
+        // saturation and often do not match a wine/cider keyword; treat all zero-fill Vinery foods as alcohol so
+        // they get the alcohol floor instead of scoring zero.
+        if (id.getNamespace().equals("vinery")) {
+            net.minecraft.world.food.FoodProperties food = stack.get(DataComponents.FOOD);
+            if (food != null && food.nutrition() == 0 && food.saturation() == 0.0F) {
                 return true;
             }
         }

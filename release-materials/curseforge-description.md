@@ -8,7 +8,7 @@ This mod adds village-to-village passenger transport to Create's railways, and a
 
 The mod is highly configurable: most important numbers and formulas can be adjusted to give server admins and modpack authors as much freedom as possible.
 
-**Current version: 0.3.5-beta**
+**Current version: 0.3.6-beta**
 **Minecraft 1.21.1 · NeoForge 21.1+ · Create 6.0.10+ · Create: Aeronautics optional**
 
 ---
@@ -77,7 +77,8 @@ Version 0.3 adds a complete catering system to make long journeys more rewarding
 
 - While travelling, every 10 seconds (configurable) each Food Shelf feeds one traveller. Each shelf serves at most one traveller per round and each traveller eats at most one portion per round, rotating fairly.
 - A meal's value combines fill (nutrition + saturation, capped), recipe complexity, food effects and alcohol quality. Complex dishes, positive effects and high-quality or aged drinks are worth more; alcoholic drinks never score below a configurable floor even with negative effects.
-- At most the first 3 portions per traveller per trip pay out (configurable), and there is a per-portion value cap. Containers left after eating (glass bottles, bowls, etc.) are returned to vehicle storage first, otherwise dropped at the station.
+- There is no fixed 3-meal cap any more: the number of full-value portions is derived from the origin-to-destination distance at full train speed (default 28 blocks/s = Create's default unconstrained train top speed, with a 200-tick feed interval this is one full portion per 280 blocks; configurable via catering.fullMealSpeed). Portions beyond that allowance are still paid, at a configurable ratio (default 0.5 = half value, catering.overAllowanceRatio).
+- There is still a per-portion value cap. Containers left after eating (glass bottles, bowls, etc.) are returned to vehicle storage first, otherwise dropped at the station.
 - Use `/cvtransit foodscore` while holding a food item to see its score breakdown. Most weights, complexity formulas, the effect weight table, alcohol words and quality tiers are configurable under `catering.*`.
 
 **Supported food**

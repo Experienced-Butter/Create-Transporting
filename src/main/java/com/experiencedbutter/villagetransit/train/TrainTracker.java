@@ -345,6 +345,7 @@ public final class TrainTracker {
             Set<TrainManifest.SeatKey> valid = new HashSet<>(scanned);
             manifest.seats().keySet().removeIf(key -> !valid.contains(key));
                 manifest.mealBonus().keySet().removeIf(key -> !valid.contains(key));
+                manifest.mealValues().keySet().removeIf(key -> !valid.contains(key));
                 manifest.mealCount().keySet().removeIf(key -> !valid.contains(key));
         }
 

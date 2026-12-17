@@ -5,6 +5,7 @@ import com.experiencedbutter.villagetransit.data.StationRecord;
 import com.experiencedbutter.villagetransit.data.TrainManifest;
 import com.experiencedbutter.villagetransit.data.VillageTransitData;
 import com.experiencedbutter.villagetransit.economy.Rewards;
+import com.experiencedbutter.villagetransit.food.MealAllowance;
 import com.experiencedbutter.villagetransit.passenger.PassengerData;
 import com.experiencedbutter.villagetransit.passenger.Travellers;
 import net.minecraft.core.GlobalPos;
@@ -53,6 +54,9 @@ public final class ArrivalSettlement {
             }
             PassengerData passenger = Travellers.data(entry.getValue());
             if (passenger == null) {
+                manifest.mealCount().remove(entry.getKey());
+                manifest.mealBonus().remove(entry.getKey());
+                manifest.mealValues().remove(entry.getKey());
                 iterator.remove();
                 continue;
             }
@@ -64,6 +68,7 @@ public final class ArrivalSettlement {
                 village.passengers.add((aged != null ? aged : entry.getValue()).copy());
                 manifest.mealCount().remove(entry.getKey());
                 manifest.mealBonus().remove(entry.getKey());
+                manifest.mealValues().remove(entry.getKey());
                 iterator.remove();
                 alighted++;
                 continue;
@@ -91,14 +96,12 @@ public final class ArrivalSettlement {
             if (distance > cfg.freeDistance) {
                 double routeFactor = data.currentRouteFactor(passenger.origin(), villageKey, now, cfg);
                 total += Rewards.payout(after.purpose(), after.patience(), distance, routeFactor, cfg);
-                Integer meal = manifest.mealBonus().remove(entry.getKey());
-                if (meal != null) {
-                    total += meal;
-                }
+                total += MealAllowance.payout(manifest.mealValues().get(entry.getKey()), distance);
             }
             origins.add(passenger.origin());
             manifest.mealCount().remove(entry.getKey());
             manifest.mealBonus().remove(entry.getKey());
+            manifest.mealValues().remove(entry.getKey());
             iterator.remove();
             alighted++;
         }

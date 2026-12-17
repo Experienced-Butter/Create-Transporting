@@ -52,18 +52,20 @@ public final class FoodFeeding {
             return seats.get(index);
         }
 
-        /** Records the feeding; only the first N portions per traveller per trip pay out. */
+        /**
+         * Records the feeding. Every portion is stored chronologically in {@code mealValues}; the distance-based
+         * full/partial allowance is applied when the traveller gets off (see {@link MealAllowance}). The
+         * {@code mealBonus} map keeps the raw sum per seat for diagnostics and legacy saves.
+         */
         void commit(TrainManifest.SeatKey rider, ItemStack food, int value) {
             int count = manifest.mealCount().merge(rider, 1, Integer::sum);
-            int credit = count <= VTConfig.cateringMealsPerTraveller() ? value : 0;
-            if (credit > 0) {
-                manifest.mealBonus().merge(rider, credit, Integer::sum);
-            }
+            manifest.mealValues().computeIfAbsent(rider, key -> new ArrayList<>()).add(value);
+            int rawSeatTotal = manifest.mealBonus().merge(rider, value, Integer::sum);
             com.experiencedbutter.villagetransit.util.CateringLog.feeding(
                     "seat=" + rider.carriage() + "/" + rider.local().toShortString()
                             + " item=" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(food.getItem())
-                            + " value=" + value + " credited=" + credit + " mealsThisTrip=" + count
-                            + " seatBonus=" + manifest.mealBonus().getOrDefault(rider, 0));
+                            + " value=" + value + " mealsThisTrip=" + count
+                            + " seatRaw=" + rawSeatTotal);
         }
     }
 
