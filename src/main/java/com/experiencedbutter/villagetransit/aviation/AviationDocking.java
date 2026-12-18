@@ -17,7 +17,7 @@ import java.util.UUID;
  */
 public final class AviationDocking {
 
-    private static final Set<String> SEEN = new HashSet<>();
+    private static final Set<Long> SEEN = new HashSet<>();
 
     private AviationDocking() {
     }
@@ -34,27 +34,44 @@ public final class AviationDocking {
                 continue;
             }
             BlockEntity be = level.getBlockEntity(lamp.connectorPos.pos());
+            long key = entry.getKey().pos().asLong();
             if (!DockBridge.isConnector(be)) {
                 // The connector block is gone: that is a disconnect, so the disembark hold ends here.
-                if (lamp.boardingSuppressedUntilUndock) {
-                    lamp.boardingSuppressedUntilUndock = false;
-                    data.setDirty();
-                }
-                continue;
-            }
-            String state = DockBridge.stateName(be);
-            String key = entry.getKey().pos().asLong() + ":" + state;
-            if (!"LOCKED".equals(state)) {
-                // Undocking starts the clock for the full-cycle speed bonus.
                 SEEN.remove(key);
                 if (lamp.boardingSuppressedUntilUndock) {
                     lamp.boardingSuppressedUntilUndock = false;
                     data.setDirty();
+                    if (VTConfig.get().logTransfers) {
+                        CreateVillageTransit.LOGGER.info(
+                                "[aviation] boarding hold cleared: connector removed at lamp {}",
+                                entry.getKey().pos().toShortString());
+                    }
                 }
-                DockBridge.dockedSubLevel(be).ifPresent(id -> AviationEconomy.noteUndock(id, now));
                 continue;
             }
-            UUID subLevel = DockBridge.dockedSubLevel(be).orElse(null);
+            String state = DockBridge.stateName(be);
+            UUID docked = DockBridge.dockedSubLevel(be).orElse(null);
+            if (!"LOCKED".equals(state)) {
+                // Undocking starts the clock for the full-cycle speed bonus.
+                SEEN.remove(key);
+                // Only an actual disconnect (no docked structure anymore) ends a disembark hold. A transient
+                // connector state (e.g. LOCKING/EXTENDED) while it still holds the structure must not re-enable
+                // boarding before the connector is really disconnected.
+                if (lamp.boardingSuppressedUntilUndock && docked == null) {
+                    lamp.boardingSuppressedUntilUndock = false;
+                    data.setDirty();
+                    if (VTConfig.get().logTransfers) {
+                        CreateVillageTransit.LOGGER.info(
+                                "[aviation] boarding hold cleared: connector disconnected at lamp {}",
+                                entry.getKey().pos().toShortString());
+                    }
+                }
+                if (docked != null) {
+                    AviationEconomy.noteUndock(docked, now);
+                }
+                continue;
+            }
+            UUID subLevel = docked;
             if (subLevel == null) {
                 continue;
             }
