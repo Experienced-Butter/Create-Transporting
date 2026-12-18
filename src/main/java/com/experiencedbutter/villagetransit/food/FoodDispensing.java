@@ -185,6 +185,8 @@ public final class FoodDispensing {
             if (!stored && level != null) {
                 net.minecraft.world.level.block.Block.popResource(level, dropPos, container.copy());
             }
+            com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                    "container: " + itemId(container) + (stored ? " -> train storage" : " -> dropped at station"));
             iterator.remove();
         }
     }

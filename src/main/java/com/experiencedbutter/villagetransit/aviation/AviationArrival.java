@@ -196,9 +196,13 @@ public final class AviationArrival {
         Iterator<ItemStack> it = manifest.pendingContainers().iterator();
         while (it.hasNext()) {
             ItemStack container = it.next();
-            if (!com.experiencedbutter.villagetransit.food.ContainerReturn.offer(level, structureId, container)) {
+            boolean stored = com.experiencedbutter.villagetransit.food.ContainerReturn.offer(level, structureId, container);
+            if (!stored) {
                 net.minecraft.world.level.block.Block.popResource(level, dropPos, container.copy());
             }
+            com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                    "container: " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(container.getItem())
+                            + (stored ? " -> structure storage" : " -> dropped at station"));
             it.remove();
         }
     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.9-beta — 2026-12-18
+
+Container return logging (beta). No gameplay behaviour change.
+
+### Added
+- Conversion log now records returned meal containers when travellers eat: `container: <item> -> train storage` / `-> dropped at station` (and `-> structure storage` / `-> dropped at station` for physical structures). Containers are queued per seat/trip, preserved across carriage recomposition, and returned at the next station stop into train/structure storage before falling back to dropping at the station.
+- Verified from previous logs: dismantling with packaged food unseals all packaged items (`13 × unseal: cooked_beef -> normal`); Vinery wine/grape feeding scored 24/24/2; route-distance meal allowance produced `routeDistance=330.9, fullMeals=2, paid=246`.
 ## 0.3.8-beta — 2026-12-18
 
 Drink compatibility update (beta). Both client and server should update.
