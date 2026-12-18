@@ -179,6 +179,14 @@ public final class TrainTracker {
                 penaliseById(server, data, id, cfg, "dismantle");
                 data.removeManifest(id);
             }
+            if (!firstTick) {
+                for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+                    try {
+                        SeatNpcs.discardForTrain(level, id);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
             iterator.remove();
             LAST_DERAILED.remove(id);
             LAST_POS.remove(id);
