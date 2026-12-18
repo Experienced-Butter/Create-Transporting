@@ -78,6 +78,7 @@ public final class LampBinding {
                     return Result.fail("message.create_village_transit.station_already_linked");
                 }
                 lamp.connectorPos = GlobalPos.of(level.dimension(), target);
+                lamp.boardingSuppressedUntilUndock = false;
                 lamp.trainStationPos = null;
                 lamp.trainStationId = null;
                 data.setDirty();
@@ -95,6 +96,7 @@ public final class LampBinding {
             }
             lamp.trainStationPos = GlobalPos.of(level.dimension(), target);
             lamp.trainStationId = station.id;
+            lamp.boardingSuppressedUntilUndock = false;
             data.setDirty();
             return Result.ok();
         }

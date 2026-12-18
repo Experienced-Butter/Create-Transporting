@@ -99,7 +99,7 @@ public final class AviationArrival {
         manifest.mealValues().keySet().removeIf(key -> !manifest.seats().containsKey(key));
         manifest.seatTravelDistance().keySet().removeIf(key -> !manifest.seats().containsKey(key));
         returnPendingContainers(level, structureId, manifest, lamp.village.pos().above());
-        int boarded = SeatBoarding.board(manifest, seats, Set.of(), village);
+        int boarded = lamp.boardingSuppressedUntilUndock ? 0 : SeatBoarding.board(manifest, seats, Set.of(), village);
         data.setDirty();
         if (VTConfig.get().logTransfers) {
             CreateVillageTransit.LOGGER.info("[aviation] transfer structure {} at {} -> alighted {} boarded {} onboard {} waiting {}",
@@ -126,6 +126,19 @@ public final class AviationArrival {
         }
         if (!AviationPassengerState.allowsTransfer(data, structureId)) {
             return 0;
+        }
+        // The lamp/redstone disembark action must keep the structure's seats untouched until the docking
+        // connector actually unlocks, otherwise periodic docked boarding would immediately re-board them.
+        if (lamp.hasConnector()) {
+            if (!lamp.boardingSuppressedUntilUndock) {
+                lamp.boardingSuppressedUntilUndock = true;
+                data.setDirty();
+                if (VTConfig.get().logTransfers) {
+                    CreateVillageTransit.LOGGER.info(
+                            "[aviation] boarding suspended for structure {} until its docking connector unlocks",
+                            shortId(structureId));
+                }
+            }
         }
         TrainManifest manifest = data.peekManifest(structureId);
         if (manifest == null || manifest.seats().isEmpty()) {
@@ -220,6 +233,9 @@ public final class AviationArrival {
             return 0;
         }
         if (!AviationPassengerState.allowsTransfer(data, structureId)) {
+            return 0;
+        }
+        if (lamp.boardingSuppressedUntilUndock) {
             return 0;
         }
         List<BlockPos> scanned = SableBridge.scanSeats(level, subLevel);

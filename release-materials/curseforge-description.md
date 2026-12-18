@@ -8,7 +8,7 @@ This mod adds village-to-village passenger transport to Create's railways, and a
 
 The mod is highly configurable: most important numbers and formulas can be adjusted to give server admins and modpack authors as much freedom as possible.
 
-**Current version: 0.3.11-beta**
+**Current version: 0.3.12-beta**
 **Minecraft 1.21.1 · NeoForge 21.1+ · Create 6.0.10+ · Create: Aeronautics optional**
 
 ---

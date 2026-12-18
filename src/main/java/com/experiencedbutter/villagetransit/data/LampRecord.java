@@ -19,6 +19,8 @@ public final class LampRecord {
     /** Optional docking connector binding (aviation path, v0.2). */
     public GlobalPos connectorPos;
     public UUID trainStationId;
+    /** After the platform-lamp disembark action: while the docking connector stays locked, do not board new passengers. */
+    public boolean boardingSuppressedUntilUndock;
 
     public LampRecord(BlockPos pos) {
         this.pos = pos;
@@ -58,6 +60,9 @@ public final class LampRecord {
         if (trainStationId != null) {
             tag.put("StationId", NbtUtils.createUUID(trainStationId));
         }
+        if (boardingSuppressedUntilUndock) {
+            tag.putBoolean("HoldBoarding", true);
+        }
         return tag;
     }
 
@@ -83,6 +88,7 @@ public final class LampRecord {
         if (tag.contains("StationId")) {
             record.trainStationId = NbtUtils.loadUUID(tag.get("StationId"));
         }
+        record.boardingSuppressedUntilUndock = tag.getBoolean("HoldBoarding");
         return record;
     }
 }

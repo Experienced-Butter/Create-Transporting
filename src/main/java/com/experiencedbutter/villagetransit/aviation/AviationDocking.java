@@ -35,6 +35,11 @@ public final class AviationDocking {
             }
             BlockEntity be = level.getBlockEntity(lamp.connectorPos.pos());
             if (!DockBridge.isConnector(be)) {
+                // The connector block is gone: that is a disconnect, so the disembark hold ends here.
+                if (lamp.boardingSuppressedUntilUndock) {
+                    lamp.boardingSuppressedUntilUndock = false;
+                    data.setDirty();
+                }
                 continue;
             }
             String state = DockBridge.stateName(be);
@@ -42,6 +47,10 @@ public final class AviationDocking {
             if (!"LOCKED".equals(state)) {
                 // Undocking starts the clock for the full-cycle speed bonus.
                 SEEN.remove(key);
+                if (lamp.boardingSuppressedUntilUndock) {
+                    lamp.boardingSuppressedUntilUndock = false;
+                    data.setDirty();
+                }
                 DockBridge.dockedSubLevel(be).ifPresent(id -> AviationEconomy.noteUndock(id, now));
                 continue;
             }
