@@ -1,0 +1,287 @@
+[village]
+	#Structure tags that count as a village. Default: minecraft:village
+	structureTags = ["minecraft:village"]
+	#Exact structure ids that count as a village, for modded villages (e.g. ctov:village_plains).
+	structureIds = []
+	#Match any structure whose id contains one of these strings; covers most modded villages.
+	structureNameContains = ["village"]
+	#A survey that only saw part of the area keeps the previous (higher) villager count instead of dropping villagers it could not see.
+	keepPreviousCountsWhenTruncated = true
+	#How a village station decides that it sits inside a village.
+	#STRUCTURE_AND_POI: #minecraft:village structure start + nearby beds/workstations
+	#STRUCTURE_ONLY: structure start only
+	#POI_ONLY: beds/workstations only (player built villages)
+	#Allowed Values: STRUCTURE_AND_POI, STRUCTURE_ONLY, POI_ONLY
+	checkMode = "STRUCTURE_AND_POI"
+	#Radius (blocks) around the station that is scanned for villagers and POIs.
+	# Default: 64
+	# Range: 8 ~ 128
+	censusRadius = 64
+	#How far (blocks) the structure bounding box is expanded before scanning.
+	# Default: 16
+	# Range: 0 ~ 128
+	structureMargin = 16
+	#Minimum bed POIs inside the scan area for STRUCTURE_AND_POI / POI_ONLY.
+	# Default: 3
+	# Range: 0 ~ 256
+	minBeds = 3
+	#Minimum workstation POIs inside the scan area.
+	# Default: 1
+	# Range: 0 ~ 256
+	minWorkstations = 1
+	#Only census when every chunk of the scan area is loaded.
+	#Prevents under-counting a village whose far half is unloaded.
+	requireFullyLoadedCensus = false
+	#Retry delay after a census was skipped because chunks were missing.
+	# Default: 200
+	# Range: 1 ~ 24000
+	censusRetryTicks = 200
+	#Upper bound of the exponential back-off between census retries.
+	# Default: 1200
+	# Range: 20 ~ 24000
+	censusRetryMaxTicks = 1200
+	#After this many minutes without a successful census the station is marked stale.
+	# Default: 30
+	# Range: 1 ~ 1440
+	staleTimeoutMinutes = 30
+	#Stop creating travellers once the census is stale. Default false: keep using
+	#the last known census so unloaded villages keep producing travellers.
+	stopGeneratingWhenStale = false
+	#A village station becomes invalid when the village has no villagers left.
+	invalidWhenNoVillagers = true
+	#Minimum distance (blocks, same dimension) between two village stations.
+	# Default: 48
+	# Range: 0 ~ 512
+	minStationSeparation = 48
+	#Only one village station may claim a given village.
+	oneStationPerVillage = true
+
+[aeronautics]
+	#Multiplier applied to aviation payouts (manual piloting premium).
+	# Default: 1.5
+	# Range: 0.0 ~ 10.0
+	premium = 1.5
+	#Share of an aviation payout that goes to the structure's nameplate owner.
+	# Default: 0.6
+	# Range: 0.0 ~ 1.0
+	ownerShare = 0.6
+	#No aviation payout for trips at or below this distance (blocks).
+	# Default: 256
+	# Range: 0 ~ 10000
+	freeDistance = 256
+	#Maximum extra multiplier from a fast full-cycle flight (0 disables the speed bonus).
+	# Default: 0.6
+	# Range: 0.0 ~ 5.0
+	speedBonus = 0.6
+	#Spawn seat villagers in plot space so Sable carries them with the structure (turn off to fall back to world space + per-tick follow).
+	villagersInPlotSpace = true
+	#How strongly the shared route fatigue applies to aviation. 1.0 = same as trains, 0 = none.
+	# Default: 0.4
+	# Range: 0.0 ~ 1.0
+	routeFatigueScale = 0.4
+	#Spawn real villager entities on sub-level seats. Off by default: the client draws them instead, which does not lag behind the hull.
+	spawnSeatVillagers = false
+	#Per-structure aviation payout cap per hour, in cents. 0 = unlimited (independent of the train cap).
+	# Default: 20000
+	# Range: 0 ~ 10000000
+	hourlyCapPerStructure = 20000
+	#Skip aviation payouts when the structure has no nameplate matching a player.
+	requireNameplateOwner = true
+
+	[aeronautics.split]
+		#Order of rules deciding which half keeps the nameplate after a split.
+		mainRule = ["KEEP_UUID", "HAS_NAME", "MORE_BLOCKS", "HAS_CONNECTOR", "ORIGIN_ORDER"]
+		#Minutes a non-main half keeps the old nameplate (0 disables inheritance).
+		# Default: 5
+		# Range: 0 ~ 1440
+		inheritNameMinutes = 5
+
+[classification]
+	#Clearance (blocks above the nearest supporting block, fluids included) above which a structure is treated as an aircraft instead of a car/boat.
+	# Default: 30
+	# Range: 1 ~ 512
+	aircraftThreshold = 30
+	#Payout multiplier for cars, boats and ground-effect vehicles (they must not earn the flight premium).
+	# Default: 1.25
+	# Range: 0.0 ~ 10.0
+	groundPremium = 1.25
+
+[station]
+	#Base delay between two censuses (20 ticks = 1 second).
+	# Default: 1200
+	# Range: 200 ~ 24000
+	censusBaseTicks = 1200
+	#Extra census delay per villager, so large villages are checked less often.
+	# Default: 60
+	# Range: 0 ~ 1200
+	censusPerVillagerTicks = 60
+	#Cap for the per-villager part of the census delay.
+	# Default: 4800
+	# Range: 0 ~ 60000
+	censusMaxTicks = 4800
+	#Random jitter added to the census delay.
+	# Default: 600
+	# Range: 0 ~ 6000
+	censusJitterTicks = 600
+	#How many travellers a village station can hold at once.
+	# Default: 64
+	# Range: 1 ~ 512
+	passengerCapacity = 64
+	#Cooldown of the manual refresh button.
+	# Default: 20
+	# Range: 0 ~ 1200
+	refreshButtonCooldownTicks = 20
+	#A platform lamp only works while its village station is active.
+	lampRequiresActiveStation = true
+
+[passenger]
+	#Chance per valid villager that a traveller is created during a list update.
+	# Default: 0.1
+	# Range: 0.0 ~ 1.0
+	travelChance = 0.1
+	#How many list updates pass before waiting travellers lose one patience point.
+	# Default: 1
+	# Range: 1 ~ 100
+	patienceDecayEveryUpdates = 1
+	#Hard cap of new travellers per list update.
+	# Default: 8
+	# Range: 1 ~ 64
+	maxPerUpdate = 8
+	#Minimum delay between two list updates (ticks).
+	# Default: 1200
+	# Range: 100 ~ 24000
+	updateMinTicks = 1200
+	#Maximum delay between two list updates (ticks).
+	# Default: 3600
+	# Range: 100 ~ 24000
+	updateMaxTicks = 3600
+	#Ultra patient travellers appear with a 1/N chance. 0 disables them.
+	# Default: 64
+	# Range: 0 ~ 100000
+	ultraRareOneIn = 64
+	#How many ultra patient travellers a station may hold.
+	# Default: 2
+	# Range: 0 ~ 64
+	ultraCap = 2
+	#Weights for patience 1..8. Must contain 8 positive numbers.
+	patienceWeights = [1, 4, 7, 9, 6, 3, 2, 1]
+	#Purpose weights for employed villagers: travel, relocate, trade.
+	employedWeights = [0.3, 0.1, 0.6]
+	#Purpose weights for unemployed villagers: travel, relocate, trade.
+	unemployedWeights = [0.3, 0.6, 0.1]
+
+[preference]
+	#Travel purpose is satisfied in villages with fewer villagers than this.
+	# Default: 15
+	# Range: 1 ~ 200
+	travelBelow = 15
+	#Trade purpose is satisfied in villages with more villagers than this.
+	# Default: 15
+	# Range: 1 ~ 200
+	tradeAbove = 15
+	#Relocate purpose is satisfied when the unemployed villager share is at most this.
+	# Default: 0.25
+	# Range: 0.0 ~ 1.0
+	relocateMaxUnemployedRatio = 0.25
+
+[reward]
+	#Base reward (in cents, 10 = 1 copper coin) per purpose.
+	# Default: 20
+	# Range: 0 ~ 100000
+	baseTravel = 20
+	# Default: 10
+	# Range: 0 ~ 100000
+	baseRelocate = 10
+	# Default: 35
+	# Range: 0 ~ 100000
+	baseTrade = 35
+	#Patience multiplier: base + perPoint * patience.
+	# Default: 0.6
+	# Range: 0.0 ~ 10.0
+	patienceBase = 0.6
+	# Default: 0.15
+	# Range: 0.0 ~ 10.0
+	patiencePerPoint = 0.15
+	#No distance bonus below this many blocks (anti short-shuttle rule).
+	# Default: 256
+	# Range: 0 ~ 10000
+	freeDistance = 256
+	#Saturation constant of the distance curve.
+	# Default: 256
+	# Range: 1 ~ 10000
+	distanceK = 256
+	#Maximum distance multiplier per purpose.
+	# Default: 2.0
+	# Range: 0.0 ~ 10.0
+	capTravel = 2.0
+	# Default: 1.0
+	# Range: 0.0 ~ 10.0
+	capRelocate = 1.0
+	# Default: 1.5
+	# Range: 0.0 ~ 10.0
+	capTrade = 1.5
+	#Distance used when origin and destination are in different dimensions.
+	# Default: 4096
+	# Range: 0 ~ 1000000
+	crossDimensionDistance = 4096
+	#Multiplier applied to the calculated payout when a train crashes / is dismantled.
+	# Default: 1.0
+	# Range: 0.0 ~ 10.0
+	accidentPenaltyFactor = 1.0
+	#Cap of the total payout of a single arrival. 0 disables the cap.
+	# Default: 4000
+	# Range: 0 ~ 10000000
+	maxPayoutPerArrival = 4000
+	#Safety cap of rewards per village station per hour. 0 disables the cap.
+	# Default: 6000
+	# Range: 0 ~ 100000000
+	hourlyCapPerStation = 6000
+	#Repeated runs between the same two villages pay less (anti farm).
+	routeFatigueEnabled = true
+	# Default: 1800
+	# Range: 30 ~ 86400
+	routeFatigueHalfLifeSeconds = 1800
+	# Default: 4.0
+	# Range: 0.1 ~ 100.0
+	routeFatigueK = 4.0
+	# Default: 0.2
+	# Range: 0.0 ~ 1.0
+	routeFatigueFloor = 0.2
+
+[lamp]
+	#Maximum distance between a platform lamp and the blocks it links.
+	# Default: 30
+	# Range: 1 ~ 128
+	maxLinkDistance = 30
+	#Allow several lamps to bind the same train station.
+	allowSharedLinks = true
+
+[economy]
+	#Upper bound of a wallet. Inserts beyond it are rejected.
+	# Default: 9000000000000000
+	# Range: 0 ~ 9223372036854775807
+	maxBalance = 9000000000000000
+	#Trade station starts in withdraw mode instead of deposit mode.
+	withdrawModeDefault = false
+	# Default: 20
+	# Range: 1 ~ 1200
+	refillIntervalTicks = 20
+	# Default: 1
+	# Range: 1 ~ 64
+	maxMintPerRefill = 1
+	# Default: 64
+	# Range: 1 ~ 64
+	maxManualMintPerSlot = 64
+	#Only the owner may open the trade station interface.
+	ownerOnlyGui = true
+
+[seat]
+	#A passenger seat holding a traveller cannot be sat on by players.
+	blockPlayerSeatWhenOccupied = true
+	#Travellers of a non-train contraption are dropped when it is dismantled.
+	dropPassengersOnNonTrainDismantle = true
+
+[debug]
+	logCensus = false
+	logTransfers = false
+	logEconomy = false

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.15 — 2026-12-18 · 首个正式版（First stable release of the 0.3 line）
+
+这是 `v0.3.x` 系列经过 0.3.0-beta～0.3.14-beta 迭代后的第一个正式版本（版本号与 jar 不再带 `-beta` 后缀）。**客户端与服务端都需要更新**。
+
+### 核心内容
+- 村庄站点、站台灯、旅客生成/目的/耐心/报酬/防刷体系；站台灯↔村庄站点与站台灯↔列车站点/对接连接器距离独立（默认各 64 格）。
+- 列车客运：旅客座、封装餐食、配发站/置物台/保险库、到站结算、改签/取消与列车拆解行为。
+- 航空/物理结构（可选前置 Create: Aeronautics / Sable）：对接连接器、结构座椅与置物台、旅客运输、航空/地面载具分类（最高离地 >30 格为 aircraft）、名牌主人/乘客分成、速度奖励、路线疲劳与独立小时上限；站台灯/红石「卸下乘客」动作在连接器真正断开前暂停该结构上客。
+- 餐饮联动：原版食物、药水/碗装/蜂蜜/牛奶/蛋糕，Farmer's Delight 食物与新增饮品（牛奶瓶、西瓜汁、热可可）、Kaleidoscope Cookery、Kaleidoscope Tavern 酒瓶/酒杯（39 种）、Let's Do Vinery 酒类与食物；未知食物默认黑名单 `cvtransit:food_blacklist`。
+- 餐补按旅客实际路径距离计算全额份数（默认 `catering.fullMealSpeed = 28` 格/秒、喂食间隔 200 tick = 每 280 格 1 份全额），超出部分按 `catering.overAllowanceRatio`（默认 0.5）折算；移除旧的固定 3 份限制。
+- 默认支付上限放宽：`reward.maxPayoutPerArrival = 50000`、`reward.hourlyCapPerStation = 300000`、`aeronautics.hourlyCapPerStructure = 200000`。
+- 食物容器返还进入列车/结构储物或普通容器（不再进入食物置物台/配发站），旧存档中误放的非食物物品会在下一次喂食时自动移出；配发站装食物前会自动整理保险库，把分散的空玻璃瓶/碗等合并成堆叠，新返还容器也会直接并入已有堆叠。
+
+### 已知限制
+- 航空/物理结构玩法需要可选前置 Create: Aeronautics 与其前置 Sable；列车玩法需要 Create 6.0.10+ 与 NeoForge 21.1+（Minecraft 1.21.1）。
+- 部分第三方饮品/食物没有原版 FOOD 组件或不可食用实体（如无 FOOD 组件且非饮品类的方块），不在本 Mod 餐饮支持范围内；可用数据包标签 `cvtransit:food_blacklist` 进一步排除。
+- 开发用调试附属 `create_village_transit_debug`（`/cvdebug`）不随正式版发布。
+- 正式版尚未经过完整公开多人服务器长测；首次使用建议备份存档与配置。
 ## 0.3.14-beta — 2026-12-18
 
 ### Added — auto-stack returned containers in item vaults when a food dispenser loads
