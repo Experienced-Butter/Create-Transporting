@@ -111,7 +111,17 @@ public final class AviationSeats {
         }
         for (Map.Entry<UUID, TrainManifest> entry : data.manifests()) {
             UUID id = entry.getKey();
-            if (entry.getValue().isEmpty() || live.containsKey(id)) {
+            TrainManifest manifest = entry.getValue();
+            // Only planes/structures belong here. A train manifest has ordinary carriage seat keys and is never
+            // present in the Sable sub-level index; treating it as a vanished structure would eject its riders
+            // after the grace period (and clear their seats mid-journey).
+            boolean structureManifest = manifest.seats().keySet().stream()
+                    .anyMatch(key -> key.kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL);
+            if (!structureManifest) {
+                MISSING_SINCE.remove(id);
+                continue;
+            }
+            if (manifest.isEmpty() || live.containsKey(id)) {
                 MISSING_SINCE.remove(id);
                 continue;
             }
@@ -121,13 +131,17 @@ public final class AviationSeats {
             }
             StationRecord village = nearestVillage(data);
             int moved = 0;
-            for (ItemStack stack : entry.getValue().seats().values()) {
+            for (ItemStack stack : manifest.seats().values()) {
                 if (Travellers.isTraveller(stack) && village != null) {
                     village.passengers.add(stack.copy());
                     moved++;
                 }
             }
-            entry.getValue().seats().clear();
+            manifest.seats().clear();
+            manifest.mealCount().clear();
+            manifest.mealBonus().clear();
+            manifest.mealValues().clear();
+            manifest.seatTravelDistance().clear();
             data.setDirty();
             MISSING_SINCE.remove(id);
             if (moved > 0) {

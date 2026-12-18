@@ -1,2 +1,2 @@
-"create_village_transit" | Minecraft 1.21.1 | NeoForge 21.1 | Create 6.0.10 | MIT | 0.3.9-beta
+"create_village_transit" | Minecraft 1.21.1 | NeoForge 21.1 | Create 6.0.10 | MIT | 0.3.10-beta
 把村庄变成机械动力的客运站：村庄站点汇总旅客，站台路灯绑定村庄与列车站点/对接连接器，旅客座垫载客，到站按里程与耐心给车主结算报酬，事故从车主账户扣款。新增完整餐饮系统（食物置物台、16 色食物配发站、保险库封装食物、餐食评分与餐补）、时刻表动作「卸下乘客」、物理结构站台灯卸客，以及可选的 Create: Aeronautics 航空客运。

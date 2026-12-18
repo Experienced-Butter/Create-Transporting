@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.10-beta — Fix Aviation Cleanup Ejecting Train Passengers
+
+### Fixed
+- `AviationSeats.releaseMissing` previously treated **every** manifest missing from the Sable sub-level index as a vanished structure. A normal Create train manifest is never in that index, so 10 minutes after the last structure check the train's travellers were returned to the nearest village waiting list and their seats were cleared (observed twice as `[aviation] structure aada0551 vanished: returned 6 traveller(s) to the village waiting list`, where `aada0551` was actually the running train).
+- `releaseMissing` now only processes manifests that contain sub-level (`KIND_SUB_LEVEL`) seats; train manifests are skipped. Releasing a truly vanished structure also clears that manifest's meal bookkeeping (`mealCount` / `mealBonus` / `mealValues` / `seatTravelDistance`).
+- Aviation test notes: structure docking, boarding, shelf dispensing/feeding (`enchanted_golden_apple` value 34), transfer and unlinked-station disembark skip all logged normally. Payout was skipped because the structure had no claimed nameplate (`aeronautics.requireNameplateOwner = true`); set the Sable structure name equal to the player's name to enable owner/rider shares.
 ## 0.3.9-beta — Container Return Logging
 
 No gameplay behaviour change.
