@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.11-beta — Fix Returned Containers on Food Shelves
+
+### Fixed
+- `ContainerReturn.offer` previously preferred empty **food shelves** when returning meal containers from structure travellers/players, so empty glass bottles, buckets or Tavern empty bottles/glassware appeared on food shelves. Food shelves only accept supported food; returned containers now go to Create item vaults first, then other non-food containers, and are never inserted into food shelves or food dispensers.
+- Defensive self-clean: when feeding rounds see a non-food item left on a structure/train food shelf (e.g. containers placed by an older build), they move it off the shelf into the pending-container queue and refill the shelf with real food instead of letting it block the shelf forever. Conversion log records `container: <item> -> removed from food shelf`.
+- Verified train behaviour after 0.3.10: no `[aviation] structure <trainId> vanished` false releases occurred after restart; train passengers/boarding/transfer continued normally. Note: train `[meal]` logs with `straightDistance=0.0` and `paid=0` are passengers returning to their origin station, so the anti-short-hop rule pays nothing even though `routeDistance` is large; expected behaviour.
 ## 0.3.10-beta — Fix Aviation Cleanup Ejecting Train Passengers
 
 ### Fixed

@@ -109,7 +109,15 @@ public final class FoodFeeding {
         int served = 0;
         for (FoodShelfMountedStorage shelf : shelfStorages) {
             ItemStack food = shelf.getItem();
-            if (food.isEmpty() || FoodRegistry.profile(food) == null) {
+            if (food.isEmpty()) {
+                continue;
+            }
+            if (FoodRegistry.profile(food) == null) {
+                // Defensive: a returned empty container or other non-food item must never stay on a food shelf.
+                shelf.setItem(ItemStack.EMPTY);
+                manifest.pendingContainers().add(food.copyWithCount(1));
+                com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                        "container: " + food.getItem() + " -> removed from food shelf");
                 continue;
             }
             TrainManifest.SeatKey rider = round.pick(-1);
@@ -133,7 +141,14 @@ public final class FoodFeeding {
         int served = 0;
         for (TrainManifest.SeatKey shelfKey : manifest.shelfLayout()) {
             ItemStack food = manifest.shelves().get(shelfKey);
-            if (food == null || food.isEmpty() || FoodRegistry.profile(food) == null) {
+            if (food == null || food.isEmpty()) {
+                continue;
+            }
+            if (FoodRegistry.profile(food) == null) {
+                manifest.shelves().remove(shelfKey);
+                manifest.pendingContainers().add(food.copyWithCount(1));
+                com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                        "container: " + food.getItem() + " -> removed from food shelf");
                 continue;
             }
             TrainManifest.SeatKey rider = round.pick(shelfKey.carriage());
@@ -189,6 +204,13 @@ public final class FoodFeeding {
                 }
                 FoodProfile profile = FoodRegistry.profile(shelf.held());
                 if (profile == null) {
+                    // Move stray non-food items (e.g. old returned empty containers) off the shelf; they will be
+                    // returned to structure storage on arrival instead of blocking the shelf.
+                    ItemStack stray = shelf.held().copy();
+                    shelf.setHeld(ItemStack.EMPTY);
+                    manifest.pendingContainers().add(stray.copyWithCount(1));
+                    com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                            "container: " + stray.getItem() + " -> removed from food shelf");
                     continue;
                 }
                 TrainManifest.SeatKey rider = round.pick(-1);

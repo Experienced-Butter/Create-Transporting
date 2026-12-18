@@ -12,7 +12,8 @@ import java.util.UUID;
 
 /**
  * Hands a returned food container (glass bottle, bowl, bucket...) back to the containers of the physical
- * structure the shelf stands on: empty food shelves first, then Create item vaults, then any other container.
+ * structure the shelf stands on: Create item vaults first, then any other non-food container. Food shelves,
+ * food dispensers and other food-only storages are never used: returned empty containers are not food.
  * Uses Sable's safe enumeration (loaded plot chunks only); never scans plot blocks or chunks by coordinate.
  */
 public final class ContainerReturn {
@@ -48,18 +49,6 @@ public final class ContainerReturn {
                     continue;
                 }
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (be instanceof FoodShelfBlockEntity shelf && shelf.held().isEmpty()) {
-                        shelf.setHeld(remaining.copyWithCount(1));
-                        return true;
-                    }
-                }
-            }
-            for (Object holder : holders) {
-                Object chunkObject = getChunk.invoke(holder);
-                if (!(chunkObject instanceof LevelChunk chunk)) {
-                    continue;
-                }
-                for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be.getClass().getName().endsWith("ItemVaultBlockEntity") && isVaultController(be)) {
                         if (insertIntoVault(be, remaining)) {
                             return true;
@@ -73,6 +62,10 @@ public final class ContainerReturn {
                     continue;
                 }
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be instanceof FoodShelfBlockEntity
+                            || be instanceof FoodDispenserBlockEntity) {
+                        continue; // food-only storages: never accept returned containers
+                    }
                     if (be instanceof net.minecraft.world.Container other) {
                         if (insertIntoContainer(other, remaining)) {
                             return true;
