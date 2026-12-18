@@ -56,6 +56,7 @@ public final class FoodDispensing {
 
     private static int dispenseToStructure(FoodDispenserBlockEntity dispenser,
                                            java.util.List<net.minecraft.world.level.block.entity.BlockEntity> entities) {
+        consolidateStructureVaults(entities);
         int moved = 0;
         for (int slot = 0; slot < dispenser.items().size(); slot++) {
             ItemStack food = dispenser.items().get(slot);
@@ -197,6 +198,21 @@ public final class FoodDispensing {
         if (dispensers.isEmpty()) {
             return 0;
         }
+        boolean hasFood = false;
+        for (FoodDispenserBlockEntity dispenser : dispensers) {
+            for (ItemStack stack : dispenser.items()) {
+                if (!stack.isEmpty()) {
+                    hasFood = true;
+                    break;
+                }
+            }
+            if (hasFood) {
+                break;
+            }
+        }
+        if (hasFood) {
+            consolidateVaultStacks(trainStorage);
+        }
         int moved = 0;
         for (FoodDispenserBlockEntity dispenser : dispensers) {
             for (int slot = 0; slot < dispenser.items().size(); slot++) {
@@ -337,6 +353,102 @@ public final class FoodDispensing {
         return false;
     }
 
+    /**
+     * Merges identical stackable items (returned empty glass bottles, bowls, buckets, ...) across the slots of
+     * the given Create item vault handlers. Called whenever the food dispenser is about to load food so old
+     * one-per-slot containers do not waste vault space.
+     */
+    public static int consolidateVaultStacks(List<IItemHandler> storages) {
+        if (storages == null || storages.isEmpty()) {
+            return 0;
+        }
+        int merged = 0;
+        for (IItemHandler handler : storages) {
+            if (!(handler instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+                continue;
+            }
+            merged += consolidateHandler(handler);
+        }
+        if (merged > 0) {
+            com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                    "stack: merged " + merged + " item(s) in item vaults");
+        }
+        return merged;
+    }
+
+    /** Structure version of {@link #consolidateVaultStacks}: scans controller item vault block entities. */
+    private static int consolidateStructureVaults(java.util.List<net.minecraft.world.level.block.entity.BlockEntity> entities) {
+        if (entities == null || entities.isEmpty()) {
+            return 0;
+        }
+        int merged = 0;
+        for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
+            if (!be.getClass().getName().endsWith("ItemVaultBlockEntity")) {
+                continue;
+            }
+            try {
+                if (!Boolean.TRUE.equals(be.getClass().getMethod("isController").invoke(be))) {
+                    continue;
+                }
+                var field = be.getClass().getDeclaredField("inventory");
+                field.setAccessible(true);
+                if (field.get(be) instanceof IItemHandler handler) {
+                    merged += consolidateHandler(handler);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (merged > 0) {
+            com.experiencedbutter.villagetransit.util.CateringLog.conversion(
+                    "stack: merged " + merged + " item(s) in structure item vaults");
+        }
+        return merged;
+    }
+
+    private static int consolidateHandler(IItemHandler handler) {
+        int moved = 0;
+        int slots = handler.getSlots();
+        for (int i = 0; i < slots; i++) {
+            ItemStack target = handler.getStackInSlot(i);
+            if (target.isEmpty() || target.getMaxStackSize() <= 1) {
+                continue;
+            }
+            int room = target.getMaxStackSize() - target.getCount();
+            for (int j = i + 1; j < slots && room > 0; j++) {
+                ItemStack other = handler.getStackInSlot(j);
+                if (other.isEmpty() || other.getCount() <= 0
+                        || !ItemStack.isSameItemSameComponents(target, other)) {
+                    continue;
+                }
+                int want = Math.min(room, other.getCount());
+                ItemStack simExtract = handler.extractItem(j, want, true);
+                if (simExtract.isEmpty()) {
+                    continue;
+                }
+                int attempt = Math.min(want, simExtract.getCount());
+                ItemStack simInsert = handler.insertItem(i, simExtract.copyWithCount(attempt), true);
+                int accepted = attempt - simInsert.getCount();
+                if (accepted <= 0) {
+                    continue;
+                }
+                ItemStack extracted = handler.extractItem(j, accepted, false);
+                if (extracted.isEmpty()) {
+                    continue;
+                }
+                ItemStack remainder = handler.insertItem(i, extracted, false);
+                if (!remainder.isEmpty()) {
+                    handler.insertItem(j, remainder, false);
+                    accepted -= remainder.getCount();
+                }
+                if (accepted > 0) {
+                    moved += accepted;
+                }
+                target = handler.getStackInSlot(i);
+                room = target.getMaxStackSize() - target.getCount();
+            }
+        }
+        return moved;
+    }
     private static String itemId(ItemStack stack) {
         return stack == null || stack.isEmpty() ? "-"
                 : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();

@@ -136,9 +136,13 @@ public final class ContainerReturn {
                 return false;
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
-                if (handler.getStackInSlot(slot).isEmpty()
-                        && handler.isItemValid(slot, stack) && handler.insertItem(slot, stack, true).isEmpty()) {
-                    handler.insertItem(slot, stack.copyWithCount(1), false);
+                if (!handler.isItemValid(slot, stack)) {
+                    continue;
+                }
+                // insertItem(slot, ..., simulate) accepts both an empty slot and an existing partial stack of
+                // the same item, so returned containers merge instead of occupying one slot per bottle/bowl.
+                if (handler.insertItem(slot, stack, true).isEmpty()) {
+                    handler.insertItem(slot, stack.copy(), false);
                     return true;
                 }
             }
