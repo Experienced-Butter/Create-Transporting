@@ -52,6 +52,9 @@ public final class FoodRegistry {
         if (Packaging.isPackaged(stack)) {
             return null;
         }
+        if (isKaleidoscopeTavernDrink(stack.getItem()) && stack.get(DataComponents.FOOD) == null) {
+            return buildTavernDrink(stack).orElse(null);
+        }
         return CACHE.computeIfAbsent(stack.getItem(), FoodRegistry::build).orElse(null);
     }
 
@@ -111,6 +114,9 @@ public final class FoodRegistry {
 
         FoodProperties food = reference.get(DataComponents.FOOD);
         if (food == null) {
+            if (isFarmerDrink(item)) {
+                return Optional.of(buildFarmerDrink(id, reference));
+            }
             if (item instanceof BlockItem blockItem) {
                 // Placeable dish: Portion A resolves it to the single-serving item (Farmer's Delight feast etc.).
                 ItemStack serving = servingItemOf(blockItem);
@@ -159,6 +165,120 @@ public final class FoodRegistry {
         return false;
     }
 
+    /** Farmer's Delight drinkable items (milk bottle, melon juice, hot cocoa) have no FOOD component; their effects come from affectConsumer. */
+    private static boolean isFarmerDrink(Item item) {
+        for (Class<?> type = item.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            if (type.getName().equals("vectorwing.farmersdelight.common.item.DrinkableItem")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static FoodProfile buildFarmerDrink(String id, ItemStack reference) {
+        String container = "minecraft:glass_bottle";
+        try {
+            ItemStack remainder = reference.getCraftingRemainingItem();
+            String remainderId = stackId(remainder);
+            if (remainderId != null) {
+                container = remainderId;
+            }
+        } catch (Throwable ignored) {
+        }
+        return new FoodProfile(id, 0, 0.0F, true, true, List.of(), container, null, "farmersdelight_drink");
+    }
+
+    /** Kaleidoscope Tavern drink bottle/cocktail items are placeable blocks that implement IHasContainer and have no FOOD component. */
+    public static boolean isKaleidoscopeTavernDrink(Item item) {
+        if (item == null) {
+            return false;
+        }
+        for (Class<?> type = item.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            String name = type.getName();
+            if (name.equals("com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem")
+                    || name.equals("com.github.ysbbbbbb.kaleidoscopetavern.item.CocktailBlockItem")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Optional<FoodProfile> buildTavernDrink(ItemStack stack) {
+        String id = stackId(stack);
+        if (id == null || !FoodRules.isSupported(id, stack.is(FOOD_BLACKLIST) ? List.of(id) : List.of())) {
+            return Optional.empty();
+        }
+        List<FoodEffect> effects = tavernEffects(stack);
+        String container = tavernContainerId(stack.getItem());
+        return Optional.of(new FoodProfile(id, 0, 0.0F, true, true, effects, container, null,
+                "kaleidoscope_tavern_drink"));
+    }
+
+    private static List<FoodEffect> tavernEffects(ItemStack stack) {
+        List<FoodEffect> effects = new ArrayList<>();
+        try {
+            Class<?> listener = Class.forName(
+                    "com.github.ysbbbbbb.kaleidoscopetavern.datamap.resources.DrinkEffectDataReloadListener");
+            Object rawMap = listener.getField("INSTANCE").get(null);
+            if (!(rawMap instanceof Map<?, ?> map)) {
+                return effects;
+            }
+            Object data = map.get(stack.getItem());
+            if (data == null) {
+                return effects;
+            }
+            Object rawLists = data.getClass().getMethod("effects").invoke(data);
+            if (!(rawLists instanceof List<?> lists) || lists.isEmpty()) {
+                return effects;
+            }
+            int brewLevel = 0;
+            try {
+                Class<?> bottleClass = Class.forName(
+                        "com.github.ysbbbbbb.kaleidoscopetavern.item.BottleBlockItem");
+                Object level = bottleClass.getMethod("getBrewLevel", ItemStack.class).invoke(null, stack);
+                if (level instanceof Integer value) {
+                    brewLevel = value;
+                }
+            } catch (Throwable ignored) {
+            }
+            if (brewLevel < 1) {
+                return effects;
+            }
+            int index = Math.min(brewLevel, lists.size()) - 1;
+            Object rawEntries = lists.get(index);
+            if (!(rawEntries instanceof List<?> entries)) {
+                return effects;
+            }
+            for (Object entry : entries) {
+                Object holder = entry.getClass().getMethod("effect").invoke(entry);
+                String effectId = null;
+                if (holder instanceof net.minecraft.core.Holder<?> effectHolder
+                        && effectHolder.value() instanceof net.minecraft.world.effect.MobEffect mobEffect) {
+                    effectId = BuiltInRegistries.MOB_EFFECT.getKey(mobEffect).toString();
+                }
+                if (effectId == null) {
+                    continue;
+                }
+                int duration = ((Number) entry.getClass().getMethod("duration").invoke(entry)).intValue();
+                int amplifier = ((Number) entry.getClass().getMethod("amplifier").invoke(entry)).intValue();
+                float probability = ((Number) entry.getClass().getMethod("probability").invoke(entry)).floatValue();
+                effects.add(new FoodEffect(effectId, duration, amplifier, probability));
+            }
+        } catch (Throwable ignored) {
+        }
+        return effects;
+    }
+
+    private static String tavernContainerId(Item item) {
+        try {
+            Object container = item.getClass().getMethod("getContainerItem").invoke(item);
+            if (container instanceof Item containerItem && containerItem != net.minecraft.world.item.Items.AIR) {
+                return BuiltInRegistries.ITEM.getKey(containerItem).toString();
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
     private static boolean hasVineryEffectHook(Item item) {
         for (Class<?> type = item.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
             if (type.getName().startsWith("net.satisfy.vinery")) {

@@ -54,6 +54,9 @@ public final class FoodQuality {
                 return true;
             }
         }
+        if (FoodRegistry.isKaleidoscopeTavernDrink(stack.getItem())) {
+            return true;
+        }
         return vineryComponent(stack) != null;
     }
 

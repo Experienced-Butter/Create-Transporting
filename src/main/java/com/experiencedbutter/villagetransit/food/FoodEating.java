@@ -40,6 +40,12 @@ public final class FoodEating {
         if ("vinery_apply_effects".equals(adapter) && invokeCodeEffect(player, stack)) {
             return;
         }
+        if ("farmersdelight_drink".equals(adapter) && invokeFarmerDrink(player, stack)) {
+            return;
+        }
+        if ("kaleidoscope_tavern_drink".equals(adapter) && invokeTavernDrink(player, stack)) {
+            return;
+        }
         for (FoodEffect effect : profile.effects()) {
             if (player.getRandom().nextFloat() > effect.chance()) {
                 continue;
@@ -75,6 +81,43 @@ public final class FoodEating {
         return false;
     }
 
+    /** Calls Farmer's Delight's public affectConsumer hook (milk bottle, melon juice, hot cocoa). */
+    private static boolean invokeFarmerDrink(Player player, ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        try {
+            var method = stack.getItem().getClass().getMethod("affectConsumer", ItemStack.class,
+                    net.minecraft.world.level.Level.class, LivingEntity.class);
+            method.setAccessible(true);
+            method.invoke(stack.getItem(), stack.copy(), player.level(), player);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Calls Kaleidoscope Tavern's protected addDrinkEffect hook so brew-level effects are applied normally. */
+    private static boolean invokeTavernDrink(Player player, ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        try {
+            for (Class<?> type = stack.getItem().getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+                try {
+                    var method = type.getDeclaredMethod("addDrinkEffect", ItemStack.class,
+                            net.minecraft.world.level.Level.class, LivingEntity.class);
+                    method.setAccessible(true);
+                    method.invoke(stack.getItem(), stack.copy(), player.level(), player);
+                    return true;
+                } catch (NoSuchMethodException next) {
+                    // keep walking up the hierarchy
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
     /** Builds the container stack to hand back after eating, or EMPTY when there is none. */
     public static ItemStack containerOf(FoodProfile profile) {
         if (profile.containerItemId() == null || profile.containerItemId().isBlank()) {
