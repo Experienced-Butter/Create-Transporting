@@ -1,8 +1,5 @@
 {
   "variants": {
-    "facing=north": { "model": "create_village_transit:block/market_station" },
-    "facing=east": { "model": "create_village_transit:block/market_station", "y": 90 },
-    "facing=south": { "model": "create_village_transit:block/market_station", "y": 180 },
-    "facing=west": { "model": "create_village_transit:block/market_station", "y": 270 }
+    "": { "model": "create_village_transit:block/market_station" }
   }
 }

@@ -58,7 +58,8 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity>> RECEIVING_BOX =
             BLOCK_ENTITIES.register("receiving_box", () -> BlockEntityType.Builder
                     .of(com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity::new,
-                            ModBlocks.RECEIVING_BOX.get())
+                            ModBlocks.RECEIVING_BOXES.values().stream()
+                                    .map(holder -> holder.get()).toArray(net.minecraft.world.level.block.Block[]::new))
                     .build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity>> MARKET_STATION =

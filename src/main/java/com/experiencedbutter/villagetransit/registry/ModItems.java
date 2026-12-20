@@ -78,10 +78,20 @@ public final class ModItems {
     }
 
     // ------------------------------------------------------------------ v0.4 receiving box
-    public static final DeferredItem<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem> RECEIVING_BOX =
-            ITEMS.register("receiving_box",
+    public static final Map<DyeColor, DeferredItem<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem>> RECEIVING_BOXES =
+            new EnumMap<>(DyeColor.class);
+    static {
+        for (DyeColor color : DyeColor.values()) {
+            String name = color.name().toLowerCase(Locale.ROOT) + "_receiving_box";
+            RECEIVING_BOXES.put(color, ITEMS.register(name,
                     () -> new com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem(
-                            ModBlocks.RECEIVING_BOX.get(), new net.minecraft.world.item.Item.Properties()));
+                            ModBlocks.RECEIVING_BOXES.get(color).get(), new net.minecraft.world.item.Item.Properties())));
+        }
+    }
+
+    public static Map<DyeColor, DeferredItem<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem>> receivingBoxes() {
+        return RECEIVING_BOXES;
+    }
 
     public static final DeferredItem<BlockItem> MARKET_STATION =
             ITEMS.registerSimpleBlockItem("market_station", ModBlocks.MARKET_STATION);

@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [ { "item": "create:cyan_postbox" }, { "item": "minecraft:emerald" } ],
+  "result": { "id": "create_village_transit:cyan_receiving_box", "count": 1 }
+}

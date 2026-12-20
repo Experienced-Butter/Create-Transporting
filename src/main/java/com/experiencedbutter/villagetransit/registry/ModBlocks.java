@@ -120,14 +120,24 @@ public final class ModBlocks {
     }
 
     // ------------------------------------------------------------------ v0.4 receiving box
-    public static final DeferredBlock<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock> RECEIVING_BOX =
-            BLOCKS.register("receiving_box",
+    public static final Map<DyeColor, DeferredBlock<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock>> RECEIVING_BOXES =
+            new EnumMap<>(DyeColor.class);
+    static {
+        for (DyeColor color : DyeColor.values()) {
+            String name = color.name().toLowerCase(Locale.ROOT) + "_receiving_box";
+            RECEIVING_BOXES.put(color, BLOCKS.register(name,
                     () -> new com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock(
                             BlockBehaviour.Properties.of()
-                                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                                    .mapColor(color.getMapColor())
                                     .strength(2.0F, 4.0F)
                                     .sound(SoundType.WOOD)
-                                    .noOcclusion()));
+                                    .noOcclusion())));
+        }
+    }
+
+    public static DeferredBlock<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock> getReceivingBox(DyeColor color) {
+        return RECEIVING_BOXES.get(color);
+    }
 
     public static final DeferredBlock<com.experiencedbutter.villagetransit.freight.market.MarketStationBlock> MARKET_STATION =
             BLOCKS.register("market_station",

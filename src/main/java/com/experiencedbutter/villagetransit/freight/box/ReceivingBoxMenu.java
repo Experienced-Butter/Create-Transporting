@@ -15,6 +15,12 @@ import net.minecraft.world.item.ItemStack;
 public class ReceivingBoxMenu extends AbstractContainerMenu {
 
     public static final int SLOTS = ReceivingBoxBlockEntity.SLOT_COUNT;
+    /** Slot layout shared with the screen (left sidebar 60px, main area starts at x=68). */
+    public static final int STORAGE_X = 68;
+    public static final int STORAGE_Y = 96;
+    public static final int INVENTORY_X = 68;
+    public static final int INVENTORY_Y = 144;
+    public static final int HOTBAR_Y = 198;
     private final BlockPos pos;
 
     public ReceivingBoxMenu(int containerId, Inventory inventory, BlockPos pos, Container container) {
@@ -23,16 +29,16 @@ public class ReceivingBoxMenu extends AbstractContainerMenu {
         // Same 2x9 layout as Create's PackagePortMenu / mailbox.
         for (int row = 0; row < 2; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(container, col + row * 9, 27 + col * 18, 9 + row * 18));
+                addSlot(new Slot(container, col + row * 9, STORAGE_X + col * 18, STORAGE_Y + row * 18));
             }
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 38 + col * 18, 108 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, INVENTORY_X + col * 18, INVENTORY_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 38 + col * 18, 166));
+            addSlot(new Slot(inventory, col, INVENTORY_X + col * 18, HOTBAR_Y));
         }
     }
 

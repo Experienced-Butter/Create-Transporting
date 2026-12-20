@@ -96,7 +96,7 @@ public final class GuiDemo {
             }
             case 4 -> {
                 // Platform lamp with all three rows filled (village / station / organization trade station).
-                ClientLampCache.put(new LampDataPayload(pos, true, pos.east(2), true, pos.east(4), true,
+                ClientLampCache.put(new LampDataPayload(pos, false, null, true, pos.east(4), true,
                         LampDataPayload.STATUS_COMPLETE, false, null, false, true, pos.west(4)));
                 minecraft.setScreen(new PlatformLampScreen(
                         new PlatformLampMenu(0, inventory, pos), inventory,
@@ -110,7 +110,7 @@ public final class GuiDemo {
             case 6 -> minecraft.setScreen(new ReceivingBoxScreen(
                     new ReceivingBoxMenu(0, inventory, pos, new net.minecraft.world.SimpleContainer(
                             com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity.SLOT_COUNT)),
-                    inventory, Component.translatable("block.create_village_transit.receiving_box")));
+                    inventory, Component.translatable("block.create_village_transit.light_blue_receiving_box")));
             default -> minecraft.setScreen(null);
         }
     }

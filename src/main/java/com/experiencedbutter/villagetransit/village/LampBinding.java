@@ -48,7 +48,22 @@ public final class LampBinding {
         VillageTransitData data = VillageTransitData.get(level.getServer());
         LampRecord lamp = data.getOrCreateLamp(level.dimension(), lampPos);
 
+        // Slot 0 is the shared station slot (Village Station OR Trade Station, same role/two forms).
+        // Legacy slot 2 maps onto the same slot.
+        if (slot == 2) {
+            slot = 0;
+        }
         if (slot == 0) {
+            if (level.getBlockEntity(target)
+                    instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity) {
+                if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
+                    return Result.fail("message.create_village_transit.target_too_far");
+                }
+                LampRecord tradeLamp = data.getOrCreateLamp(level.dimension(), lampPos);
+                tradeLamp.bindTradeStation(GlobalPos.of(level.dimension(), target));
+                data.setDirty();
+                return Result.ok();
+            }
             if (lampPos.distSqr(target) > (double) cfg.maxVillageDistance * cfg.maxVillageDistance) {
                 return Result.fail("message.create_village_transit.target_too_far");
             }

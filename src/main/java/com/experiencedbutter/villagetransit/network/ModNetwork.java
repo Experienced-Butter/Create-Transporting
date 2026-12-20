@@ -233,7 +233,7 @@ public final class ModNetwork {
                 case "UNBIND" -> box.unbindAddress(wd);
                 default -> "unknown_action";
             };
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal("收货箱：" + result), true);
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("收货箱：" + result), false);
         });
     }
 

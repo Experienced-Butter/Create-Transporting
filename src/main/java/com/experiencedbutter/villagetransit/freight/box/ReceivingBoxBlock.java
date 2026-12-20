@@ -97,7 +97,7 @@ public class ReceivingBoxBlock extends BaseEntityBlock {
         }
         player.openMenu(new SimpleMenuProvider(
                         (id, inventory, p) -> new ReceivingBoxMenu(id, inventory, pos),
-                        Component.translatable("block.create_village_transit.receiving_box")),
+                        Component.translatable(getDescriptionId())),
                 buffer -> buffer.writeBlockPos(pos));
         return InteractionResult.SUCCESS;
     }

@@ -30,7 +30,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.TRADE_STATION.get());
                         ModItems.passengerSeats().forEach((color, item) -> output.accept(item.get()));
                         ModItems.licensePlates().forEach((color, item) -> output.accept(item.get()));
-                        output.accept(ModItems.RECEIVING_BOX.get());
+                        ModItems.receivingBoxes().forEach((color, item) -> output.accept(item.get()));
                         output.accept(ModItems.MARKET_STATION.get());
                         output.accept(ModItems.FREIGHT_PACKAGE.get());
                         com.experiencedbutter.villagetransit.economy.Coins.ALL
