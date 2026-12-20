@@ -79,18 +79,12 @@ public class MarketStationScreen extends Screen {
         orderCountBox = new EditBox(this.font, left + LIST_X + 116, top + 24, 60, 14, Component.literal("count"));
         orderCountBox.setValue("1");
         addRenderableWidget(orderCountBox);
-        orderGoodsBox = new EditBox(this.font, left + LIST_X, top + 44, 110, 14, Component.literal("price"));
-        orderGoodsBox.setHint(Component.literal("货物总价（绿宝石）"));
-        addRenderableWidget(orderGoodsBox);
-        orderFreightBox = new EditBox(this.font, left + LIST_X + 116, top + 44, 60, 14, Component.literal("freight"));
-        orderFreightBox.setHint(Component.literal("运费"));
-        addRenderableWidget(orderFreightBox);
-        orderAddressBox = new EditBox(this.font, left + LIST_X, top + 64, 176, 14, Component.literal("address"));
+        orderAddressBox = new EditBox(this.font, left + LIST_X, top + 44, 176, 14, Component.literal("address"));
         orderAddressBox.setHint(Component.literal("配送地址（市场后缀）"));
         addRenderableWidget(orderAddressBox);
         publishOrderButton = addRenderableWidget(Button.builder(
                         Component.literal("发布订单"), b -> publishOrder())
-                .bounds(left + LIST_X, top + 88, 100, 16).build());
+                .bounds(left + LIST_X, top + 66, 100, 16).build());
         acceptButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.accept"), b -> orderAction("order_accept"))
                 .bounds(left + 68, top + H - 24, 90, 16).build());
@@ -122,8 +116,6 @@ public class MarketStationScreen extends Screen {
         if (orderItemBox != null) {
             orderItemBox.setVisible(orderTab);
             orderCountBox.setVisible(orderTab);
-            orderGoodsBox.setVisible(orderTab);
-            orderFreightBox.setVisible(orderTab);
             orderAddressBox.setVisible(orderTab);
             publishOrderButton.visible = orderTab;
         }
@@ -149,8 +141,6 @@ public class MarketStationScreen extends Screen {
     private void publishOrder() {
         if (orderItemBox == null) return;
         String value = String.join("|", orderItemBox.getValue().trim(), orderCountBox.getValue().trim(),
-                orderGoodsBox.getValue().trim().isEmpty() ? "0" : orderGoodsBox.getValue().trim(),
-                orderFreightBox.getValue().trim().isEmpty() ? "0" : orderFreightBox.getValue().trim(),
                 orderAddressBox.getValue().trim(),
                 "player-" + (net.minecraft.client.Minecraft.getInstance().player == null ? "unknown"
                         : net.minecraft.client.Minecraft.getInstance().player.getGameProfile().getName()));
@@ -220,10 +210,12 @@ public class MarketStationScreen extends Screen {
                         left + W / 2 + 20, top + 80, 0xFFE0B76A);
             } else {
                 g.drawString(this.font, Component.literal("物品 ID"), left + LIST_X, top + 14 + 2, 0xFF9A9A9A, false);
-                g.drawString(this.font, Component.literal("发布后订单进入当前市场的订单列表，等待组织接单"),
-                        left + LIST_X, top + 112, 0xFF9A9A9A, false);
-                g.drawString(this.font, Component.literal("买方村庄可留空（默认以你的名字作为买方）"),
-                        left + LIST_X, top + 124, 0xFF9A9A9A, false);
+                g.drawString(this.font, Component.literal("价格由金融系统按物品稀有度自动计算（单位：分）"),
+                        left + LIST_X, top + 92, 0xFF9A9A9A, false);
+                g.drawString(this.font, Component.literal("运费自动 = 货物总价 × 10% / 包裹数 × 包裹数"),
+                        left + LIST_X, top + 104, 0xFF9A9A9A, false);
+                g.drawString(this.font, Component.literal("发布后订单进入当前市场，等待组织接单"),
+                        left + LIST_X, top + 116, 0xFF9A9A9A, false);
             }
         } else if (tab == 0) {
             if (!bound()) {

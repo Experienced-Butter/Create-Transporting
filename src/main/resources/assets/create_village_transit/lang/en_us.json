@@ -183,7 +183,7 @@
   "gui.create_village_transit.receiving_box.rename": "Rename",
   "gui.create_village_transit.receiving_box.unbind": "Unbind",
   "gui.create_village_transit.receiving_box.overview": "Board",
-  "gui.create_village_transit.receiving_box.tab_address": "Address",
+  "gui.create_village_transit.receiving_box.tab_address": "Bind",
   "gui.create_village_transit.receiving_box.tab_status": "Status",
   "gui.create_village_transit.receiving_box.tab_help": "Help",
   "gui.create_village_transit.receiving_box.label_market": "Market",

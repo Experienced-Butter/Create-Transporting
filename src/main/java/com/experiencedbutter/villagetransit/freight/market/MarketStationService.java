@@ -123,25 +123,35 @@ public final class MarketStationService {
                         yield "请先绑定市场";
                     }
                     String[] p = value.split("\\|", -1);
-                    if (p.length < 6) {
+                    if (p.length < 4) {
                         yield "订单参数不完整";
                     }
                     String itemId = p[0].trim();
                     int count;
-                    long goodsTotal;
-                    long freightFee;
                     try {
                         count = Integer.parseInt(p[1].trim());
-                        goodsTotal = Long.parseLong(p[2].trim());
-                        freightFee = Long.parseLong(p[3].trim());
                     } catch (NumberFormatException e) {
-                        yield "数量与金额必须是数字";
+                        yield "数量必须是数字";
                     }
-                    String address = p[4].trim();
-                    String buyerVillage = p[5].trim().isEmpty() ? "player-" + actor : p[5].trim();
-                    if (itemId.isEmpty() || count <= 0 || address.isEmpty() || goodsTotal < 0 || freightFee < 0) {
-                        yield "请填写物品 ID、正数数量与配送地址（金额不能为负）";
+                    String address = (p.length >= 6 ? p[4] : p[2]).trim();
+                    String buyerVillage = (p.length >= 6 ? p[5] : p[3]).trim();
+                    if (buyerVillage.isEmpty()) {
+                        buyerVillage = "player-" + actor;
                     }
+                    if (itemId.isEmpty() || count <= 0 || address.isEmpty()) {
+                        yield "请填写物品 ID、正数数量与配送地址";
+                    }
+                    var catalog = com.experiencedbutter.villagetransit.freight.village.FreightCatalog
+                            .defaultCatalog(wd.settings());
+                    long unitPrice = catalog.buyUnitPrice(itemId);
+                    if (unitPrice <= 0L) {
+                        yield "未知物品或该物品没有金融系统定价: " + itemId;
+                    }
+                    long goodsTotal = catalog.capOrderValue(unitPrice * count);
+                    int packages = Math.max(1, (count + 63) / 64);
+                    // Freight fee is automatic: 10% of the goods value per package, times package count.
+                    long perPackageFee = Math.round(goodsTotal * 0.10D / packages);
+                    long freightFee = perPackageFee * packages;
                     String orderId = "ord-" + Long.toString(System.currentTimeMillis(), 36);
                     var buyer = TradeEntityRef.village(buyerVillage);
                     var order = com.experiencedbutter.villagetransit.freight.FreightOrder.villageDemand(
@@ -152,7 +162,9 @@ public final class MarketStationService {
                     var receipt = wd.submitAction(player.getServer(),
                             new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(buyer, order));
                     be.triggerFlameBurst();
-                    yield "已创建订单: " + orderId + " (" + receipt.status() + ", cycle " + receipt.targetCycle() + ")";
+                    yield "已创建订单: " + orderId + " 单价" + unitPrice + "分 总价" + goodsTotal
+                            + "分 运费" + freightFee + "分（" + packages + "包） (" + receipt.status()
+                            + ", cycle " + receipt.targetCycle() + ")";
                 }
                 default -> "未知操作";
             };
