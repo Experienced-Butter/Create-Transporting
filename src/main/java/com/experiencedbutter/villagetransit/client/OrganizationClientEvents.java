@@ -21,7 +21,7 @@ public final class OrganizationClientEvents {
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         if (event.getScreen() instanceof InventoryScreen inv) {
             event.addListener(Button.builder(Component.literal("组织"), b ->
-                            PacketDistributor.sendToServer(new OrgActionPayload("open", "", "")))
+                            PacketDistributor.sendToServer(new OrgActionPayload("open", "", "", true)))
                     .bounds(inv.getGuiLeft() - 58, inv.getGuiTop() + 8, 54, 18).build());
         }
     }

@@ -5,6 +5,7 @@ import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.gui.handlers.IGuiProperties;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +27,15 @@ public class JeiIntegration implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGuiScreenHandler(MarketStationScreen.class, gui -> new IGuiProperties() {
+            @Override public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() { return MarketStationScreen.class; }
+            @Override public int guiLeft() { return gui.guiLeft(); }
+            @Override public int guiTop() { return gui.guiTop(); }
+            @Override public int guiXSize() { return gui.guiWidth(); }
+            @Override public int guiYSize() { return gui.guiHeight(); }
+            @Override public int screenWidth() { return gui.width; }
+            @Override public int screenHeight() { return gui.height; }
+        });
         registration.addGhostIngredientHandler(MarketStationScreen.class,
                 new IGhostIngredientHandler<MarketStationScreen>() {
                     @Override

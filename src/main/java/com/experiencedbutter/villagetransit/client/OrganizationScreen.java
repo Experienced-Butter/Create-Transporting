@@ -20,6 +20,7 @@ public class OrganizationScreen extends Screen {
     private final List<String[]> orgs = new ArrayList<>();
     private int selected;
     private EditBox input;
+    private Button createButton;
     private int left, top;
 
     public OrganizationScreen(OrgDataPayload data) {
@@ -31,6 +32,12 @@ public class OrganizationScreen extends Screen {
     public void update(OrgDataPayload newData) {
         this.data = newData;
         parse();
+        if (!data.focusOrgId().isBlank()) {
+            for (int i = 0; i < orgs.size(); i++) {
+                if (orgs.get(i)[0].equals(data.focusOrgId())) selected = i;
+            }
+        }
+        if (createButton != null) createButton.visible = data.allowCreate();
         if (selected >= orgs.size()) selected = Math.max(0, orgs.size() - 1);
     }
 
@@ -49,11 +56,12 @@ public class OrganizationScreen extends Screen {
         left = (width - W) / 2;
         top = (height - H) / 2;
         input = new EditBox(font, left + 116, top + 140, 150, 14, Component.literal("name"));
-        input.setHint(Component.literal("输入组织名 / 成员名"));
+        input.setHint(Component.literal(data.allowCreate() ? "输入组织名 / 成员名" : "输入成员名"));
         input.setMaxLength(64);
         addRenderableWidget(input);
-        addRenderableWidget(Button.builder(Component.literal("创建组织"), b -> send("create", "", inputText()))
+        createButton = addRenderableWidget(Button.builder(Component.literal("创建组织"), b -> send("create", "", inputText()))
                 .bounds(left + 116, top + 158, 54, 16).build());
+        createButton.visible = data.allowCreate();
         addRenderableWidget(Button.builder(Component.literal("添加成员"), b -> send("add_member", currentId(), inputText()))
                 .bounds(left + 174, top + 158, 54, 16).build());
         addRenderableWidget(Button.builder(Component.literal("移除成员"), b -> send("remove_member", currentId(), inputText()))
@@ -75,7 +83,7 @@ public class OrganizationScreen extends Screen {
     }
 
     private void send(String op, String orgId, String value) {
-        PacketDistributor.sendToServer(new OrgActionPayload(op, orgId, value));
+        PacketDistributor.sendToServer(new OrgActionPayload(op, orgId, value, data.allowCreate()));
     }
 
     @Override

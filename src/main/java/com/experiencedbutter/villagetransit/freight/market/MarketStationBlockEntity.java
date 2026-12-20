@@ -22,7 +22,7 @@ public class MarketStationBlockEntity extends BlockEntity {
     private final java.util.List<AutoAcceptConfig> autoAcceptConfigs = new java.util.ArrayList<>();
     private final java.util.Set<String> autoAcceptedOrders = new java.util.HashSet<>();
 
-    public record AutoAcceptConfig(String uuid, String name, String itemId, long minUnitPrice) {
+    public record AutoAcceptConfig(String uuid, String name, String itemId, long minUnitPrice, boolean enabled) {
     }
 
     public MarketStationBlockEntity(BlockPos pos, BlockState state) {
@@ -65,7 +65,7 @@ public class MarketStationBlockEntity extends BlockEntity {
 
     public void addAutoAcceptConfig(String name) {
         autoAcceptConfigs.add(new AutoAcceptConfig(java.util.UUID.randomUUID().toString(),
-                name == null || name.isBlank() ? "配置" : name.trim(), "", 0L));
+                name == null || name.isBlank() ? "配置" : name.trim(), "", 0L, false));
         setChanged();
         syncToClient();
     }
@@ -74,7 +74,7 @@ public class MarketStationBlockEntity extends BlockEntity {
         for (int i = 0; i < autoAcceptConfigs.size(); i++) {
             AutoAcceptConfig c = autoAcceptConfigs.get(i);
             if (c.uuid().equals(uuid)) {
-                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), name, c.itemId(), c.minUnitPrice()));
+                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), name, c.itemId(), c.minUnitPrice(), c.enabled()));
                 setChanged();
                 syncToClient();
                 return;
@@ -86,7 +86,7 @@ public class MarketStationBlockEntity extends BlockEntity {
         for (int i = 0; i < autoAcceptConfigs.size(); i++) {
             AutoAcceptConfig c = autoAcceptConfigs.get(i);
             if (c.uuid().equals(uuid)) {
-                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), c.name(), itemId, c.minUnitPrice()));
+                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), c.name(), itemId, c.minUnitPrice(), c.enabled()));
                 setChanged();
                 syncToClient();
                 return;
@@ -98,7 +98,7 @@ public class MarketStationBlockEntity extends BlockEntity {
         for (int i = 0; i < autoAcceptConfigs.size(); i++) {
             AutoAcceptConfig c = autoAcceptConfigs.get(i);
             if (c.uuid().equals(uuid)) {
-                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), c.name(), c.itemId(), Math.max(0L, minPrice)));
+                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), c.name(), c.itemId(), Math.max(0L, minPrice), c.enabled()));
                 setChanged();
                 syncToClient();
                 return;
@@ -110,6 +110,18 @@ public class MarketStationBlockEntity extends BlockEntity {
         if (autoAcceptConfigs.removeIf(c -> c.uuid().equals(uuid))) {
             setChanged();
             syncToClient();
+        }
+    }
+
+    public void toggleAutoAcceptConfig(String uuid) {
+        for (int i = 0; i < autoAcceptConfigs.size(); i++) {
+            AutoAcceptConfig c = autoAcceptConfigs.get(i);
+            if (c.uuid().equals(uuid)) {
+                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), c.name(), c.itemId(), c.minUnitPrice(), !c.enabled()));
+                setChanged();
+                syncToClient();
+                return;
+            }
         }
     }
 
@@ -157,7 +169,7 @@ public class MarketStationBlockEntity extends BlockEntity {
             long unitPrice = totalUnits <= 0 ? 0L : order.goodsTotal() / totalUnits;
             boolean match = false;
             for (AutoAcceptConfig cfg : be.autoAcceptConfigs) {
-                if (cfg.itemId().isBlank() || unitPrice < cfg.minUnitPrice()) {
+                if (!cfg.enabled() || cfg.itemId().isBlank() || unitPrice < cfg.minUnitPrice()) {
                     continue;
                 }
                 for (var line : order.lines()) {
@@ -209,6 +221,7 @@ public class MarketStationBlockEntity extends BlockEntity {
             t.putString("Name", c.name());
             t.putString("ItemId", c.itemId());
             t.putLong("MinPrice", c.minUnitPrice());
+            t.putBoolean("Enabled", c.enabled());
             list.add(t);
         }
         tag.put("AutoAcceptConfigs", list);
@@ -225,7 +238,7 @@ public class MarketStationBlockEntity extends BlockEntity {
         for (int i = 0; i < tag.getList("AutoAcceptConfigs", 10).size(); i++) {
             CompoundTag t = tag.getList("AutoAcceptConfigs", 10).getCompound(i);
             autoAcceptConfigs.add(new AutoAcceptConfig(t.getString("Uuid"), t.getString("Name"),
-                    t.getString("ItemId"), t.getLong("MinPrice")));
+                    t.getString("ItemId"), t.getLong("MinPrice"), t.getBoolean("Enabled")));
         }
     }
 }

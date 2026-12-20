@@ -50,10 +50,10 @@ public class MarketStationScreen extends Screen {
     private EditBox orderAddressBox;
     private EditBox orderPriceBox;
     private Button publishOrderButton;
-    private Button configRenameButton;
-    private Button configItemButton;
-    private Button configPriceButton;
-    private Button configDeleteButton;
+    private EditBox configEditBox;
+    private Button configConfirmButton;
+    private String editingUuid = "";
+    private String editingOp = "";
     private int left, top;
 
     public MarketStationScreen(MarketStationDataPayload data) {
@@ -79,6 +79,7 @@ public class MarketStationScreen extends Screen {
         searchBox.setHint(Component.translatable("gui.create_village_transit.market_station.search_hint"));
         searchBox.setResponder(s -> { scroll = 0; });
         addRenderableWidget(searchBox);
+        searchBox.setValue(searchTexts[0] == null ? "" : searchTexts[0]);
         createButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.create_market"),
                         b -> createFromSearch())
@@ -92,7 +93,7 @@ public class MarketStationScreen extends Screen {
         orderCountBox.setValue("1");
         addRenderableWidget(orderCountBox);
         orderPriceBox = new EditBox(this.font, left + LIST_X, top + 56, 96, 14, Component.literal("price"));
-        orderPriceBox.setHint(Component.literal("单价(分)，留空自动"));
+        orderPriceBox.setHint(Component.literal("单价(铜币)，留空自动"));
         addRenderableWidget(orderPriceBox);
         orderAddressBox = new EditBox(this.font, left + LIST_X + 100, top + 56, 100, 14, Component.literal("address"));
         orderAddressBox.setHint(Component.literal("配送地址（市场后缀）"));
@@ -101,16 +102,14 @@ public class MarketStationScreen extends Screen {
                         Component.literal("发布订单"), b -> publishOrder())
                 .bounds(left + LIST_X, top + 76, 100, 16).build());
         manageOrgButton = addRenderableWidget(Button.builder(Component.literal("管理组织"), b ->
-                        PacketDistributor.sendToServer(new OrgActionPayload("open", "", "")))
+                        PacketDistributor.sendToServer(new OrgActionPayload("open", data.orgId(), "", false)))
                 .bounds(left + LIST_X + 148, top + 162, 94, 16).build());
-        configRenameButton = addRenderableWidget(Button.builder(Component.literal("改名"), b -> configAction("config_rename", true))
-                .bounds(left + LIST_X, top + 158, 56, 16).build());
-        configItemButton = addRenderableWidget(Button.builder(Component.literal("编辑货物"), b -> configAction("config_item", true))
-                .bounds(left + LIST_X + 60, top + 158, 56, 16).build());
-        configPriceButton = addRenderableWidget(Button.builder(Component.literal("最低价格"), b -> configAction("config_price", true))
-                .bounds(left + LIST_X + 120, top + 158, 56, 16).build());
-        configDeleteButton = addRenderableWidget(Button.builder(Component.literal("删除"), b -> configAction("config_delete", false))
-                .bounds(left + LIST_X + 180, top + 158, 56, 16).build());
+        configEditBox = new EditBox(this.font, left + LIST_X, top + 152, 150, 14, Component.literal("edit"));
+        addRenderableWidget(configEditBox);
+        configConfirmButton = addRenderableWidget(Button.builder(Component.literal("确定"), b -> confirmEdit())
+                .bounds(left + LIST_X + 154, top + 151, 60, 16).build());
+        configEditBox.setVisible(false);
+        configConfirmButton.visible = false;
         acceptButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.accept"), b -> orderAction("order_accept"))
                 .bounds(left + 68, top + H - 24, 90, 16).build());
@@ -145,12 +144,14 @@ public class MarketStationScreen extends Screen {
         acceptButton.visible = tab == 0 && bound();
         cancelButton.visible = tab == 0 && bound();
         manageOrgButton.visible = tab == 2 && !data.orgId().isBlank();
-        boolean configTab = tab == 4;
-        if (configRenameButton != null) {
-            configRenameButton.visible = configTab;
-            configItemButton.visible = configTab;
-            configPriceButton.visible = configTab;
-            configDeleteButton.visible = configTab;
+        boolean editing = tab == 4 && !editingUuid.isBlank();
+        if (configEditBox != null) {
+            configEditBox.setVisible(editing);
+            configConfirmButton.visible = editing;
+        }
+        if (searchBox != null) {
+            searchBox.setHint(Component.literal(tab == 4 ? "搜索配置 / 输入新配置名称"
+                    : "搜索市场 / 组织"));
         }
         boolean orderTab = tab == 3 && !data.marketId().isBlank();
         if (orderItemBox != null) {
@@ -179,10 +180,24 @@ public class MarketStationScreen extends Screen {
                 tab == 1 ? "create_market" : tab == 2 ? "create_org" : "config_create", name));
     }
 
-    private void configAction(String op, boolean withText) {
-        if (selectedRow.isBlank()) return;
-        String value = withText ? selectedRow + "|" + (searchBox == null ? "" : searchBox.getValue().trim()) : selectedRow;
-        PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), op, value));
+    private void openEditor(String op, String uuid, String currentValue) {
+        editingUuid = uuid;
+        editingOp = op;
+        configEditBox.setValue(currentValue == null ? "" : currentValue);
+        configEditBox.setHint(Component.literal(op.equals("config_rename") ? "新名称"
+                : op.equals("config_item") ? "物品 ID（如 minecraft:bread）" : "最低价格（铜币/件）"));
+        configEditBox.setFocused(true);
+        updateVisibility();
+    }
+
+    private void confirmEdit() {
+        if (editingUuid.isBlank() || editingOp.isBlank()) return;
+        PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), editingOp,
+                editingUuid + "|" + configEditBox.getValue().trim()));
+        editingUuid = "";
+        editingOp = "";
+        configEditBox.setFocused(false);
+        updateVisibility();
     }
 
     private void publishOrder() {
@@ -212,6 +227,11 @@ public class MarketStationScreen extends Screen {
     public boolean isOrderTab() {
         return tab == 3;
     }
+
+    public int guiLeft() { return left; }
+    public int guiTop() { return top; }
+    public int guiWidth() { return W; }
+    public int guiHeight() { return H; }
 
     public net.minecraft.client.renderer.Rect2i ghostSlotArea() {
         return new net.minecraft.client.renderer.Rect2i(left + LIST_X, top + 34, 18, 18);
@@ -291,7 +311,7 @@ public class MarketStationScreen extends Screen {
         };
         g.drawString(this.font, bind, left + LIST_X, top + 9, 0xFFE0B76A, false);
         if (tab == 4) {
-            drawRows(g, mouseX, mouseY);
+            drawConfigRows(g, mouseX, mouseY);
         } else if (tab == 3) {
             if (data.marketId().isBlank()) {
                 g.drawCenteredString(this.font, Component.literal("请先在「市场」标签页绑定市场"),
@@ -304,7 +324,7 @@ public class MarketStationScreen extends Screen {
                 if (!orderGhostStack.isEmpty()) {
                     g.renderItem(orderGhostStack, left + LIST_X + 1, top + 35);
                 }
-                g.drawString(this.font, Component.literal("单价留空 = 金融系统自动判定；填写数字 = 按该数字收购（分）"),
+                g.drawString(this.font, Component.literal("单价留空 = 金融系统自动判定；填写数字 = 按该数字收购（铜币）"),
                         left + LIST_X, top + 100, 0xFF9A9A9A, false);
                 g.drawString(this.font, Component.literal("运费自动 = 货物总价 × 10% / 包裹数 × 包裹数"),
                         left + LIST_X, top + 112, 0xFF9A9A9A, false);
@@ -321,7 +341,7 @@ public class MarketStationScreen extends Screen {
         } else {
             drawRows(g, mouseX, mouseY);
         }
-        String hint = tab == 4 ? "点选配置行；搜索框文本用于改名/编辑货物/最低价格"
+        String hint = tab == 4 ? "点击方框启用/取消；行右侧按钮可直接编辑该项属性"
                 : tab == 3 ? "填写后点击「发布订单」"
                 : tab == 0 ? "点击订单后使用下方按钮"
                 : "顶部搜索；点击行即选中绑定（只能绑定一个，重新点击其它行会替换）";
@@ -359,6 +379,57 @@ public class MarketStationScreen extends Screen {
         }
     }
 
+    private List<String[]> autoRows() {
+        String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        List<String[]> out = new ArrayList<>();
+        for (String line : data.configsList().split("\\n")) {
+            if (line.isBlank()) continue;
+            String[] p = line.split("\\|", -1);
+            if (p.length < 5) continue;
+            String label = p[1] + (p[2].isBlank() ? " [未设货物]" : " [" + p[2] + "]")
+                    + " >= " + formatCoins(Long.parseLong(p[3])) + "铜";
+            if (!filter.isEmpty() && !(label + " " + p[0]).toLowerCase(Locale.ROOT).contains(filter)) continue;
+            out.add(p);
+        }
+        return out;
+    }
+
+    private static String formatCoins(long cents) {
+        return cents % 10L == 0L ? String.valueOf(cents / 10L)
+                : String.format(Locale.ROOT, "%.1f", cents / 10.0);
+    }
+
+    private void drawConfigRows(GuiGraphics g, int mouseX, int mouseY) {
+        List<String[]> list = autoRows();
+        int maxScroll = Math.max(0, list.size() - 5);
+        if (scroll > maxScroll) scroll = maxScroll;
+        for (int i = 0; i < 5 && scroll + i < list.size(); i++) {
+            String[] p = list.get(scroll + i);
+            int y = top + LIST_Y + i * 20;
+            g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + 19, (scroll + i) % 2 == 0 ? 0xFF262D36 : 0xFF2B323C);
+            int bx = left + LIST_X + 2, by = y + 4;
+            boolean enabled = Boolean.parseBoolean(p[4]);
+            if (enabled) {
+                g.fill(bx, by, bx + 11, by + 11, 0xFF2FD27A);
+            } else {
+                g.fill(bx, by, bx + 11, by + 11, 0xFF48505B);
+                g.fill(bx + 1, by + 1, bx + 10, by + 10, 0xFF14181E);
+            }
+            g.drawString(font, p[1] + (p[2].isBlank() ? " [未设货物]" : " [" + p[2] + "]")
+                    + " >= " + formatCoins(Long.parseLong(p[3])) + "铜", left + LIST_X + 16, y + 5, 0xFFE8E8E8, false);
+            int bx0 = left + LIST_X + 112;
+            String[] labels = {"改名", "货物", "价格", "删"};
+            int[] widths = {30, 30, 30, 24};
+            int x = bx0;
+            for (int k = 0; k < 4; k++) {
+                boolean hover = mouseX >= x && mouseX < x + widths[k] && mouseY >= y + 3 && mouseY < y + 17;
+                g.fill(x, y + 3, x + widths[k], y + 17, hover ? 0xFF4A5563 : 0xFF3E4754);
+                g.drawString(font, labels[k], x + 2, y + 6, 0xFFFFFFFF, false);
+                x += widths[k] + 1;
+            }
+        }
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double lx = mouseX - left, ly = mouseY - top;
@@ -371,7 +442,31 @@ public class MarketStationScreen extends Screen {
                 }
             }
         }
-        if (button == 0 && ((tab == 0 && bound()) || tab == 1 || tab == 2 || tab == 4)) {
+        if (button == 0 && tab == 4 && lx >= LIST_X && lx <= LIST_X + LIST_W
+                && ly >= LIST_Y && ly < LIST_Y + 5 * 20) {
+            List<String[]> list = autoRows();
+            int idx = scroll + (int) ((ly - LIST_Y) / 20);
+            if (idx >= 0 && idx < list.size()) {
+                String[] p = list.get(idx);
+                int relX = (int) lx - LIST_X;
+                int rel = relX - 112;
+                if (relX <= 14) {
+                    PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "config_toggle", p[0]));
+                } else if (rel >= 0 && rel < 30) {
+                    openEditor("config_rename", p[0], p[1]);
+                } else if (rel >= 31 && rel < 61) {
+                    openEditor("config_item", p[0], p[2]);
+                } else if (rel >= 62 && rel < 92) {
+                    openEditor("config_price", p[0], formatCoins(Long.parseLong(p[3])));
+                } else if (rel >= 93 && rel < 117) {
+                    PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "config_delete", p[0]));
+                } else {
+                    selectedRow = p[0];
+                }
+                return true;
+            }
+        }
+        if (button == 0 && ((tab == 0 && bound()) || tab == 1 || tab == 2)) {
             if (lx >= LIST_X && lx <= LIST_X + LIST_W && ly >= LIST_Y
                     && ly <= LIST_Y + VISIBLE_ROWS * ROW_H) {
                 int rowIdx = scroll + (int) ((ly - LIST_Y) / ROW_H);

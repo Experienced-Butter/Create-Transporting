@@ -13,32 +13,35 @@ public final class OrganizationService {
     private OrganizationService() {
     }
 
-    public static OrgDataPayload buildData(ServerPlayer player) {
+    public static OrgDataPayload buildData(ServerPlayer player, String focusOrgId, boolean allowCreate) {
         String actor = player.getGameProfile().getName();
         StringBuilder out = new StringBuilder();
         for (TradeOrganization org : FreightWorldData.get(player.getServer()).state().organizations().values()) {
             if (org.isDissolved()) continue;
             boolean member = org.leaderId().equals(actor) || org.members().contains(actor);
             if (!member) continue;
+            if (!allowCreate && focusOrgId != null && !focusOrgId.isBlank() && !org.id().equals(focusOrgId)) continue;
             out.append(org.id()).append('|').append(org.name()).append('|').append(org.leaderId())
                     .append('|').append(org.leaderId().equals(actor)).append('|')
                     .append(String.join(",", org.members())).append('\n');
         }
-        return new OrgDataPayload(out.toString());
+        return new OrgDataPayload(out.toString(), focusOrgId == null ? "" : focusOrgId, allowCreate);
     }
 
-    public static void sendData(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, buildData(player));
+    public static void sendData(ServerPlayer player, String focusOrgId, boolean allowCreate) {
+        PacketDistributor.sendToPlayer(player, buildData(player, focusOrgId, allowCreate));
     }
 
-    public static void handleAction(ServerPlayer player, String op, String orgId, String rawValue) {
+    public static void handleAction(ServerPlayer player, String op, String orgId, String rawValue, boolean allowCreate) {
         FreightWorldData wd = FreightWorldData.get(player.getServer());
         String actor = player.getGameProfile().getName();
         String value = rawValue == null ? "" : rawValue.trim();
         String msg = "";
+        String focusForReply = "";
         try {
             switch (op == null ? "" : op) {
                 case "open", "refresh" -> {
+                    focusForReply = orgId == null ? "" : orgId;
                 }
                 case "create" -> {
                     if (value.isEmpty()) {
@@ -104,6 +107,6 @@ public final class OrganizationService {
         if (!msg.isEmpty()) {
             player.displayClientMessage(Component.literal("组织：" + msg), false);
         }
-        sendData(player);
+        sendData(player, focusForReply, allowCreate);
     }
 }

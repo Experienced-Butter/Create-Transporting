@@ -416,7 +416,7 @@ public final class ModNetwork {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) {
                 com.experiencedbutter.villagetransit.freight.market.OrganizationService.handleAction(
-                        player, payload.op(), payload.orgId(), payload.value());
+                        player, payload.op(), payload.orgId(), payload.value(), payload.allowCreate());
             }
         });
     }

@@ -40,7 +40,7 @@ public final class MarketStationService {
                 .append('|').append(o.deliveryAddresses()).append('\n'));
         StringBuilder configs = new StringBuilder();
         be.autoAcceptConfigs().forEach(c -> configs.append(c.uuid()).append('|').append(c.name()).append('|')
-                .append(c.itemId()).append('|').append(c.minUnitPrice()).append('\n'));
+                .append(c.itemId()).append('|').append(c.minUnitPrice()).append('|').append(c.enabled()).append('\n'));
         String orgName = wd.state().organization(be.organizationId()).map(o -> o.name()).orElse("");
         return new MarketStationDataPayload(be.getBlockPos(), be.marketId(), be.marketName(),
                 be.organizationId(), orgName, markets.toString(), orgs.toString(), orders.toString(),
@@ -151,12 +151,11 @@ public final class MarketStationService {
                     long unitPrice;
                     if (!manualPrice.isEmpty()) {
                         try {
-                            unitPrice = Long.parseLong(manualPrice);
+                            long coins = Long.parseLong(manualPrice);
+                            if (coins <= 0L) yield "手动单价必须大于 0 铜币";
+                            unitPrice = coins * 10L;
                         } catch (NumberFormatException e) {
-                            yield "手动单价必须是数字（单位：分）";
-                        }
-                        if (unitPrice <= 0L) {
-                            yield "手动单价必须大于 0";
+                            yield "手动单价必须是正整数（单位：铜币）";
                         }
                     } else {
                         unitPrice = catalog.buyUnitPrice(itemId);
@@ -185,8 +184,8 @@ public final class MarketStationService {
                     var receipt = wd.submitAction(player.getServer(),
                             new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(buyer, order));
                     be.triggerFlameBurst();
-                    yield "已创建订单: " + orderId + " 单价" + unitPrice + "分 总价" + goodsTotal
-                            + "分 运费" + freightFee + "分（" + packages + "包） (" + receipt.status()
+                    yield "已创建订单: " + orderId + " 单价" + coinsText(unitPrice) + "铜币 总价" + coinsText(goodsTotal)
+                            + "铜币 运费" + coinsText(freightFee) + "铜币（" + packages + "包） (" + receipt.status()
                             + ", cycle " + receipt.targetCycle() + ")";
                 }
                 case "config_create" -> {
@@ -217,12 +216,16 @@ public final class MarketStationService {
                     if (p.length < 2) yield "请先选择配置";
                     long price;
                     try {
-                        price = Long.parseLong(p[1].trim());
+                        price = Long.parseLong(p[1].trim()) * 10L;
                     } catch (NumberFormatException e) {
-                        yield "最低价格必须是数字（单位：分）";
+                        yield "最低价格必须是整数（单位：铜币）";
                     }
                     be.setAutoAcceptPrice(p[0], price);
-                    yield "已设置最低价格/件: " + price + " 分";
+                    yield "已设置最低价格/件: " + coinsText(price) + " 铜币";
+                }
+                case "config_toggle" -> {
+                    be.toggleAutoAcceptConfig(value.trim());
+                    yield "已切换配置启用状态";
                 }
                 case "config_delete" -> {
                     be.removeAutoAcceptConfig(value.trim());
@@ -235,6 +238,11 @@ public final class MarketStationService {
         }
         player.displayClientMessage(Component.literal("交易站：" + msg), false);
         sendData(player, level, pos);
+    }
+
+    private static String coinsText(long cents) {
+        return cents % 10L == 0L ? String.valueOf(cents / 10L)
+                : String.format(java.util.Locale.ROOT, "%.1f", cents / 10.0D);
     }
 
     /**
