@@ -12,3 +12,12 @@ out/
 
 # staged upload copies (the texts are fine to commit, the jar is not)
 release-materials/*.jar
+
+# local backups, helper scripts and verification screenshots (not shipped)
+config-backups/
+tools/classes/
+tools/gen_v04_colored_receiving.ps1
+release-materials/client-backup-*/
+release-materials/cover-*.png
+release-materials/cover-layers/
+v04-*.png
