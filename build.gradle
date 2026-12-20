@@ -638,7 +638,20 @@ tasks.register('deriveV04Assets') {
                     flame.setRGB(x, y, (alpha << 24) | (nr << 16) | (ng << 8) | nb)
                 }
             }
-            writeImg(flame, 'assets/create_village_transit/textures/block/market_station_flame.png')
+            // Build an animated vertical-scroll strip (8 frames) so the green flame rises like Create's burner flame.
+            int fw = flame.getWidth(), fh = flame.getHeight(), frames = 8;
+            def strip = new java.awt.image.BufferedImage(fw, fh * frames, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            for (int f = 0; f < frames; f++) {
+                int shift = (f * 2) % fh
+                for (int y = 0; y < fh; y++) {
+                    for (int x = 0; x < fw; x++) {
+                        strip.setRGB(x, f * fh + y, flame.getRGB(x, (y + shift) % fh))
+                    }
+                }
+            }
+            writeImg(strip, 'assets/create_village_transit/textures/block/market_station_flame.png')
+            writeText('assets/create_village_transit/textures/block/market_station_flame.png.mcmeta',
+                    '{"animation":{"frametime":1,"interpolate":true}}')
             writeText('assets/create_village_transit/models/block/market_station_flame.json',
                     readEntry('assets/create/models/block/blaze_burner/flame.json')
                             .replace('create:block/blaze_burner_flame', 'create_village_transit:block/market_station_flame'))
