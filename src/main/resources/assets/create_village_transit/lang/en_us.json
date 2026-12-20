@@ -208,6 +208,7 @@
   "gui.create_village_transit.market_station.tab_trade": "Trade",
   "gui.create_village_transit.market_station.tab_market": "Market",
   "gui.create_village_transit.market_station.tab_org": "Org",
+  "gui.create_village_transit.market_station.tab_create": "Create",
   "gui.create_village_transit.market_station.search": "Search",
   "gui.create_village_transit.market_station.search_hint": "Search markets / organizations",
   "gui.create_village_transit.market_station.accept": "Accept",

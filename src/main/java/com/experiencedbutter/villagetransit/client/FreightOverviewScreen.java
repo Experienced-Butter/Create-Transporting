@@ -90,4 +90,9 @@ public class FreightOverviewScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // No vanilla blur / dark mask for the freight console.
+    }
 }

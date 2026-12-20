@@ -81,6 +81,11 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         suffixBox.setMaxLength(32);
         suffixBox.setHint(Component.translatable("gui.create_village_transit.receiving_box.suffix_hint"));
         addRenderableWidget(suffixBox);
+        if (Minecraft.getInstance().level != null
+                && Minecraft.getInstance().level.getBlockEntity(menu.pos()) instanceof ReceivingBoxBlockEntity be) {
+            if (!be.marketName().isBlank()) marketBox.setValue(be.marketName());
+            if (!be.suffix().isBlank()) suffixBox.setValue(be.suffix());
+        }
         bindVillageButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.receiving_box.bind_village"),
                         b -> sendAction("VILLAGE"))
@@ -100,7 +105,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         overviewButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.receiving_box.open_overview"),
                         b -> sendAction("OVERVIEW"))
-                .bounds(left + 68, top + 38, 150, 18).build());
+                .bounds(left + 68, top + 70, 150, 16).build());
         updateTabVisibility();
     }
 
@@ -125,6 +130,17 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     private void sendAction(String mode) {
         String market = marketBox == null ? "" : marketBox.getValue().trim();
         String suffix = suffixBox == null ? "" : suffixBox.getValue().trim();
+        var player = Minecraft.getInstance().player;
+        if (player != null) {
+            if (("VILLAGE".equals(mode) || "ORG".equals(mode)) && market.isEmpty()) {
+                player.displayClientMessage(Component.literal("收货箱：请先填写市场名或市场 ID"), false);
+                return;
+            }
+            if (("VILLAGE".equals(mode) || "ORG".equals(mode) || "RENAME".equals(mode)) && suffix.isEmpty()) {
+                player.displayClientMessage(Component.literal("收货箱：请先填写地址后缀"), false);
+                return;
+            }
+        }
         PacketDistributor.sendToServer(new ReceivingBoxActionPayload(menu.pos(), market, suffix, mode));
     }
 
@@ -184,7 +200,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             String summary = box == null ? "-" : ("状态 " + box.status() + "  |  地址 " + (box.hasAddress() ? box.fullAddress() : "未绑定"));
             graphics.drawString(this.font, summary, 68, 84, box != null && box.hasAddress() ? GOOD : WARN, false);
         } else if (tab == 1) {
-            int line = 24;
+            int line = 22;
             if (box == null) {
                 graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"), 68, line, SUBTLE, false);
             } else {
@@ -200,9 +216,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
                         box.targetType() == 1 ? "站点" : "连接器", box.targetPos().getX(), box.targetPos().getY(),
                         box.targetPos().getZ()).getString();
                 graphics.drawString(this.font, target, 68, line, box.targetType() == 0 ? WARN : TEXT, false);
-                line += 16;
-                graphics.drawString(this.font, Component.translatable("gui.create_village_transit.receiving_box.status_hint"),
-                        68, 76, SUBTLE, false);
+                line += 12;
             }
         } else {
             int line = 24;

@@ -118,6 +118,42 @@ public final class MarketStationService {
                     var r = wd.createOrganization(orgId, value, actor);
                     yield r.success() ? "已创建组织: " + r.organization().name() : "创建组织失败: " + r.reason();
                 }
+                case "create_order" -> {
+                    if (be.marketId().isBlank()) {
+                        yield "请先绑定市场";
+                    }
+                    String[] p = value.split("\\|", -1);
+                    if (p.length < 6) {
+                        yield "订单参数不完整";
+                    }
+                    String itemId = p[0].trim();
+                    int count;
+                    long goodsTotal;
+                    long freightFee;
+                    try {
+                        count = Integer.parseInt(p[1].trim());
+                        goodsTotal = Long.parseLong(p[2].trim());
+                        freightFee = Long.parseLong(p[3].trim());
+                    } catch (NumberFormatException e) {
+                        yield "数量与金额必须是数字";
+                    }
+                    String address = p[4].trim();
+                    String buyerVillage = p[5].trim().isEmpty() ? "player-" + actor : p[5].trim();
+                    if (itemId.isEmpty() || count <= 0 || address.isEmpty() || goodsTotal < 0 || freightFee < 0) {
+                        yield "请填写物品 ID、正数数量与配送地址（金额不能为负）";
+                    }
+                    String orderId = "ord-" + Long.toString(System.currentTimeMillis(), 36);
+                    var buyer = TradeEntityRef.village(buyerVillage);
+                    var order = com.experiencedbutter.villagetransit.freight.FreightOrder.villageDemand(
+                            orderId, buyer,
+                            java.util.List.of(com.experiencedbutter.villagetransit.freight.OrderLine.of(itemId, count)),
+                            java.util.Set.of(address), java.util.Set.of(be.marketId()),
+                            goodsTotal, freightFee, System.currentTimeMillis(), wd.settings());
+                    var receipt = wd.submitAction(player.getServer(),
+                            new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(buyer, order));
+                    be.triggerFlameBurst();
+                    yield "已创建订单: " + orderId + " (" + receipt.status() + ", cycle " + receipt.targetCycle() + ")";
+                }
                 default -> "未知操作";
             };
         } catch (RuntimeException e) {

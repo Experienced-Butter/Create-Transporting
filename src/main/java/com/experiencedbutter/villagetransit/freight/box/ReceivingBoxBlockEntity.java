@@ -136,9 +136,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (hasAddress()) {
             return "already_bound";
         }
-        var market = wd.state().marketByName(rawMarket).orElse(null);
+        var market = findMarket(wd, rawMarket);
         if (market == null) {
-            return "market_not_found";
+            return rawMarket == null || rawMarket.isBlank() ? "market_required" : "market_not_found";
         }
         VillageTransitData data = VillageTransitData.get(level.getServer());
         for (var entry : data.lampEntries()) {
@@ -178,9 +178,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (hasAddress()) {
             return "already_bound";
         }
-        var market = wd.state().marketByName(rawMarket).orElse(null);
+        var market = findMarket(wd, rawMarket);
         if (market == null) {
-            return "market_not_found";
+            return rawMarket == null || rawMarket.isBlank() ? "market_required" : "market_not_found";
         }
         VillageTransitData data = VillageTransitData.get(level.getServer());
         for (var entry : data.lampEntries()) {
@@ -223,6 +223,28 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
     }
 
     /** Renames the address suffix; the old address enters the AddressRegistry quarantine. */
+    private static com.experiencedbutter.villagetransit.freight.state.Market findMarket(
+            FreightWorldData wd, String rawMarket) {
+        if (rawMarket == null || rawMarket.isBlank()) {
+            return null;
+        }
+        String query = rawMarket.trim();
+        var named = wd.state().marketByName(query).orElse(null);
+        if (named != null) {
+            return named;
+        }
+        var byId = wd.state().markets().get(query);
+        if (byId != null) {
+            return byId;
+        }
+        for (var m : wd.state().markets().values()) {
+            if (m.id().equalsIgnoreCase(query) || m.name().equalsIgnoreCase(query)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
     public String renameAddress(FreightWorldData wd, String newSuffix) {
         if (wd == null) {
             return "invalid_request";
