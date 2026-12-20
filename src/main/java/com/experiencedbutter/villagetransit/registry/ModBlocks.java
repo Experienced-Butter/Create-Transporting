@@ -5,6 +5,7 @@ import com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock;
 import com.experiencedbutter.villagetransit.village.PlatformLampBlock;
 import com.experiencedbutter.villagetransit.village.VillageStationBlock;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -147,6 +148,18 @@ public final class ModBlocks {
                                     .strength(2.0F, 4.0F)
                                     .sound(SoundType.WOOD)
                                     .noOcclusion()));
+
+    // Render-only helper blocks for the animated trade station block entity renderer.
+    public static final DeferredBlock<Block> MARKET_STATION_CAGE = BLOCKS.register("market_station_cage",
+            () -> new Block(BlockBehaviour.Properties.of().noOcclusion().noCollission()));
+    public static final DeferredBlock<Block> MARKET_STATION_BODY = BLOCKS.register("market_station_body",
+            () -> new Block(BlockBehaviour.Properties.of().noOcclusion().noCollission()));
+    public static final DeferredBlock<Block> MARKET_STATION_RODS_SMALL = BLOCKS.register("market_station_rods_small",
+            () -> new Block(BlockBehaviour.Properties.of().noOcclusion().noCollission()));
+    public static final DeferredBlock<Block> MARKET_STATION_RODS_LARGE = BLOCKS.register("market_station_rods_large",
+            () -> new Block(BlockBehaviour.Properties.of().noOcclusion().noCollission()));
+    public static final DeferredBlock<Block> MARKET_STATION_FLAME = BLOCKS.register("market_station_flame",
+            () -> new Block(BlockBehaviour.Properties.of().noOcclusion().noCollission()));
 
     private ModBlocks() {
     }

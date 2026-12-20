@@ -24,5 +24,9 @@ public final class ClientSetup {
                 (net.minecraft.world.level.block.entity.BlockEntityType<com.experiencedbutter.villagetransit.food.FoodShelfBlockEntity>)
                         (net.minecraft.world.level.block.entity.BlockEntityType<?>) com.experiencedbutter.villagetransit.registry.ModBlockEntities.FOOD_SHELF.get(),
                 FoodShelfRenderer::new);
+        event.registerBlockEntityRenderer(
+                (net.minecraft.world.level.block.entity.BlockEntityType<com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity>)
+                        (net.minecraft.world.level.block.entity.BlockEntityType<?>) com.experiencedbutter.villagetransit.registry.ModBlockEntities.MARKET_STATION.get(),
+                MarketStationRenderer::new);
     }
 }

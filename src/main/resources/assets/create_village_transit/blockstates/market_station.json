@@ -1,8 +1,8 @@
 {
   "variants": {
-    "facing=north": { "model": "create_village_transit:block/market_station" },
-    "facing=east": { "model": "create_village_transit:block/market_station" },
-    "facing=south": { "model": "create_village_transit:block/market_station" },
-    "facing=west": { "model": "create_village_transit:block/market_station" }
+    "facing=north": { "model": "create_village_transit:block/market_station_empty" },
+    "facing=east": { "model": "create_village_transit:block/market_station_empty" },
+    "facing=south": { "model": "create_village_transit:block/market_station_empty" },
+    "facing=west": { "model": "create_village_transit:block/market_station_empty" }
   }
 }
