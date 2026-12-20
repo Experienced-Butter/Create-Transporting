@@ -2,6 +2,7 @@ package com.experiencedbutter.villagetransit.client;
 
 import com.experiencedbutter.villagetransit.network.MarketStationActionPayload;
 import com.experiencedbutter.villagetransit.network.MarketStationDataPayload;
+import com.experiencedbutter.villagetransit.network.OrgActionPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -37,6 +38,7 @@ public class MarketStationScreen extends Screen {
     private Button acceptButton;
     private Button cancelButton;
     private Button createButton;
+    private Button manageOrgButton;
     private EditBox orderItemBox;
     private EditBox orderCountBox;
     private EditBox orderGoodsBox;
@@ -85,6 +87,9 @@ public class MarketStationScreen extends Screen {
         publishOrderButton = addRenderableWidget(Button.builder(
                         Component.literal("发布订单"), b -> publishOrder())
                 .bounds(left + LIST_X, top + 66, 100, 16).build());
+        manageOrgButton = addRenderableWidget(Button.builder(Component.literal("管理组织"), b ->
+                        PacketDistributor.sendToServer(new OrgActionPayload("open", "", "")))
+                .bounds(left + LIST_X + 148, top + 162, 94, 16).build());
         acceptButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.accept"), b -> orderAction("order_accept"))
                 .bounds(left + 68, top + H - 24, 90, 16).build());
@@ -112,6 +117,7 @@ public class MarketStationScreen extends Screen {
                 : "gui.create_village_transit.market_station.create_org"));
         acceptButton.visible = tab == 0 && bound();
         cancelButton.visible = tab == 0 && bound();
+        manageOrgButton.visible = tab == 2 && !data.orgId().isBlank();
         boolean orderTab = tab == 3 && !data.marketId().isBlank();
         if (orderItemBox != null) {
             orderItemBox.setVisible(orderTab);

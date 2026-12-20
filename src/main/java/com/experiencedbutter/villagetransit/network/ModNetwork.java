@@ -45,6 +45,8 @@ public final class ModNetwork {
                 ModNetwork::handleMarketStationData);
         registrar.playToServer(MarketStationActionPayload.TYPE, MarketStationActionPayload.STREAM_CODEC,
                 ModNetwork::handleMarketStationAction);
+        registrar.playToClient(OrgDataPayload.TYPE, OrgDataPayload.STREAM_CODEC, ModNetwork::handleOrgData);
+        registrar.playToServer(OrgActionPayload.TYPE, OrgActionPayload.STREAM_CODEC, ModNetwork::handleOrgAction);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -393,6 +395,28 @@ public final class ModNetwork {
             if (context.player() instanceof ServerPlayer player) {
                 com.experiencedbutter.villagetransit.freight.market.MarketStationService.handleAction(
                         player, payload.pos(), payload.op(), payload.value());
+            }
+        });
+    }
+
+    private static void handleOrgData(OrgDataPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                try {
+                    Class.forName("com.experiencedbutter.villagetransit.client.OrganizationClientHooks")
+                            .getMethod("open", OrgDataPayload.class)
+                            .invoke(null, payload);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static void handleOrgAction(OrgActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                com.experiencedbutter.villagetransit.freight.market.OrganizationService.handleAction(
+                        player, payload.op(), payload.orgId(), payload.value());
             }
         });
     }
