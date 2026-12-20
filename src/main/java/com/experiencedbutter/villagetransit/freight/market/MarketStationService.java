@@ -38,9 +38,13 @@ public final class MarketStationService {
         wd.state().orders().values().forEach(o -> orders.append(o.id()).append('|').append(o.status())
                 .append('|').append(o.seller().map(TradeEntityRef::id).orElse("<open>"))
                 .append('|').append(o.deliveryAddresses()).append('\n'));
+        StringBuilder configs = new StringBuilder();
+        be.autoAcceptConfigs().forEach(c -> configs.append(c.uuid()).append('|').append(c.name()).append('|')
+                .append(c.itemId()).append('|').append(c.minUnitPrice()).append('\n'));
         String orgName = wd.state().organization(be.organizationId()).map(o -> o.name()).orElse("");
         return new MarketStationDataPayload(be.getBlockPos(), be.marketId(), be.marketName(),
-                be.organizationId(), orgName, markets.toString(), orgs.toString(), orders.toString());
+                be.organizationId(), orgName, markets.toString(), orgs.toString(), orders.toString(),
+                configs.toString());
     }
 
     private static boolean isMember(com.experiencedbutter.villagetransit.freight.TradeOrganization org,
@@ -165,6 +169,45 @@ public final class MarketStationService {
                     yield "已创建订单: " + orderId + " 单价" + unitPrice + "分 总价" + goodsTotal
                             + "分 运费" + freightFee + "分（" + packages + "包） (" + receipt.status()
                             + ", cycle " + receipt.targetCycle() + ")";
+                }
+                case "config_create" -> {
+                    if (value.isBlank()) yield "请输入配置名称";
+                    be.addAutoAcceptConfig(value);
+                    yield "已添加自动接单配置: " + value;
+                }
+                case "config_rename" -> {
+                    String[] p = value.split("\\|", -1);
+                    if (p.length < 2 || p[1].trim().isEmpty()) yield "请选择配置并在搜索框输入新名称";
+                    be.renameAutoAcceptConfig(p[0], p[1].trim());
+                    yield "已改名";
+                }
+                case "config_item" -> {
+                    String[] p = value.split("\\|", -1);
+                    if (p.length < 2 || p[1].trim().isEmpty()) yield "请选择配置并在搜索框输入物品 ID";
+                    String itemId = p[1].trim();
+                    var rl = net.minecraft.resources.ResourceLocation.tryParse(itemId);
+                    if (rl == null) rl = net.minecraft.resources.ResourceLocation.tryParse("minecraft:" + itemId);
+                    if (rl == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) {
+                        yield "未知物品: " + itemId;
+                    }
+                    be.setAutoAcceptItem(p[0], rl.toString());
+                    yield "已设置配置货物: " + rl;
+                }
+                case "config_price" -> {
+                    String[] p = value.split("\\|", -1);
+                    if (p.length < 2) yield "请先选择配置";
+                    long price;
+                    try {
+                        price = Long.parseLong(p[1].trim());
+                    } catch (NumberFormatException e) {
+                        yield "最低价格必须是数字（单位：分）";
+                    }
+                    be.setAutoAcceptPrice(p[0], price);
+                    yield "已设置最低价格/件: " + price + " 分";
+                }
+                case "config_delete" -> {
+                    be.removeAutoAcceptConfig(value.trim());
+                    yield "已删除配置";
                 }
                 default -> "未知操作";
             };

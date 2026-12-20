@@ -9,7 +9,8 @@ import net.minecraft.resources.ResourceLocation;
 /** Server -> client: trade station GUI state (bindings + selectable markets/orgs + order lines). */
 public record MarketStationDataPayload(BlockPos pos, String marketId, String marketName,
                                        String orgId, String orgName,
-                                       String marketsList, String orgsList, String ordersList)
+                                       String marketsList, String orgsList, String ordersList,
+                                       String configsList)
         implements CustomPacketPayload {
 
     public static final Type<MarketStationDataPayload> TYPE =
@@ -25,9 +26,10 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
                 buf.writeUtf(p.marketsList(), 32767);
                 buf.writeUtf(p.orgsList(), 32767);
                 buf.writeUtf(p.ordersList(), 32767);
+                buf.writeUtf(p.configsList(), 32767);
             }, buf -> new MarketStationDataPayload(BlockPos.STREAM_CODEC.decode(buf),
                     buf.readUtf(256), buf.readUtf(256), buf.readUtf(256), buf.readUtf(256),
-                    buf.readUtf(32767), buf.readUtf(32767), buf.readUtf(32767)));
+                    buf.readUtf(32767), buf.readUtf(32767), buf.readUtf(32767), buf.readUtf(32767)));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

@@ -19,6 +19,11 @@ public class MarketStationBlockEntity extends BlockEntity {
     private String marketId = "";
     private String marketName = "";
     private int flameTicks;
+    private final java.util.List<AutoAcceptConfig> autoAcceptConfigs = new java.util.ArrayList<>();
+    private final java.util.Set<String> autoAcceptedOrders = new java.util.HashSet<>();
+
+    public record AutoAcceptConfig(String uuid, String name, String itemId, long minUnitPrice) {
+    }
 
     public MarketStationBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MARKET_STATION.get(), pos, state);
@@ -54,6 +59,60 @@ public class MarketStationBlockEntity extends BlockEntity {
         syncToClient();
     }
 
+    public java.util.List<AutoAcceptConfig> autoAcceptConfigs() {
+        return java.util.List.copyOf(autoAcceptConfigs);
+    }
+
+    public void addAutoAcceptConfig(String name) {
+        autoAcceptConfigs.add(new AutoAcceptConfig(java.util.UUID.randomUUID().toString(),
+                name == null || name.isBlank() ? "配置" : name.trim(), "", 0L));
+        setChanged();
+        syncToClient();
+    }
+
+    public void renameAutoAcceptConfig(String uuid, String name) {
+        for (int i = 0; i < autoAcceptConfigs.size(); i++) {
+            AutoAcceptConfig c = autoAcceptConfigs.get(i);
+            if (c.uuid().equals(uuid)) {
+                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), name, c.itemId(), c.minUnitPrice()));
+                setChanged();
+                syncToClient();
+                return;
+            }
+        }
+    }
+
+    public void setAutoAcceptItem(String uuid, String itemId) {
+        for (int i = 0; i < autoAcceptConfigs.size(); i++) {
+            AutoAcceptConfig c = autoAcceptConfigs.get(i);
+            if (c.uuid().equals(uuid)) {
+                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), c.name(), itemId, c.minUnitPrice()));
+                setChanged();
+                syncToClient();
+                return;
+            }
+        }
+    }
+
+    public void setAutoAcceptPrice(String uuid, long minPrice) {
+        for (int i = 0; i < autoAcceptConfigs.size(); i++) {
+            AutoAcceptConfig c = autoAcceptConfigs.get(i);
+            if (c.uuid().equals(uuid)) {
+                autoAcceptConfigs.set(i, new AutoAcceptConfig(c.uuid(), c.name(), c.itemId(), Math.max(0L, minPrice)));
+                setChanged();
+                syncToClient();
+                return;
+            }
+        }
+    }
+
+    public void removeAutoAcceptConfig(String uuid) {
+        if (autoAcceptConfigs.removeIf(c -> c.uuid().equals(uuid))) {
+            setChanged();
+            syncToClient();
+        }
+    }
+
     /** True while the green flame should render: active redstone signal OR a burst in progress. */
     public boolean isBurning(Level level) {
         return flameTicks > 0 || (level != null && level.hasNeighborSignal(worldPosition));
@@ -65,6 +124,57 @@ public class MarketStationBlockEntity extends BlockEntity {
             if (be.flameTicks == 0) {
                 be.setChanged();
                 be.syncToClient();
+            }
+        }
+        if (level.getGameTime() % 20L == 0L && !be.autoAcceptConfigs.isEmpty()) {
+            runAutoAccept(level, be);
+        }
+    }
+
+    private static void runAutoAccept(ServerLevel level, MarketStationBlockEntity be) {
+        if (be.marketId().isBlank() || be.organizationId().isBlank()) {
+            return;
+        }
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(level.getServer());
+        var org = wd.state().organization(be.organizationId()).orElse(null);
+        if (org == null) {
+            return;
+        }
+        for (var order : wd.state().orders().values()) {
+            if (order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.OPEN) {
+                continue;
+            }
+            if (be.autoAcceptedOrders.contains(order.id())) {
+                continue;
+            }
+            if (!order.tenderMarkets().isEmpty() && !order.tenderMarkets().contains(be.marketId())) {
+                continue;
+            }
+            int totalUnits = 0;
+            for (var line : order.lines()) {
+                totalUnits += line.required();
+            }
+            long unitPrice = totalUnits <= 0 ? 0L : order.goodsTotal() / totalUnits;
+            boolean match = false;
+            for (AutoAcceptConfig cfg : be.autoAcceptConfigs) {
+                if (cfg.itemId().isBlank() || unitPrice < cfg.minUnitPrice()) {
+                    continue;
+                }
+                for (var line : order.lines()) {
+                    if (line.itemId().equalsIgnoreCase(cfg.itemId()) && line.remaining() > 0) {
+                        match = true;
+                        break;
+                    }
+                }
+                if (match) break;
+            }
+            if (match) {
+                be.autoAcceptedOrders.add(order.id());
+                wd.submitAction(level.getServer(),
+                        new com.experiencedbutter.villagetransit.freight.engine.AcceptOrderAction(
+                                order.id(), org.id(), org.snapshotWeights()));
+                be.triggerFlameBurst();
+                break;
             }
         }
     }
@@ -92,6 +202,16 @@ public class MarketStationBlockEntity extends BlockEntity {
         tag.putString("MarketId", marketId);
         tag.putString("MarketName", marketName);
         tag.putInt("FlameTicks", flameTicks);
+        var list = new net.minecraft.nbt.ListTag();
+        for (AutoAcceptConfig c : autoAcceptConfigs) {
+            CompoundTag t = new CompoundTag();
+            t.putString("Uuid", c.uuid());
+            t.putString("Name", c.name());
+            t.putString("ItemId", c.itemId());
+            t.putLong("MinPrice", c.minUnitPrice());
+            list.add(t);
+        }
+        tag.put("AutoAcceptConfigs", list);
     }
 
     @Override
@@ -101,5 +221,11 @@ public class MarketStationBlockEntity extends BlockEntity {
         marketId = tag.getString("MarketId");
         marketName = tag.getString("MarketName");
         flameTicks = tag.getInt("FlameTicks");
+        autoAcceptConfigs.clear();
+        for (int i = 0; i < tag.getList("AutoAcceptConfigs", 10).size(); i++) {
+            CompoundTag t = tag.getList("AutoAcceptConfigs", 10).getCompound(i);
+            autoAcceptConfigs.add(new AutoAcceptConfig(t.getString("Uuid"), t.getString("Name"),
+                    t.getString("ItemId"), t.getLong("MinPrice")));
+        }
     }
 }

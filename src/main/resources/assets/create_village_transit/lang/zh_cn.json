@@ -209,6 +209,8 @@
   "gui.create_village_transit.market_station.tab_market": "市场",
   "gui.create_village_transit.market_station.tab_org": "组织",
   "gui.create_village_transit.market_station.tab_create": "下单",
+  "gui.create_village_transit.market_station.tab_auto": "自动接单",
+  "gui.create_village_transit.market_station.add_config": "添加配置",
   "gui.create_village_transit.market_station.search": "搜索",
   "gui.create_village_transit.market_station.search_hint": "搜索市场 / 组织",
   "gui.create_village_transit.market_station.accept": "接单",
