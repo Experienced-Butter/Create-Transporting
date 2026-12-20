@@ -82,7 +82,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'com.google.code.gson:gson:2.10.1'
     // JEI API only (the runtime jar is installed locally in run/mods for dev testing)
-    compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.76.1.484'
+    compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.25.1.334'
 }
 
 tasks.named('test', Test).configure {
