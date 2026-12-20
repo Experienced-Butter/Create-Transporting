@@ -160,8 +160,12 @@ public final class MarketStationService {
             return "仓储管理员无可发货物";
         }
         String address = order.deliveryAddresses().isEmpty() ? "" : order.deliveryAddresses().iterator().next();
-        boolean sent = keeper.broadcastPackageRequest(LogisticallyLinkedBehaviour.RequestType.PLAYER,
-                PackageOrderWithCrafts.simple(stacks), null, address);
-        return sent ? "仓储管理员自动出货: " + address : "仓储管理员请求被拒绝";
+        try {
+            boolean sent = keeper.broadcastPackageRequest(LogisticallyLinkedBehaviour.RequestType.PLAYER,
+                    PackageOrderWithCrafts.simple(stacks), null, address);
+            return sent ? "仓储管理员自动出货: " + address : "仓储管理员请求被拒绝";
+        } catch (RuntimeException e) {
+            return "仓储管理员自动出货失败: " + e.getMessage();
+        }
     }
 }
