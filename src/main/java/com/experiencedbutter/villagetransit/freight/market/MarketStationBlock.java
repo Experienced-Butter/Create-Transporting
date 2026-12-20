@@ -54,7 +54,8 @@ public class MarketStationBlock extends BaseEntityBlock {
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         // The world rendering is done by MarketStationRenderer (animated blaze burner).
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        // Static model fallback keeps the block visible even if the client renderer is unavailable.
+        return RenderShape.MODEL;
     }
 
     @Override
