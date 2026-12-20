@@ -238,4 +238,9 @@ public class MarketStationScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // No vanilla menu blur / dark mask; the dark panel is drawn directly in render().
+    }
 }
