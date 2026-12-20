@@ -184,6 +184,8 @@
   "gui.create_village_transit.receiving_box.unbind": "解绑",
   "gui.create_village_transit.receiving_box.overview": "总览",
   "gui.create_village_transit.receiving_box.tab_address": "绑定",
+  "gui.create_village_transit.receiving_box.tab_market": "市场",
+  "gui.create_village_transit.receiving_box.tab_suffix": "地址后缀",
   "gui.create_village_transit.receiving_box.tab_status": "状态",
   "gui.create_village_transit.receiving_box.tab_help": "帮助",
   "gui.create_village_transit.receiving_box.label_market": "市场名",

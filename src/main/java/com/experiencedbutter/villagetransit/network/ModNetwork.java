@@ -47,6 +47,8 @@ public final class ModNetwork {
                 ModNetwork::handleMarketStationAction);
         registrar.playToClient(OrgDataPayload.TYPE, OrgDataPayload.STREAM_CODEC, ModNetwork::handleOrgData);
         registrar.playToServer(OrgActionPayload.TYPE, OrgActionPayload.STREAM_CODEC, ModNetwork::handleOrgAction);
+        registrar.playToClient(ReceivingBoxDataPayload.TYPE, ReceivingBoxDataPayload.STREAM_CODEC,
+                ModNetwork::handleReceivingBoxData);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -240,6 +242,20 @@ public final class ModNetwork {
                 default -> "unknown_action";
             };
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("收货箱：" + result), false);
+            com.experiencedbutter.villagetransit.freight.box.ReceivingBoxService.sendData(player, level, pos);
+        });
+    }
+
+    private static void handleReceivingBoxData(ReceivingBoxDataPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                try {
+                    Class.forName("com.experiencedbutter.villagetransit.client.ReceivingBoxClientHooks")
+                            .getMethod("apply", ReceivingBoxDataPayload.class)
+                            .invoke(null, payload);
+                } catch (Throwable ignored) {
+                }
+            }
         });
     }
 

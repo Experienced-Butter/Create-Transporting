@@ -54,6 +54,7 @@ public class MarketStationScreen extends Screen {
     private Button configConfirmButton;
     private String editingUuid = "";
     private String editingOp = "";
+    private net.minecraft.world.item.ItemStack configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
     private int left, top;
 
     public MarketStationScreen(MarketStationDataPayload data) {
@@ -186,7 +187,11 @@ public class MarketStationScreen extends Screen {
         configEditBox.setValue(currentValue == null ? "" : currentValue);
         configEditBox.setHint(Component.literal(op.equals("config_rename") ? "新名称"
                 : op.equals("config_item") ? "物品 ID（如 minecraft:bread）" : "最低价格（铜币/件）"));
+        this.setFocused(configEditBox);
         configEditBox.setFocused(true);
+        configEditBox.setCursorPosition(configEditBox.getValue().length());
+        configEditBox.setHighlightPos(configEditBox.getValue().length());
+        if (configConfirmButton != null) configConfirmButton.setFocused(false);
         updateVisibility();
     }
 
@@ -283,6 +288,7 @@ public class MarketStationScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
         // Panel
         g.fill(left, top, left + W, top + H, 0xFF1E2228);
         g.fill(left, top, left + W, top + 18, 0xFF2B3038);
@@ -347,6 +353,9 @@ public class MarketStationScreen extends Screen {
                 : "顶部搜索；点击行即选中绑定（只能绑定一个，重新点击其它行会替换）";
         g.drawString(this.font, hint, left + LIST_X, top + H - 12, 0xFF9A9A9A, false);
         super.render(g, mouseX, mouseY, partialTick);
+        if (!configHoverStack.isEmpty()) {
+            g.renderTooltip(this.font, configHoverStack, mouseX, mouseY);
+        }
     }
 
     private void drawRows(GuiGraphics g, int mouseX, int mouseY) {
@@ -400,6 +409,7 @@ public class MarketStationScreen extends Screen {
     }
 
     private void drawConfigRows(GuiGraphics g, int mouseX, int mouseY) {
+        configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
         List<String[]> list = autoRows();
         int maxScroll = Math.max(0, list.size() - 5);
         if (scroll > maxScroll) scroll = maxScroll;
@@ -415,8 +425,18 @@ public class MarketStationScreen extends Screen {
                 g.fill(bx, by, bx + 11, by + 11, 0xFF48505B);
                 g.fill(bx + 1, by + 1, bx + 10, by + 10, 0xFF14181E);
             }
-            g.drawString(font, p[1] + (p[2].isBlank() ? " [未设货物]" : " [" + p[2] + "]")
-                    + " >= " + formatCoins(Long.parseLong(p[3])) + "铜", left + LIST_X + 16, y + 5, 0xFFE8E8E8, false);
+            int sx = left + LIST_X + 16, sy = y + 1;
+            g.fill(sx, sy, sx + 18, sy + 18, 0xFF48505B);
+            g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF14181E);
+            net.minecraft.world.item.ItemStack stack = stackFromId(p[2]);
+            if (!stack.isEmpty()) {
+                g.renderItem(stack, sx + 1, sy + 1);
+                if (mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18) {
+                    configHoverStack = stack;
+                }
+            }
+            g.drawString(font, p[1] + "  " + formatCoins(Long.parseLong(p[3])) + "铜",
+                    left + LIST_X + 38, y + 6, 0xFFE8E8E8, false);
             int bx0 = left + LIST_X + 112;
             String[] labels = {"改名", "货物", "价格", "删"};
             int[] widths = {30, 30, 30, 24};
@@ -428,6 +448,16 @@ public class MarketStationScreen extends Screen {
                 x += widths[k] + 1;
             }
         }
+    }
+
+    private static net.minecraft.world.item.ItemStack stackFromId(String id) {
+        if (id == null || id.isBlank()) return net.minecraft.world.item.ItemStack.EMPTY;
+        var rl = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (rl == null) rl = net.minecraft.resources.ResourceLocation.tryParse("minecraft:" + id);
+        if (rl == null) return net.minecraft.world.item.ItemStack.EMPTY;
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
+        return item == net.minecraft.world.item.Items.AIR ? net.minecraft.world.item.ItemStack.EMPTY
+                : new net.minecraft.world.item.ItemStack(item);
     }
 
     @Override

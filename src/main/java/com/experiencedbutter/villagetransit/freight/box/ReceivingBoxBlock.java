@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -99,6 +100,9 @@ public class ReceivingBoxBlock extends BaseEntityBlock {
                         (id, inventory, p) -> new ReceivingBoxMenu(id, inventory, pos),
                         Component.translatable(getDescriptionId())),
                 buffer -> buffer.writeBlockPos(pos));
+        if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+            ReceivingBoxService.sendData(serverPlayer, serverLevel, pos);
+        }
         return InteractionResult.SUCCESS;
     }
 
