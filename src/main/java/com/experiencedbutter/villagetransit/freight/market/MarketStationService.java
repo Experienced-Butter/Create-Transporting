@@ -147,9 +147,28 @@ public final class MarketStationService {
                     }
                     var catalog = com.experiencedbutter.villagetransit.freight.village.FreightCatalog
                             .defaultCatalog(wd.settings());
-                    long unitPrice = catalog.buyUnitPrice(itemId);
+                    String manualPrice = p.length >= 5 ? p[4].trim() : "";
+                    long unitPrice;
+                    if (!manualPrice.isEmpty()) {
+                        try {
+                            unitPrice = Long.parseLong(manualPrice);
+                        } catch (NumberFormatException e) {
+                            yield "手动单价必须是数字（单位：分）";
+                        }
+                        if (unitPrice <= 0L) {
+                            yield "手动单价必须大于 0";
+                        }
+                    } else {
+                        unitPrice = catalog.buyUnitPrice(itemId);
+                    }
                     if (unitPrice <= 0L) {
-                        yield "未知物品或该物品没有金融系统定价: " + itemId;
+                        var rl = net.minecraft.resources.ResourceLocation.tryParse(itemId);
+                        if (rl == null) rl = net.minecraft.resources.ResourceLocation.tryParse("minecraft:" + itemId);
+                        if (rl == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) {
+                            yield "未知物品: " + itemId;
+                        }
+                        // Items outside the pricing catalog still get a base financial value of 1 copper coin.
+                        unitPrice = 10L;
                     }
                     long goodsTotal = catalog.capOrderValue(unitPrice * count);
                     int packages = Math.max(1, (count + 63) / 64);

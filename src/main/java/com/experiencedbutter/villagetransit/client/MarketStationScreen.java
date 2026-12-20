@@ -48,6 +48,7 @@ public class MarketStationScreen extends Screen {
     private EditBox orderGoodsBox;
     private EditBox orderFreightBox;
     private EditBox orderAddressBox;
+    private EditBox orderPriceBox;
     private Button publishOrderButton;
     private Button configRenameButton;
     private Button configItemButton;
@@ -90,7 +91,10 @@ public class MarketStationScreen extends Screen {
         orderCountBox = new EditBox(this.font, left + LIST_X + 148, top + 36, 46, 14, Component.literal("count"));
         orderCountBox.setValue("1");
         addRenderableWidget(orderCountBox);
-        orderAddressBox = new EditBox(this.font, left + LIST_X, top + 56, 200, 14, Component.literal("address"));
+        orderPriceBox = new EditBox(this.font, left + LIST_X, top + 56, 96, 14, Component.literal("price"));
+        orderPriceBox.setHint(Component.literal("单价(分)，留空自动"));
+        addRenderableWidget(orderPriceBox);
+        orderAddressBox = new EditBox(this.font, left + LIST_X + 100, top + 56, 100, 14, Component.literal("address"));
         orderAddressBox.setHint(Component.literal("配送地址（市场后缀）"));
         addRenderableWidget(orderAddressBox);
         publishOrderButton = addRenderableWidget(Button.builder(
@@ -153,6 +157,7 @@ public class MarketStationScreen extends Screen {
             orderItemBox.setVisible(orderTab);
             orderCountBox.setVisible(orderTab);
             orderAddressBox.setVisible(orderTab);
+            orderPriceBox.setVisible(orderTab);
             publishOrderButton.visible = orderTab;
         }
     }
@@ -185,7 +190,8 @@ public class MarketStationScreen extends Screen {
         String value = String.join("|", orderItemBox.getValue().trim(), orderCountBox.getValue().trim(),
                 orderAddressBox.getValue().trim(),
                 "player-" + (net.minecraft.client.Minecraft.getInstance().player == null ? "unknown"
-                        : net.minecraft.client.Minecraft.getInstance().player.getGameProfile().getName()));
+                        : net.minecraft.client.Minecraft.getInstance().player.getGameProfile().getName()),
+                orderPriceBox == null ? "" : orderPriceBox.getValue().trim());
         PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "create_order", value));
     }
 
@@ -298,7 +304,7 @@ public class MarketStationScreen extends Screen {
                 if (!orderGhostStack.isEmpty()) {
                     g.renderItem(orderGhostStack, left + LIST_X + 1, top + 35);
                 }
-                g.drawString(this.font, Component.literal("价格由金融系统按物品稀有度自动计算（单位：分）"),
+                g.drawString(this.font, Component.literal("单价留空 = 金融系统自动判定；填写数字 = 按该数字收购（分）"),
                         left + LIST_X, top + 100, 0xFF9A9A9A, false);
                 g.drawString(this.font, Component.literal("运费自动 = 货物总价 × 10% / 包裹数 × 包裹数"),
                         left + LIST_X, top + 112, 0xFF9A9A9A, false);
