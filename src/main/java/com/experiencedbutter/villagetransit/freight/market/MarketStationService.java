@@ -90,6 +90,7 @@ public final class MarketStationService {
                         yield "请先绑定市场和组织";
                     }
                     var receipt = wd.submitAction(player.getServer(), new AcceptOrderAction(value, org.id(), org.snapshotWeights()));
+                    be.triggerFlameBurst();
                     yield "接单已入队: " + value + " (" + receipt.status() + ", cycle " + receipt.targetCycle() + ")";
                 }
                 case "order_cancel" -> {

@@ -1,0 +1,63 @@
+package com.experiencedbutter.villagetransit.client;
+
+import com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import com.simibubi.create.AllPartialModels;
+import dev.engine_room.flywheel.lib.model.baked.PartialModel;
+import net.createmod.catnip.render.CachedBuffers;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Animated trade station: Create blaze-burner cage + original-colour blaze body + rotating
+ * emerald-green rods. Rendered by a block entity renderer so the blaze stays animated.
+ */
+public class MarketStationRenderer implements BlockEntityRenderer<MarketStationBlockEntity> {
+
+    private static final PartialModel RODS_SMALL = PartialModel.of(
+            ResourceLocation.fromNamespaceAndPath("create_village_transit", "block/market_station_rods_small"));
+    private static final PartialModel RODS_LARGE = PartialModel.of(
+            ResourceLocation.fromNamespaceAndPath("create_village_transit", "block/market_station_rods_large"));
+
+    public MarketStationRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public void render(MarketStationBlockEntity be, float partialTick, PoseStack poseStack,
+                       MultiBufferSource buffer, int light, int overlay) {
+        Level level = be.getLevel();
+        BlockState state = be.getBlockState();
+        VertexConsumer vc = buffer.getBuffer(RenderType.cutoutMipped());
+        renderPartial(poseStack, vc, AllPartialModels.BLAZE_CAGE, state, light);
+        // Blaze body keeps Create's original orange/yellow texture.
+        renderPartial(poseStack, vc, AllPartialModels.BLAZE_IDLE, state, light);
+        float angle = level == null ? 0.0F : (level.getGameTime() + partialTick) * 2.5F;
+        renderRotating(poseStack, vc, RODS_SMALL, state, light, angle);
+        renderRotating(poseStack, vc, RODS_LARGE, state, light, -angle * 0.7F + 40.0F);
+    }
+
+    private static void renderRotating(PoseStack poseStack, VertexConsumer vc, PartialModel model,
+                                       BlockState state, int light, float angle) {
+        poseStack.pushPose();
+        poseStack.translate(0.5D, 0.5D, 0.5D);
+        poseStack.mulPose(Axis.YP.rotationDegrees(angle));
+        poseStack.translate(-0.5D, -0.5D, -0.5D);
+        renderPartial(poseStack, vc, model, state, light);
+        poseStack.popPose();
+    }
+
+    private static void renderPartial(PoseStack poseStack, VertexConsumer vc, PartialModel model,
+                                      BlockState state, int light) {
+        CachedBuffers.partial(model, state)
+                .transform(poseStack)
+                .light(light)
+                .renderInto(poseStack, vc);
+    }
+}
