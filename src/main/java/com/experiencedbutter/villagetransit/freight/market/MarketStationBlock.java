@@ -1,8 +1,5 @@
 package com.experiencedbutter.villagetransit.freight.market;
 
-import com.experiencedbutter.villagetransit.freight.service.FreightOverviewText;
-import com.experiencedbutter.villagetransit.freight.service.FreightWorldData;
-import com.experiencedbutter.villagetransit.network.FreightOverviewPayload;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -16,7 +13,6 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * v0.4 Trade Station (market content block; internal id {@code market_station} keeps the former
@@ -53,9 +49,7 @@ public class MarketStationBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
-            FreightWorldData wd = FreightWorldData.get(serverLevel.getServer());
-            PacketDistributor.sendToPlayer(serverPlayer,
-                    new FreightOverviewPayload(FreightOverviewText.build(wd)));
+            MarketStationService.sendData(serverPlayer, serverLevel, pos);
         }
         return InteractionResult.SUCCESS;
     }

@@ -41,6 +41,10 @@ public final class ModNetwork {
                 ModNetwork::handleFreightOverview);
         registrar.playToServer(FreightConsoleActionPayload.TYPE, FreightConsoleActionPayload.STREAM_CODEC,
                 ModNetwork::handleFreightConsoleAction);
+        registrar.playToClient(MarketStationDataPayload.TYPE, MarketStationDataPayload.STREAM_CODEC,
+                ModNetwork::handleMarketStationData);
+        registrar.playToServer(MarketStationActionPayload.TYPE, MarketStationActionPayload.STREAM_CODEC,
+                ModNetwork::handleMarketStationAction);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -368,6 +372,28 @@ public final class ModNetwork {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("货运控制台：" + message), true);
             PacketDistributor.sendToPlayer(player,
                     new FreightOverviewPayload(com.experiencedbutter.villagetransit.freight.service.FreightOverviewText.build(wd)));
+        });
+    }
+
+    private static void handleMarketStationData(MarketStationDataPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                try {
+                    Class.forName("com.experiencedbutter.villagetransit.client.MarketStationClientHooks")
+                            .getMethod("open", MarketStationDataPayload.class)
+                            .invoke(null, payload);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static void handleMarketStationAction(MarketStationActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                com.experiencedbutter.villagetransit.freight.market.MarketStationService.handleAction(
+                        player, payload.pos(), payload.op(), payload.value());
+            }
         });
     }
     private static void handleDispenserTargetRequest(DispenserTargetRequestPayload payload, IPayloadContext context) {
