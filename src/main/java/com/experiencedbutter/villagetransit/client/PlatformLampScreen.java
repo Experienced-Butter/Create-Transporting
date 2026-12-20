@@ -20,12 +20,12 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
     private static final int GOOD = 0xFF2FD27A;
     private static final int WARN = 0xFFE0B76A;
 
-    private static final int ROW_Y = 32;
+    private static final int ROW_Y = 24;
     private static final int ROW_H = 34;
     private static final int SLOT_X = 10;
     private static final int SLOT_SIZE = 20;
     private static final int BUTTON_X = 8;
-    private static final int BUTTON_Y = 119;
+    private static final int BUTTON_Y = 132;
     private static final int BUTTON_W = 160;
     private static final int BUTTON_H = 15;
 
@@ -34,7 +34,7 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
     public PlatformLampScreen(PlatformLampMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 140;
+        this.imageHeight = 156;
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelY = 1000;
@@ -68,7 +68,7 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + 1, y + BUTTON_Y + BUTTON_H, BORDER);
             graphics.fill(x + BUTTON_X + BUTTON_W - 1, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + BUTTON_H, BORDER);
         }
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
             int rowY = y + ROW_Y + i * ROW_H;
             graphics.fill(x + SLOT_X - 2, rowY - 2, x + SLOT_X + SLOT_SIZE + 2, rowY + SLOT_SIZE + 2, 0xFF3A3A3A);
             graphics.fill(x + SLOT_X - 1, rowY - 1, x + SLOT_X + SLOT_SIZE + 1, rowY + SLOT_SIZE + 1, 0xFF8A8A8A);
@@ -88,6 +88,8 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
                         ? "gui.create_village_transit.lamp.station_or_connector"
                         : "gui.create_village_transit.lamp.station"),
                 40, ROW_Y + ROW_H + 2, TEXT, false);
+        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.trade_station"),
+                40, ROW_Y + 2 * ROW_H + 2, TEXT, false);
 
         if (data == null) {
             graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"),
@@ -124,14 +126,24 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
                     40, ROW_Y + ROW_H + 13, WARN, false);
         }
 
+        if (data.hasTradeStation()) {
+            graphics.renderItem(new ItemStack(com.experiencedbutter.villagetransit.registry.ModBlocks.TRADE_STATION.get()),
+                    SLOT_X + 2, ROW_Y + 2 * ROW_H + 2);
+            graphics.drawString(this.font, coords(data.tradeStationPos()), 40, ROW_Y + 2 * ROW_H + 13, SUBTLE, false);
+        } else {
+            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.click_to_bind"),
+                    40, ROW_Y + 2 * ROW_H + 13, WARN, false);
+        }
+
         Component status = switch (data.status()) {
             case LampDataPayload.STATUS_COMPLETE -> Component.translatable("gui.create_village_transit.lamp.ready");
             case LampDataPayload.STATUS_NO_VILLAGE -> Component.translatable("gui.create_village_transit.lamp.need_village");
             case LampDataPayload.STATUS_NO_STATION -> Component.translatable("gui.create_village_transit.lamp.need_station");
             case LampDataPayload.STATUS_STATION_MISSING -> Component.translatable("gui.create_village_transit.lamp.station_missing");
+            case LampDataPayload.STATUS_TRADE_STATION_MISSING -> Component.translatable("gui.create_village_transit.lamp.trade_station_missing");
             default -> Component.translatable("gui.create_village_transit.lamp.village_inactive");
         };
-        graphics.drawString(this.font, status, 8, 110, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
+        graphics.drawString(this.font, status, 8, 118, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
         if (data.hasConnector()) {
             Component label = Component.translatable("gui.create_village_transit.lamp.disembark");
             graphics.drawString(this.font, label, BUTTON_X + (BUTTON_W - this.font.width(label)) / 2,
@@ -156,7 +168,7 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             return true;
         }
         if (button == 0 && localX >= SLOT_X - 2 && localX <= SLOT_X + SLOT_SIZE + 2) {
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < 3; i++) {
                 int rowY = ROW_Y + i * ROW_H;
                 if (localY >= rowY - 2 && localY <= rowY + SLOT_SIZE + 2) {
                     SelectionMode.start(menu.pos(), i);

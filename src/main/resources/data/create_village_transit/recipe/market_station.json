@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "create:light_blue_postbox" },
+    { "item": "minecraft:emerald" },
+    { "item": "minecraft:book" }
+  ],
+  "result": { "id": "create_village_transit:market_station", "count": 1 }
+}

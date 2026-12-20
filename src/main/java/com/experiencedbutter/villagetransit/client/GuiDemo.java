@@ -3,6 +3,7 @@ package com.experiencedbutter.villagetransit.client;
 import com.experiencedbutter.villagetransit.CreateVillageTransit;
 import com.experiencedbutter.villagetransit.economy.Coins;
 import com.experiencedbutter.villagetransit.economy.TradeStationMenu;
+import com.experiencedbutter.villagetransit.freight.box.ReceivingBoxMenu;
 import com.experiencedbutter.villagetransit.network.LampDataPayload;
 import com.experiencedbutter.villagetransit.network.StationDataPayload;
 import com.experiencedbutter.villagetransit.passenger.PassengerPurpose;
@@ -52,10 +53,11 @@ public final class GuiDemo {
             return;
         }
         show(minecraft, stage);
-        stage = (stage + 1) % 5;
+        stage = (stage + 1) % 8;
     }
 
     private static void show(Minecraft minecraft, int index) {
+        CreateVillageTransit.LOGGER.info("[guiDemo] stage={}", index);
         BlockPos pos = minecraft.player.blockPosition();
         GlobalPos origin = GlobalPos.of(minecraft.level.dimension(), pos.offset(120, 0, 0));
         var inventory = minecraft.player.getInventory();
@@ -73,7 +75,7 @@ public final class GuiDemo {
             }
             case 1 -> {
                 ClientLampCache.put(new LampDataPayload(pos, true, pos.east(2), true, pos.east(4), true,
-                        LampDataPayload.STATUS_COMPLETE, false, null, false));
+                        LampDataPayload.STATUS_COMPLETE, false, null, false, false, null));
                 minecraft.setScreen(new PlatformLampScreen(
                         new PlatformLampMenu(0, inventory, pos), inventory,
                         Component.translatable("block.create_village_transit.platform_lamp")));
@@ -92,6 +94,23 @@ public final class GuiDemo {
                         new SeatInspectMenu(0, inventory, traveller), inventory,
                         Component.translatable("screen.create_village_transit.seat")));
             }
+            case 4 -> {
+                // Platform lamp with all three rows filled (village / station / organization trade station).
+                ClientLampCache.put(new LampDataPayload(pos, true, pos.east(2), true, pos.east(4), true,
+                        LampDataPayload.STATUS_COMPLETE, false, null, false, true, pos.west(4)));
+                minecraft.setScreen(new PlatformLampScreen(
+                        new PlatformLampMenu(0, inventory, pos), inventory,
+                        Component.translatable("block.create_village_transit.platform_lamp")));
+            }
+            case 5 -> minecraft.setScreen(new FreightOverviewScreen(
+                    "Markets (2)\n  market-1 | Market One | orgs=[org-1] | villages=[v1]\n"
+                            + "  market-2 | Market Two | orgs=[] | villages=[]\n"
+                            + "Organizations (1)\n  org-1 | Org One | leader=player\n"
+                            + "Orders (1)\n  order-1 | OPEN | buyer=v1 | seller=<open>\nPending actions: 0\n"));
+            case 6 -> minecraft.setScreen(new ReceivingBoxScreen(
+                    new ReceivingBoxMenu(0, inventory, pos, new net.minecraft.world.SimpleContainer(
+                            com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity.SLOT_COUNT)),
+                    inventory, Component.translatable("block.create_village_transit.receiving_box")));
             default -> minecraft.setScreen(null);
         }
     }

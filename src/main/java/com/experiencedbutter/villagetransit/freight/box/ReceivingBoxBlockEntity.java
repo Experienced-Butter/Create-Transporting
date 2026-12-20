@@ -1,0 +1,444 @@
+package com.experiencedbutter.villagetransit.freight.box;
+
+import com.experiencedbutter.villagetransit.registry.ModBlockEntities;
+import com.experiencedbutter.villagetransit.data.LampRecord;
+import com.experiencedbutter.villagetransit.data.VillageTransitData;
+import com.experiencedbutter.villagetransit.freight.AddressRegistry;
+import com.experiencedbutter.villagetransit.freight.TradeEntityRef;
+import com.experiencedbutter.villagetransit.freight.service.FreightWorldData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.neoforge.items.ItemStackHandler;
+
+import java.util.UUID;
+
+/**
+ * Persistence facade of a receiving box. It keeps the domain fields (market, suffix, mode,
+ * owner, station, status, quarantine deadline) plus the Create-mailbox-style 18-slot storage.
+ * The pure domain rules in {@link ReceivingBox} are wired to this facade in the GUI/binding step.
+ */
+public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraft.world.Container {
+
+    public static final int SLOT_COUNT = 18;
+
+    public final ItemStackHandler inventory = new ItemStackHandler(SLOT_COUNT) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+    };
+
+    private String marketName = "";
+    private String suffix = "";
+    private String fullAddress = "";
+    private String mode = "";
+    private String ownerKind = "";
+    private String ownerId = "";
+    private String stationId = "";
+    private String status = "UNBOUND";
+    private long createdAtMillis;
+    private long quarantineUntilMillis;
+    private String placedBy = "";
+    private int targetType = 0;
+    private BlockPos targetPos = BlockPos.ZERO;
+
+    public ReceivingBoxBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.RECEIVING_BOX.get(), pos, state);
+        this.createdAtMillis = System.currentTimeMillis();
+    }
+
+    public boolean hasAddress() {
+        return fullAddress != null && !fullAddress.isBlank();
+    }
+
+    public String marketName() { return marketName; }
+    public String suffix() { return suffix; }
+    public String fullAddress() { return fullAddress; }
+    public String mode() { return mode; }
+    public String ownerKind() { return ownerKind; }
+    public String ownerId() { return ownerId; }
+    public String stationId() { return stationId; }
+    public String status() { return status; }
+    public long createdAtMillis() { return createdAtMillis; }
+    public long quarantineUntilMillis() { return quarantineUntilMillis; }
+    public String placedBy() { return placedBy; }
+    public int targetType() { return targetType; }
+    public BlockPos targetPos() { return targetPos; }
+
+    public void setPlacedBy(UUID playerId) {
+        this.placedBy = playerId == null ? "" : playerId.toString();
+    }
+
+    public void setAddress(String marketName, String suffix, String fullAddress, String mode,
+                           String ownerKind, String ownerId, String stationId, String status,
+                           long quarantineUntilMillis) {
+        this.marketName = safe(marketName);
+        this.suffix = safe(suffix);
+        this.fullAddress = safe(fullAddress);
+        this.mode = safe(mode);
+        this.ownerKind = safe(ownerKind);
+        this.ownerId = safe(ownerId);
+        this.stationId = safe(stationId);
+        this.status = status == null || status.isBlank() ? "UNBOUND" : status;
+        this.quarantineUntilMillis = Math.max(0L, quarantineUntilMillis);
+        setChanged();
+        syncToClient();
+    }
+
+    public void setStatus(String status) {
+        this.status = status == null || status.isBlank() ? "UNBOUND" : status;
+        setChanged();
+        syncToClient();
+    }
+
+    public void setTarget(int type, BlockPos pos) {
+        this.targetType = Math.max(0, type);
+        this.targetPos = pos == null ? BlockPos.ZERO : pos.immutable();
+        setChanged();
+        syncToClient();
+    }
+
+    private void syncToClient() {
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /**
+     * Server-side village-mode binding using the selected Create station/connector and the
+     * platform lamp that links it to a village station. Market binding UI/org mode is layered
+     * on top later; this gives the block a working end-to-end address path for testing.
+     */
+    public String bindVillageAddress(ServerLevel level, FreightWorldData wd, String rawMarket, String suffix) {
+        if (level == null || wd == null || targetType == 0 || targetPos.equals(BlockPos.ZERO)) {
+            return "target_not_selected";
+        }
+        if (hasAddress()) {
+            return "already_bound";
+        }
+        var market = wd.state().marketByName(rawMarket).orElse(null);
+        if (market == null) {
+            return "market_not_found";
+        }
+        VillageTransitData data = VillageTransitData.get(level.getServer());
+        for (var entry : data.lampEntries()) {
+            LampRecord lamp = entry.getValue();
+            boolean matches = targetType == 1
+                    ? lamp.hasTrainStation() && lamp.trainStationPos.dimension().equals(level.dimension())
+                    && lamp.trainStationPos.pos().equals(targetPos)
+                    : lamp.hasConnector() && lamp.connectorPos.dimension().equals(level.dimension())
+                    && lamp.connectorPos.pos().equals(targetPos);
+            if (!matches || !lamp.hasVillage()) {
+                continue;
+            }
+            String ownerId = lamp.village.dimension().location() + "@" + lamp.village.pos().toShortString();
+            TradeEntityRef owner = TradeEntityRef.village(ownerId);
+            if (!market.joinedVillageIds().contains(ownerId)) {
+                return "village_not_in_market:" + ownerId;
+            }
+            AddressRegistry.Result result = wd.state().addresses().bind(market.name(), suffix, owner,
+                    AddressRegistry.Mode.VILLAGE, targetPos.toShortString(),
+                    System.currentTimeMillis(), wd.settings());
+            if (!result.accepted()) {
+                return result.reason();
+            }
+            wd.markDirty();
+            setAddress(market.name(), result.binding().suffix(), result.binding().fullAddress(), "VILLAGE",
+                    "VILLAGE", ownerId, targetPos.toShortString(), "ACTIVE", 0L);
+            return "bound " + result.binding().fullAddress();
+        }
+        return "target_not_linked_to_village_station";
+    }
+
+    /** Organization-mode binding: resolve the lamp -> organization trade station owner and bind the address. */
+    public String bindOrganizationAddress(ServerLevel level, FreightWorldData wd, String rawMarket, String suffix) {
+        if (level == null || wd == null || targetType == 0 || targetPos.equals(BlockPos.ZERO)) {
+            return "target_not_selected";
+        }
+        if (hasAddress()) {
+            return "already_bound";
+        }
+        var market = wd.state().marketByName(rawMarket).orElse(null);
+        if (market == null) {
+            return "market_not_found";
+        }
+        VillageTransitData data = VillageTransitData.get(level.getServer());
+        for (var entry : data.lampEntries()) {
+            LampRecord lamp = entry.getValue();
+            boolean matches = targetType == 1
+                    ? lamp.hasTrainStation() && lamp.trainStationPos.dimension().equals(level.dimension())
+                    && lamp.trainStationPos.pos().equals(targetPos)
+                    : lamp.hasConnector() && lamp.connectorPos.dimension().equals(level.dimension())
+                    && lamp.connectorPos.pos().equals(targetPos);
+            if (!matches || !lamp.hasTradeStation()) {
+                continue;
+            }
+            var stationLevel = level.getServer().getLevel(lamp.tradeStationPos.dimension());
+            if (stationLevel == null || !stationLevel.isLoaded(lamp.tradeStationPos.pos())
+                    || !(stationLevel.getBlockEntity(lamp.tradeStationPos.pos())
+                    instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity station)
+                    || station.organizationId().isBlank()) {
+                return "trade_station_not_bound_to_organization";
+            }
+            String orgId = station.organizationId();
+            if (wd.state().organization(orgId).isEmpty()) {
+                return "organization_not_found";
+            }
+            if (!market.memberOrganizationIds().contains(orgId)) {
+                return "organization_not_in_market:" + orgId;
+            }
+            TradeEntityRef owner = TradeEntityRef.organization(orgId);
+            AddressRegistry.Result result = wd.state().addresses().bind(market.name(), suffix, owner,
+                    AddressRegistry.Mode.ORGANIZATION, targetPos.toShortString(),
+                    System.currentTimeMillis(), wd.settings());
+            if (!result.accepted()) {
+                return result.reason();
+            }
+            wd.markDirty();
+            setAddress(market.name(), result.binding().suffix(), result.binding().fullAddress(), "ORGANIZATION",
+                    "ORGANIZATION", orgId, targetPos.toShortString(), "ACTIVE", 0L);
+            return "bound " + result.binding().fullAddress();
+        }
+        return "target_not_linked_to_organization_trade_station";
+    }
+
+    /** Renames the address suffix; the old address enters the AddressRegistry quarantine. */
+    public String renameAddress(FreightWorldData wd, String newSuffix) {
+        if (wd == null) {
+            return "invalid_request";
+        }
+        if (!hasAddress()) {
+            return "not_bound";
+        }
+        if (!"ACTIVE".equals(status)) {
+            return "address_not_active";
+        }
+        AddressRegistry.Result result = wd.state().addresses().rename(fullAddress, newSuffix,
+                System.currentTimeMillis(), wd.settings());
+        if (!result.accepted()) {
+            return result.reason();
+        }
+        wd.markDirty();
+        setAddress(marketName, result.binding().suffix(), result.binding().fullAddress(), mode,
+                ownerKind, ownerId, stationId, "ACTIVE", 0L);
+        return "renamed " + result.binding().fullAddress();
+    }
+
+    /** Permanently disables this box address (removed/unbound): address enters 24h quarantine. */
+    public String unbindAddress(FreightWorldData wd) {
+        if (wd == null) {
+            return "invalid_request";
+        }
+        if (!hasAddress()) {
+            return "not_bound";
+        }
+        if ("QUARANTINE".equals(status)) {
+            return "already_quarantined";
+        }
+        AddressRegistry.Result result = wd.state().addresses().remove(fullAddress,
+                System.currentTimeMillis(), wd.settings());
+        if (!result.accepted()) {
+            return result.reason();
+        }
+        wd.markDirty();
+        long until = result.binding() == null ? 0L : result.binding().quarantineUntilMillis();
+        this.quarantineUntilMillis = until;
+        setStatus("QUARANTINE");
+        return "quarantined " + fullAddress + " until " + until;
+    }
+
+    private int linkCheckCounter;
+
+    /**
+     * Periodically re-validates the bound target when its chunk is loaded: a removed target
+     * suspends the address (reserved, no receive), and a restored target resumes it.
+     */
+    public static void serverTick(ServerLevel level, BlockPos pos, BlockState state, ReceivingBoxBlockEntity box) {
+        if (++box.linkCheckCounter < 20) {
+            return;
+        }
+        box.linkCheckCounter = 0;
+        FreightWorldData wdForPackages = FreightWorldData.get(level.getServer());
+        box.processPackages(wdForPackages);
+        if (!box.hasAddress() || box.targetType == 0 || box.targetPos.equals(BlockPos.ZERO)) {
+            return;
+        }
+        if (!"ACTIVE".equals(box.status()) && !"SUSPENDED".equals(box.status())) {
+            return;
+        }
+        if (!level.isLoaded(box.targetPos)) {
+            return;
+        }
+        boolean valid = com.experiencedbutter.villagetransit.food.DispenserTargets.classify(level, box.targetPos) == box.targetType;
+        FreightWorldData wd = FreightWorldData.get(level.getServer());
+        if (!valid && "ACTIVE".equals(box.status())) {
+            var result = wd.state().addresses().suspend(box.fullAddress(), System.currentTimeMillis());
+            if (result.accepted()) {
+                box.setStatus("SUSPENDED");
+                wd.markDirty();
+            }
+        } else if (valid && "SUSPENDED".equals(box.status())) {
+            var result = wd.state().addresses().resume(box.fullAddress(), System.currentTimeMillis());
+            if (result.accepted()) {
+                box.setStatus("ACTIVE");
+                wd.markDirty();
+            }
+        }
+    }
+
+    /**
+     * Processes freight packages currently in the box slots. Only packages whose target
+     * matches this box's active address are settled (at most once); successfully settled
+     * packages are consumed, failures/wrong addresses remain stored.
+     */
+    public int processPackages(FreightWorldData wd) {
+        if (wd == null || !hasAddress() || !"ACTIVE".equals(status)) {
+            return 0;
+        }
+        PackageSettlement callback = wd.settlementCallbackFor(fullAddress);
+        int processed = 0;
+        for (int i = 0; i < inventory.getSlots(); i++) {
+            ItemStack stack = inventory.getStackInSlot(i);
+            if (!FreightPackageItem.isPackage(stack)) {
+                continue;
+            }
+            if (!fullAddress.equals(FreightPackageItem.targetAddress(stack))) {
+                continue;
+            }
+            SettlementOutcome outcome = callback.settle(FreightPackageItem.packageId(stack),
+                    FreightPackageItem.orderId(stack), FreightPackageItem.virtual(stack));
+            if (outcome.settled()) {
+                inventory.setStackInSlot(i, ItemStack.EMPTY);
+                processed++;
+            }
+        }
+        if (processed > 0) {
+            setChanged();
+            wd.markDirty();
+        }
+        return processed;
+    }
+
+    // ------------------------------------------------------------------ Container (GUI slots)
+    @Override
+    public int getContainerSize() {
+        return inventory.getSlots();
+    }
+
+    @Override
+    public boolean isEmpty() {
+        for (int i = 0; i < inventory.getSlots(); i++) {
+            if (!inventory.getStackInSlot(i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public ItemStack getItem(int slot) {
+        return slot >= 0 && slot < inventory.getSlots() ? inventory.getStackInSlot(slot) : ItemStack.EMPTY;
+    }
+
+    @Override
+    public ItemStack removeItem(int slot, int amount) {
+        if (slot < 0 || slot >= inventory.getSlots() || amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+        return inventory.extractItem(slot, amount, false);
+    }
+
+    @Override
+    public ItemStack removeItemNoUpdate(int slot) {
+        if (slot < 0 || slot >= inventory.getSlots()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack out = inventory.getStackInSlot(slot);
+        inventory.setStackInSlot(slot, ItemStack.EMPTY);
+        return out;
+    }
+
+    @Override
+    public void setItem(int slot, ItemStack stack) {
+        if (slot >= 0 && slot < inventory.getSlots()) {
+            inventory.setStackInSlot(slot, stack);
+        }
+    }
+
+    @Override
+    public void clearContent() {
+        for (int i = 0; i < inventory.getSlots(); i++) {
+            inventory.setStackInSlot(i, ItemStack.EMPTY);
+        }
+    }
+
+    @Override
+    public boolean stillValid(net.minecraft.world.entity.player.Player player) {
+        return level != null && !level.isClientSide
+                && level.getBlockEntity(worldPosition) == this
+                && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
+                worldPosition.getZ() + 0.5) <= 64.0;
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value;
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.put("Inventory", inventory.serializeNBT(registries));
+        tag.putString("MarketName", safe(marketName));
+        tag.putString("Suffix", safe(suffix));
+        tag.putString("FullAddress", safe(fullAddress));
+        tag.putString("Mode", safe(mode));
+        tag.putString("OwnerKind", safe(ownerKind));
+        tag.putString("OwnerId", safe(ownerId));
+        tag.putString("StationId", safe(stationId));
+        tag.putString("Status", safe(status));
+        tag.putLong("CreatedAtMillis", createdAtMillis);
+        tag.putLong("QuarantineUntilMillis", quarantineUntilMillis);
+        tag.putString("PlacedBy", safe(placedBy));
+        tag.putInt("TargetType", targetType);
+        tag.putLong("TargetPos", targetPos.asLong());
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
+        marketName = tag.getString("MarketName");
+        suffix = tag.getString("Suffix");
+        fullAddress = tag.getString("FullAddress");
+        mode = tag.getString("Mode");
+        ownerKind = tag.getString("OwnerKind");
+        ownerId = tag.getString("OwnerId");
+        stationId = tag.getString("StationId");
+        status = tag.contains("Status") ? tag.getString("Status") : "UNBOUND";
+        createdAtMillis = tag.getLong("CreatedAtMillis");
+        quarantineUntilMillis = tag.getLong("QuarantineUntilMillis");
+        placedBy = tag.getString("PlacedBy");
+        targetType = tag.getInt("TargetType");
+        targetPos = BlockPos.of(tag.getLong("TargetPos"));
+    }
+}

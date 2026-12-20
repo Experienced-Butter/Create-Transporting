@@ -99,6 +99,45 @@ public final class ModBlocks {
         return FOOD_DISPENSERS.get(color);
     }
 
+    // ------------------------------------------------------------------ v0.4 license plates (16 colours)
+    public static final Map<DyeColor, DeferredBlock<com.experiencedbutter.villagetransit.license.LicensePlateBlock>> LICENSE_PLATES =
+            new EnumMap<>(DyeColor.class);
+
+    static {
+        for (DyeColor color : DyeColor.values()) {
+            String name = color.getName().toLowerCase(Locale.ROOT) + "_license_plate";
+            LICENSE_PLATES.put(color, BLOCKS.register(name,
+                    () -> new com.experiencedbutter.villagetransit.license.LicensePlateBlock(BlockBehaviour.Properties.of()
+                            .mapColor(color.getMapColor())
+                            .strength(1.0F, 3.0F)
+                            .sound(SoundType.METAL)
+                            .noOcclusion(), color)));
+        }
+    }
+
+    public static DeferredBlock<com.experiencedbutter.villagetransit.license.LicensePlateBlock> getLicensePlate(DyeColor color) {
+        return LICENSE_PLATES.get(color);
+    }
+
+    // ------------------------------------------------------------------ v0.4 receiving box
+    public static final DeferredBlock<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock> RECEIVING_BOX =
+            BLOCKS.register("receiving_box",
+                    () -> new com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock(
+                            BlockBehaviour.Properties.of()
+                                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                                    .strength(2.0F, 4.0F)
+                                    .sound(SoundType.WOOD)
+                                    .noOcclusion()));
+
+    public static final DeferredBlock<com.experiencedbutter.villagetransit.freight.market.MarketStationBlock> MARKET_STATION =
+            BLOCKS.register("market_station",
+                    () -> new com.experiencedbutter.villagetransit.freight.market.MarketStationBlock(
+                            BlockBehaviour.Properties.of()
+                                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                                    .strength(2.0F, 4.0F)
+                                    .sound(SoundType.WOOD)
+                                    .noOcclusion()));
+
     private ModBlocks() {
     }
 }

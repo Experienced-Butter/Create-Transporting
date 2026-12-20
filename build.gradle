@@ -276,6 +276,206 @@ tasks.named('processResources') {
     dependsOn tasks.named('recolorCreateTextures')
 }
 
+// ---------------------------------------------------------------------------
+// v0.4 license plates: derives our 16 plate models and emerald-rimmed textures
+// from the Create: Simulated (Aeronautics bundled jar) nameplate assets at
+// build time. Never copy those assets into the repository: the official jar is
+// read and only the derived files are written to build/generated/recolored.
+// ---------------------------------------------------------------------------
+def licensePlateColors = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray',
+                          'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
+tasks.register('deriveLicensePlateAssets') {
+    outputs.dir(recoloredDir)
+    doLast {
+        def outDir = recoloredDir.get().asFile
+        def modelSinglePath = 'assets/simulated/models/block/nameplate/block_single.json'
+        def itemModelPath = 'assets/simulated/models/block/nameplate/item.json'
+        def texturePath = { String c -> 'assets/simulated/textures/block/nameplate/' + c + '_nameplate.png' }
+        def wantedNames = new HashSet<String>()
+        wantedNames.add(modelSinglePath)
+        wantedNames.add(itemModelPath)
+        licensePlateColors.each { wantedNames.add(texturePath(it)) }
+        def isWanted = { String name -> wantedNames.contains(name) }
+        def readAllBytes = { java.io.InputStream input ->
+            try {
+                def out = new java.io.ByteArrayOutputStream()
+                byte[] buffer = new byte[8192]
+                int n
+                while ((n = input.read(buffer)) > 0) {
+                    out.write(buffer, 0, n)
+                }
+                return out.toByteArray()
+            } finally {
+                input.close()
+            }
+        }
+        // ZipInputStream must stay open while its entries are iterated, so read the current
+        // entry without closing the stream.
+        def readEntryBytes = { java.io.InputStream input ->
+            def out = new java.io.ByteArrayOutputStream()
+            byte[] buffer = new byte[8192]
+            int n
+            while ((n = input.read(buffer)) > 0) {
+                out.write(buffer, 0, n)
+            }
+            return out.toByteArray()
+        }
+
+        def collectFromZip = { java.util.zip.ZipFile zip ->
+            def found = [:]
+            Collections.list(zip.entries()).each { e ->
+                if (!e.directory && isWanted(e.name)) {
+                    found[e.name] = readAllBytes(zip.getInputStream(e))
+                }
+            }
+            return found
+        }
+        def findNameplateAssets = { File jarFile ->
+            def zip = new java.util.zip.ZipFile(jarFile)
+            try {
+                if (zip.getEntry(modelSinglePath) != null) {
+                    return collectFromZip(zip)
+                }
+                for (def e : Collections.list(zip.entries())) {
+                    if (e.directory || !e.name.endsWith('.jar')) {
+                        continue
+                    }
+                    def nestedBytes = readAllBytes(zip.getInputStream(e))
+                    def zis = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(nestedBytes))
+                    try {
+                        def foundInNested = [:]
+                        def ze = zis.nextEntry
+                        while (ze != null) {
+                            if (!ze.isDirectory() && isWanted(ze.name)) {
+                                foundInNested[ze.name] = readEntryBytes(zis)
+                            }
+                            ze = zis.nextEntry
+                        }
+                        if (foundInNested.containsKey(modelSinglePath)) {
+                            return foundInNested
+                        }
+                    } finally {
+                        zis.close()
+                    }
+                }
+            } finally {
+                zip.close()
+            }
+            return [:]
+        }
+
+        // The nameplate lives in the nested "simulated" jar of the Create: Aeronautics bundle.
+        def jarCandidates = []
+        [file('client-smoke/run/mods'), file('run/mods'), file('run/client-smoke/mods'), file('libs')].each { dir ->
+            if (dir.isDirectory()) {
+                dir.listFiles()?.each { f ->
+                    if (f.isFile() && f.name.endsWith('.jar')
+                            && (f.name.startsWith('create-aeronautics-bundled') || f.name.startsWith('simulated-'))) {
+                        jarCandidates.add(f)
+                    }
+                }
+            }
+        }
+        jarCandidates.sort { a, b ->
+            int pa = a.name.startsWith('create-aeronautics-bundled') ? 0 : 1
+            int pb = b.name.startsWith('create-aeronautics-bundled') ? 0 : 1
+            return pa != pb ? pa <=> pb : b.name <=> a.name
+        }
+        def entries = [:]
+        for (def candidate : jarCandidates) {
+            try {
+                def found = findNameplateAssets(candidate)
+                if (found.containsKey(modelSinglePath)) {
+                    entries = found
+                    logger.lifecycle("[license-plates] derived plate assets from ${candidate.name}")
+                    break
+                }
+            } catch (Throwable t) {
+                logger.warn("[license-plates] could not read ${candidate.name}: ${t}")
+            }
+        }
+        if (entries.isEmpty()) {
+            logger.warn('[license-plates] Create: Aeronautics bundle (or simulated jar) with nameplate assets was not found in '
+                    + 'client-smoke/run/mods, run/mods, run/client-smoke/mods or libs; license plate models/textures are skipped.')
+            return
+        }
+        def missing = wantedNames.findAll { !entries.containsKey(it) }
+        if (!missing.isEmpty()) {
+            throw new GradleException('Simulated jar is missing expected nameplate assets: ' + missing)
+        }
+
+        def readUtf8 = { byte[] bytes -> new String(bytes, java.nio.charset.StandardCharsets.UTF_8) }
+        def writeRel = { String rel, String text ->
+            def target = new File(outDir, rel)
+            target.parentFile.mkdirs()
+            target.setText(text, 'UTF-8')
+        }
+        def blockModelSource = readUtf8(entries[modelSinglePath])
+        def itemModelSource = readUtf8(entries[itemModelPath])
+                .replaceAll(/(?m)^\s*"format_version"\s*:\s*"[^"]*",\s*\r?\n/, '')
+
+        // Emerald rim palette around the plate face (nameplate 32x32 atlas, visible face = rows 12..21).
+        int rimDark = 0x1E7A46
+        int rimMid = 0x3BC275
+        int rimLight = 0x52D98A
+        int rimShade = 0x239B5C
+
+        for (String c : licensePlateColors) {
+            def src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream((byte[]) entries[texturePath(c)]))
+            if (src == null) {
+                throw new GradleException("could not decode nameplate texture for ${c}")
+            }
+            def img = new java.awt.image.BufferedImage(src.getWidth(), src.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            def g2 = img.createGraphics()
+            g2.drawImage(src, 0, 0, null)
+            g2.dispose()
+            int w = img.getWidth()
+            int h = img.getHeight()
+            int sy = Math.max(1, Math.round(h / 32.0f))
+            int x0 = 0
+            int x1 = w - 1
+            int y0 = Math.min(h - 1, 12 * sy)
+            int y1 = Math.min(h - 1, 22 * sy - 1)
+            for (int y = y0; y <= y1; y++) {
+                for (int x = x0; x <= x1; x++) {
+                    int argb = img.getRGB(x, y)
+                    int alpha = (argb >>> 24) & 0xFF
+                    if (alpha < 10) {
+                        continue
+                    }
+                    boolean outer = (x == x0 || x == x1 || y == y0 || y == y1)
+                    boolean inner = (x == x0 + 1 || x == x1 - 1 || y == y0 + 1 || y == y1 - 1)
+                    int rgb
+                    if (outer) {
+                        rgb = rimDark
+                    } else if (inner) {
+                        boolean light = (y == y0 + 1 || x == x0 + 1)
+                        boolean shade = (y == y1 - 1 || x == x1 - 1)
+                        rgb = (light && shade) ? rimMid : (light ? rimLight : (shade ? rimShade : rimMid))
+                    } else {
+                        continue
+                    }
+                    img.setRGB(x, y, (alpha << 24) | rgb)
+                }
+            }
+            def texFile = new File(outDir, "assets/create_village_transit/textures/block/license_plate_${c}.png")
+            texFile.parentFile.mkdirs()
+            javax.imageio.ImageIO.write(img, 'png', texFile)
+
+            String texRef = 'create_village_transit:block/license_plate_' + c
+            def replaceTexture = { String model ->
+                model.replace('simulated:block/nameplate/' + c + '_nameplate', texRef)
+                        .replace('simulated:block/nameplate/white_nameplate', texRef)
+            }
+            writeRel("assets/create_village_transit/models/block/license_plate_${c}.json", replaceTexture(blockModelSource))
+            writeRel("assets/create_village_transit/models/item/license_plate_${c}.json", replaceTexture(itemModelSource))
+        }
+    }
+}
+tasks.named('processResources') {
+    dependsOn tasks.named('deriveLicensePlateAssets')
+}
+
 
 // ------------------------------------------------------------------ debug-only addon mod (never shipped)
 def debugAddonClassesDir = layout.buildDirectory.dir('debug-addon/classes')

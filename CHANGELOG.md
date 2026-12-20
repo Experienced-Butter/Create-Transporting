@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.4.0-beta — 2026-12-20
+
+### Added — v0.4「村庄货运」首个测试版（工作区产物，未发布上传）
+
+- **核心货运领域**：`freight` 包：名称/地址注册与 24H 冷却/隔离、订单/订单行/结算矩阵、村庄补发队列、组织、包裹、承运人罚款、周期市场引擎（1200 tick、分片预算 8/tick、幂等、取消、回执）、Gson 持久化（schemaVersion=1）。
+- **市场周期与状态**：`FreightWorldData`（SavedData）+ `FreightServerEvents` 服务器 tick；`/cvtransit freight` 管理命令：status/pending（含 cancel）、market（list/create/delete/joinvillage/leave）、org（list/create/station bind|info|bindlamp）、box（bind/bindorg/rename/unbind/info）、order（list/create/accept/settle/pack）、package（info/settle）、village（generate/auto set|list|remove）、team info、overview。
+- **收货箱**：`receiving_box` 淡蓝色邮箱风格方块、18 格容器菜单与 Create 邮箱风格界面（市场/后缀输入框、村庄绑定/组织绑定/改名/解绑/总览按钮）、Create 邮箱式目标选择（站点/对接连接器）、村庄/组织地址绑定、24H 隔离解绑、断联自动挂起/恢复、每 20 tick 自动结算箱内匹配包裹、客户端 NBT 同步。
+- **组织交易站与站台灯第三槽**：`TradeStationBlockEntity.organizationId`、`LampRecord.tradeStationPos`、`LampBinding.bind` slot=2、`PlatformLampScreen` 三行槽位（村庄 / 站点或连接器 / 组织交易站）；`LampDataPayload` 同步第三槽。
+- **货运包裹**：`freight_package` 物品继承 Create `PackageItem`（可被蛙港/包裹端口识别地址），自定义数据组件保存 PackageId/OrderId/TargetAddress/Virtual/Contents；命令打包/查看/结算，收货箱自动收包结算。
+- **自动村庄订单**：`AutoVillage` 配置持久化，周期切换时按配置生成订单并提交队列；`/cvtransit freight village auto ...` 管理。
+- **货运控制台**：`/cvtransit freight overview` 与收货箱「总览」按钮打开控制台界面；显示市场/组织/订单/待处理动作文本，并提供新建/删除市场、新建组织、加入/退出市场、接单、取消订单、新建订单、打包、结算手持包裹、刷新等操作按钮（权限 2，通过 `FreightConsoleActionPayload` 提交与刷新）。
+- **自动化衔接**：收货箱 BlockEntity 通过 NeoForge `Capabilities.ItemHandler.BLOCK` 暴露 18 格存储，可由漏斗/Create 溜槽等自动化输入包裹物品；进入箱内的匹配地址包裹由 20 tick 收包结算逻辑处理。
+- **16 色牌照**：方块/物品/BlockEntity、镜头同款模型 + 绿边贴图从 Create: Aeronautics 捆绑包动态派生、`simulated:<color>_nameplate` + 绿宝石配方、主人 UUID 记录与旧铭牌回退配置。
+- **实机修复**：专用服务器可正常加载（货运总览界面改由客户端反射 helper 打开，公共网络代码不再解析 `Screen`）；收货箱配方使用有效物品 `create:light_blue_postbox` + `minecraft:emerald`；补齐 16 色牌照物品模型。
+- **命名调整**：金币兑换方块显示名改为「银行 / Bank」（内部 id `trade_station` 保留兼容）；新增市场内容方块 `market_station`，显示名「交易站 / Trade Station」，右键打开货运控制台，BlockEntity 保存所属组织，并作为站台灯交易站模式的绑定目标。
+- **站台灯模式**：平台灯改为「村庄站点 / 交易站」二选一：绑定其中之一会清除另一种绑定；模式决定灯的工作方式（村庄模式校验村庄站点活跃度，交易站模式校验交易站方块），并影响点亮与红石卸客逻辑。
+- **界面修复**：货运控制台文字被背景模糊覆盖的问题已修复（先渲染背景/控件再绘制文字）。
+- **自动村庄订单修复**：`VillageOrderGenerator` 在 `perCycle=1` 时会把唯一配额分给无买方的村庄供货草稿，自动生成路径会跳过它导致没有订单入队；现在自动生成按 `max(2, perCycle*2)` 请求草稿并只提交有买方的采购/村庄→村庄订单。运行时自助测试确认 `pending=2`（自动订单 1 + 合成订单 1）。
+- **旧存档兼容**：旧站台灯记录同时带村庄与交易站绑定时，读取时保留村庄模式并清空旧交易站绑定；金币兑换方块内部 id `trade_station` 保留，显示名改为「银行」。
+- **可选兼容**：`compat/FtbTeamsCompat`（FTB Teams 未安装时安全降级；反射路径未在真实 FTB Teams 环境验证）。
+- **测试**：344 个纯 Java 单元/性能测试通过（含 10k 动作分片处理与 20k 入队性能冒烟）。
+
+### Known limitations (beta)
+
+- 市场/组织/订单的操作型 GUI（除收货箱、站台灯三槽与只读总览外）尚未完成。
+- Create 蛙港/包裹端口端到端实测与包裹内容映射、FTB Teams 真实环境验证、完整游戏内验收尚未完成。
+- 0.4.0 正式版、发布材料与站外上传尚未进行；本版本仅构建于工作区。
+
 ## 0.3.16 — 2026-12-19
 
 ### Fixed — decorative passenger villagers remained after a loaded train was dismantled

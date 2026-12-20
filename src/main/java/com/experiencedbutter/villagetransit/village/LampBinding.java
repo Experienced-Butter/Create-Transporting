@@ -62,7 +62,7 @@ public final class LampBinding {
             if (!cfg.allowSharedLinks && isVillageLinkedElsewhere(data, lampPos, target)) {
                 return Result.fail("message.create_village_transit.village_already_linked");
             }
-            lamp.village = GlobalPos.of(level.dimension(), target);
+            lamp.bindVillage(GlobalPos.of(level.dimension(), target));
             data.setDirty();
             return Result.ok();
         }
@@ -97,6 +97,20 @@ public final class LampBinding {
             lamp.trainStationPos = GlobalPos.of(level.dimension(), target);
             lamp.trainStationId = station.id;
             lamp.boardingSuppressedUntilUndock = false;
+            data.setDirty();
+            return Result.ok();
+        }
+
+        if (slot == 2) {
+            if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
+                return Result.fail("message.create_village_transit.target_too_far");
+            }
+            if (!(level.getBlockEntity(target)
+                    instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity)) {
+                return Result.fail("message.create_village_transit.target_not_org_station");
+            }
+            LampRecord orgLamp = data.getOrCreateLamp(level.dimension(), lampPos);
+            orgLamp.bindTradeStation(GlobalPos.of(level.dimension(), target));
             data.setDirty();
             return Result.ok();
         }
@@ -143,11 +157,20 @@ public final class LampBinding {
     }
 
     public static int status(ServerLevel level, VillageTransitData data, LampRecord lamp) {
-        if (!lamp.hasVillage()) {
+        if (!lamp.hasVillage() && !lamp.hasTradeStation()) {
             return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_NO_VILLAGE;
         }
         if (!lamp.hasTrainStation() && !lamp.hasConnector()) {
             return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_NO_STATION;
+        }
+        if (lamp.hasTradeStation()) {
+            if (lamp.tradeStationPos.dimension().equals(level.dimension())
+                    && level.isLoaded(lamp.tradeStationPos.pos())
+                    && !(level.getBlockEntity(lamp.tradeStationPos.pos())
+                    instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity)) {
+                return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_TRADE_STATION_MISSING;
+            }
+            return com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_COMPLETE;
         }
         StationRecord village = data.get(lamp.village);
         VTConfig.Snapshot cfg = VTConfig.get();

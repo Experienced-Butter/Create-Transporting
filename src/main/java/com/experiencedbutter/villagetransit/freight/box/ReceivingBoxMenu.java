@@ -1,0 +1,84 @@
+package com.experiencedbutter.villagetransit.freight.box;
+
+import com.experiencedbutter.villagetransit.registry.ModMenus;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+
+/** 18-slot (2-row) receiving box container menu, laid out like Create's postbox/mailbox menu. */
+public class ReceivingBoxMenu extends AbstractContainerMenu {
+
+    public static final int SLOTS = ReceivingBoxBlockEntity.SLOT_COUNT;
+    private final BlockPos pos;
+
+    public ReceivingBoxMenu(int containerId, Inventory inventory, BlockPos pos, Container container) {
+        super(ModMenus.RECEIVING_BOX.get(), containerId);
+        this.pos = pos;
+        // Same 2x9 layout as Create's PackagePortMenu / mailbox.
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(container, col + row * 9, 27 + col * 18, 9 + row * 18));
+            }
+        }
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(inventory, col + row * 9 + 9, 38 + col * 18, 108 + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlot(new Slot(inventory, col, 38 + col * 18, 166));
+        }
+    }
+
+    /** Server-side constructor used when the block opens the menu. */
+    public ReceivingBoxMenu(int containerId, Inventory inventory, BlockPos pos) {
+        this(containerId, inventory, pos,
+                inventory.player.level().getBlockEntity(pos) instanceof ReceivingBoxBlockEntity be
+                        ? be : new SimpleContainer(SLOTS));
+    }
+
+    /** Network factory used on the client. */
+    public static ReceivingBoxMenu create(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
+        BlockPos pos = buffer.readBlockPos();
+        return new ReceivingBoxMenu(containerId, inventory, pos, new SimpleContainer(SLOTS));
+    }
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0
+                && player.level().getBlockState(pos).getBlock() instanceof ReceivingBoxBlock;
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        if (index < SLOTS) {
+            if (!moveItemStackTo(stack, SLOTS, slots.size(), true)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (!moveItemStackTo(stack, 0, SLOTS, false)) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return original;
+    }
+}

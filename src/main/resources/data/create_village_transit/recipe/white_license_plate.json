@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "simulated:white_nameplate" },
+    { "item": "minecraft:emerald" }
+  ],
+  "result": { "id": "create_village_transit:white_license_plate", "count": 1 }
+}

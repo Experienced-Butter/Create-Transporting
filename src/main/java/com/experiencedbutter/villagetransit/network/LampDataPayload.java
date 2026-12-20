@@ -16,7 +16,9 @@ public record LampDataPayload(BlockPos pos,
                               int status,
                               boolean hasConnector,
                               BlockPos connectorPos,
-                              boolean docked) implements CustomPacketPayload {
+                              boolean docked,
+                              boolean hasTradeStation,
+                              BlockPos tradeStationPos) implements CustomPacketPayload {
 
     /** 0 = complete, 1 = village link missing, 2 = train station link missing, 3 = village inactive. */
     public static final int STATUS_COMPLETE = 0;
@@ -24,6 +26,7 @@ public record LampDataPayload(BlockPos pos,
     public static final int STATUS_NO_STATION = 2;
     public static final int STATUS_VILLAGE_INACTIVE = 3;
     public static final int STATUS_STATION_MISSING = 4;
+    public static final int STATUS_TRADE_STATION_MISSING = 5;
 
     public static final Type<LampDataPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath("create_village_transit", "lamp_data"));
@@ -46,6 +49,10 @@ public record LampDataPayload(BlockPos pos,
                     BlockPos.STREAM_CODEC.encode(buffer, payload.connectorPos());
                 }
                 buffer.writeBoolean(payload.docked());
+                buffer.writeBoolean(payload.hasTradeStation());
+                if (payload.hasTradeStation()) {
+                    BlockPos.STREAM_CODEC.encode(buffer, payload.tradeStationPos());
+                }
             },
             buffer -> {
                 BlockPos pos = BlockPos.STREAM_CODEC.decode(buffer);
@@ -58,8 +65,10 @@ public record LampDataPayload(BlockPos pos,
                 boolean hasConnector = buffer.readBoolean();
                 BlockPos connector = hasConnector ? BlockPos.STREAM_CODEC.decode(buffer) : null;
                 boolean docked = buffer.readBoolean();
+                boolean hasTradeStation = buffer.readBoolean();
+                BlockPos tradeStation = hasTradeStation ? BlockPos.STREAM_CODEC.decode(buffer) : null;
                 return new LampDataPayload(pos, hasVillage, village, hasStation, station, lit, status,
-                        hasConnector, connector, docked);
+                        hasConnector, connector, docked, hasTradeStation, tradeStation);
             });
 
     @Override

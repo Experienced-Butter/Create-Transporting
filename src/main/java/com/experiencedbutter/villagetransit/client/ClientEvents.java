@@ -61,7 +61,9 @@ public final class ClientEvents {
         if (player == null || minecraft.level == null) {
             return;
         }
-        if (!(player.getMainHandItem().getItem() instanceof FoodDispenserItem)) {
+        boolean isDispenser = player.getMainHandItem().getItem() instanceof FoodDispenserItem;
+        boolean isReceivingBox = player.getMainHandItem().getItem() instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem;
+        if (!isDispenser && !isReceivingBox) {
             return;
         }
         if (!(minecraft.hitResult instanceof BlockHitResult hit)) {
@@ -71,19 +73,29 @@ public final class ClientEvents {
         int targetType = DispenserTargets.classify(minecraft.level, clicked);
         if (!player.isShiftKeyDown() && targetType != FoodDispenserBlockEntity.TARGET_NONE) {
             // First right-click on a train station / docking connector: select or update the binding target.
-            FoodDispenserTargeting.selectTarget(targetType, clicked);
+            if (isReceivingBox) {
+                com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.selectTarget(targetType, clicked);
+            } else {
+                FoodDispenserTargeting.selectTarget(targetType, clicked);
+            }
             event.setCanceled(true);
             return;
         }
         if (!player.isShiftKeyDown()
-                && minecraft.level.getBlockState(clicked).getBlock() instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlock) {
+                && (minecraft.level.getBlockState(clicked).getBlock() instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlock
+                || minecraft.level.getBlockState(clicked).getBlock() instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock)) {
             // Right-clicking an existing food dispenser with the dispenser item opens its GUI (like Create's postbox);
             // it is not a placement attempt.
             return;
         }
         // Otherwise this is a placement attempt: without a valid target (or out of range) it is blocked with a hint.
-        BlockPos placementPos = FoodDispenserTargeting.placementPosFor(minecraft.level, hit);
-        if (!FoodDispenserTargeting.allowPlacementAttempt(placementPos)) {
+        BlockPos placementPos = isReceivingBox
+                ? com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.placementPosFor(minecraft.level, hit)
+                : FoodDispenserTargeting.placementPosFor(minecraft.level, hit);
+        boolean allowed = isReceivingBox
+                ? com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.allowPlacementAttempt(placementPos)
+                : FoodDispenserTargeting.allowPlacementAttempt(placementPos);
+        if (!allowed) {
             event.setCanceled(true);
         }
     }
@@ -91,5 +103,6 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         FoodDispenserTargeting.tick();
+        com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.tick();
     }
 }

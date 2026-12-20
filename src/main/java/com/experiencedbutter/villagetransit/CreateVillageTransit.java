@@ -47,10 +47,14 @@ public class CreateVillageTransit {
         com.experiencedbutter.villagetransit.registry.ModCreativeTabs.TABS.register(modBus);
 
         modBus.addListener(com.experiencedbutter.villagetransit.network.ModNetwork::register);
-        modBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) ->
-                event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
-                        ModBlockEntities.TRADE_STATION.get(),
-                        (be, side) -> be.inventory));
+        modBus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
+            event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+                    ModBlockEntities.TRADE_STATION.get(),
+                    (be, side) -> be.inventory);
+            event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+                    ModBlockEntities.RECEIVING_BOX.get(),
+                    (be, side) -> be.inventory);
+        });
 
         modBus.addListener((ModConfigEvent.Loading event) -> VTConfig.bake());
         modBus.addListener((ModConfigEvent.Reloading event) -> VTConfig.bake());

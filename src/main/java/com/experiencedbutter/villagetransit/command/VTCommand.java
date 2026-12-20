@@ -35,6 +35,7 @@ public final class VTCommand {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        com.experiencedbutter.villagetransit.freight.service.FreightCommand.register(dispatcher);
         dispatcher.register(Commands.literal("cvtransit")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("status").executes(context -> status(context.getSource())))
@@ -804,7 +805,7 @@ public final class VTCommand {
         var lamp = new com.experiencedbutter.villagetransit.network.LampDataPayload(
                 pos, true, pos.east(2), true, pos.east(4), true,
                 com.experiencedbutter.villagetransit.network.LampDataPayload.STATUS_COMPLETE,
-                false, null, false);
+                false, null, false, false, null);
         var lampBuffer = new net.minecraft.network.RegistryFriendlyByteBuf(
                 io.netty.buffer.Unpooled.buffer(), level.registryAccess());
         com.experiencedbutter.villagetransit.network.LampDataPayload.STREAM_CODEC.encode(lampBuffer, lamp);

@@ -47,6 +47,26 @@ public final class ModBlockEntities {
                                     .map(holder -> holder.get()).toArray(net.minecraft.world.level.block.Block[]::new))
                     .build(null));
 
+    /** One shared block entity type for all 16 license plate colours. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.license.LicensePlateBlockEntity>> LICENSE_PLATE =
+            BLOCK_ENTITIES.register("license_plate", () -> BlockEntityType.Builder
+                    .of(com.experiencedbutter.villagetransit.license.LicensePlateBlockEntity::new,
+                            ModBlocks.LICENSE_PLATES.values().stream()
+                                    .map(holder -> holder.get()).toArray(net.minecraft.world.level.block.Block[]::new))
+                    .build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity>> RECEIVING_BOX =
+            BLOCK_ENTITIES.register("receiving_box", () -> BlockEntityType.Builder
+                    .of(com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity::new,
+                            ModBlocks.RECEIVING_BOX.get())
+                    .build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity>> MARKET_STATION =
+            BLOCK_ENTITIES.register("market_station", () -> BlockEntityType.Builder
+                    .of(com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity::new,
+                            ModBlocks.MARKET_STATION.get())
+                    .build(null));
+
     private ModBlockEntities() {
     }
 }
