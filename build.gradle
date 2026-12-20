@@ -651,7 +651,7 @@ tasks.register('deriveV04Assets') {
             }
             writeImg(strip, 'assets/create_village_transit/textures/block/market_station_flame.png')
             writeText('assets/create_village_transit/textures/block/market_station_flame.png.mcmeta',
-                    '{"animation":{"frametime":1,"interpolate":true}}')
+                    '{"animation":{"frametime":2,"interpolate":true}}')
             writeText('assets/create_village_transit/models/block/market_station_flame.json',
                     readEntry('assets/create/models/block/blaze_burner/flame.json')
                             .replace('create:block/blaze_burner_flame', 'create_village_transit:block/market_station_flame'))

@@ -109,6 +109,15 @@ public final class MarketStationService {
                     yield "取消已入队: " + value + " (" + receipt.status() + ")";
                 }
                 case "refresh" -> "已刷新";
+                case "create_market" -> {
+                    var r = wd.createMarket(actor, value);
+                    yield r.success() ? "已创建市场: " + r.marketId() : "创建市场失败: " + r.reason();
+                }
+                case "create_org" -> {
+                    String orgId = "org-" + Long.toString(System.currentTimeMillis(), 36);
+                    var r = wd.createOrganization(orgId, value, actor);
+                    yield r.success() ? "已创建组织: " + r.organization().name() : "创建组织失败: " + r.reason();
+                }
                 default -> "未知操作";
             };
         } catch (RuntimeException e) {

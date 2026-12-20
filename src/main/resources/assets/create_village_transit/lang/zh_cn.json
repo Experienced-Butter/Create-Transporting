@@ -212,6 +212,8 @@
   "gui.create_village_transit.market_station.search_hint": "搜索市场 / 组织",
   "gui.create_village_transit.market_station.accept": "接单",
   "gui.create_village_transit.market_station.cancel": "取消订单",
+  "gui.create_village_transit.market_station.create_market": "创建市场",
+  "gui.create_village_transit.market_station.create_org": "创建组织",
   "tooltip.create_village_transit.freight_package.order": "订单：%s",
   "tooltip.create_village_transit.freight_package.target": "目标地址：%s",
   "tooltip.create_village_transit.freight_package.contents": "内容：%s",

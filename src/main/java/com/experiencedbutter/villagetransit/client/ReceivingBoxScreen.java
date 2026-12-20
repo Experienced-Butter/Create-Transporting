@@ -158,7 +158,8 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // No menu blur / mosaic background; the dark Create-style panel is drawn in renderBg.
+        // No menu blur / mosaic, but 1.21.1 calls renderBg from renderBackground, so draw the panel here.
+        this.renderBg(graphics, partialTick, mouseX, mouseY);
     }
 
     @Override

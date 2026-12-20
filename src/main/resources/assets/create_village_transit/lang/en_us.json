@@ -212,6 +212,8 @@
   "gui.create_village_transit.market_station.search_hint": "Search markets / organizations",
   "gui.create_village_transit.market_station.accept": "Accept",
   "gui.create_village_transit.market_station.cancel": "Cancel Order",
+  "gui.create_village_transit.market_station.create_market": "Create Market",
+  "gui.create_village_transit.market_station.create_org": "Create Org",
   "tooltip.create_village_transit.freight_package.order": "Order: %s",
   "tooltip.create_village_transit.freight_package.target": "Target: %s",
   "tooltip.create_village_transit.freight_package.contents": "Contents: %s",

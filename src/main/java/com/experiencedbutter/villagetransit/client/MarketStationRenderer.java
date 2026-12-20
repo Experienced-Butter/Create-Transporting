@@ -30,14 +30,14 @@ public class MarketStationRenderer implements BlockEntityRenderer<MarketStationB
         // Blaze body keeps Create's original orange/yellow texture.
         dispatcher.renderSingleBlock(ModBlocks.MARKET_STATION_BODY.get().defaultBlockState(),
                 poseStack, buffer, light, overlay);
-        float angle = level == null ? 0.0F : (level.getGameTime() + partialTick) * 1.6F;
+        float angle = level == null ? 0.0F : (level.getGameTime() + partialTick) * 0.8F;
         renderRotating(dispatcher, poseStack, buffer, light, overlay,
                 ModBlocks.MARKET_STATION_RODS_SMALL.get().defaultBlockState(), angle);
         renderRotating(dispatcher, poseStack, buffer, light, overlay,
                 ModBlocks.MARKET_STATION_RODS_LARGE.get().defaultBlockState(), angle * 0.65F + 22.5F);
         if (be.isBurning(level)) {
             poseStack.pushPose();
-            float bob = level == null ? 0.0F : (float) Math.sin((level.getGameTime() + partialTick) * 0.28F) * 0.025F;
+            float bob = level == null ? 0.0F : (float) Math.sin((level.getGameTime() + partialTick) * 0.14F) * 0.025F;
             poseStack.translate(0.0D, bob, 0.0D);
             dispatcher.renderSingleBlock(ModBlocks.MARKET_STATION_FLAME.get().defaultBlockState(),
                     poseStack, buffer, light, overlay);

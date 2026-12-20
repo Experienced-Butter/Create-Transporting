@@ -36,6 +36,7 @@ public class MarketStationScreen extends Screen {
     private EditBox searchBox;
     private Button acceptButton;
     private Button cancelButton;
+    private Button createButton;
     private int left, top;
 
     public MarketStationScreen(MarketStationDataPayload data) {
@@ -56,11 +57,15 @@ public class MarketStationScreen extends Screen {
         super.init();
         this.left = (this.width - W) / 2;
         this.top = (this.height - H) / 2;
-        searchBox = new EditBox(this.font, left + LIST_X, top + 24, LIST_W, 14,
+        searchBox = new EditBox(this.font, left + LIST_X, top + 24, LIST_W - 82, 14,
                 Component.translatable("gui.create_village_transit.market_station.search"));
         searchBox.setHint(Component.translatable("gui.create_village_transit.market_station.search_hint"));
         searchBox.setResponder(s -> { scroll = 0; });
         addRenderableWidget(searchBox);
+        createButton = addRenderableWidget(Button.builder(
+                        Component.translatable("gui.create_village_transit.market_station.create_market"),
+                        b -> createFromSearch())
+                .bounds(left + LIST_X + LIST_W - 78, top + 23, 78, 15).build());
         acceptButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.accept"), b -> orderAction("order_accept"))
                 .bounds(left + 68, top + H - 24, 90, 16).build());
@@ -80,6 +85,10 @@ public class MarketStationScreen extends Screen {
     private void updateVisibility() {
         if (searchBox == null) return;
         searchBox.setVisible(tab != 0);
+        createButton.visible = tab != 0;
+        createButton.setMessage(Component.translatable(tab == 1
+                ? "gui.create_village_transit.market_station.create_market"
+                : "gui.create_village_transit.market_station.create_org"));
         acceptButton.visible = tab == 0 && bound();
         cancelButton.visible = tab == 0 && bound();
     }
@@ -91,6 +100,14 @@ public class MarketStationScreen extends Screen {
     private void orderAction(String op) {
         if (selectedRow.isBlank()) return;
         PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), op, selectedRow));
+    }
+
+    private void createFromSearch() {
+        if (searchBox == null) return;
+        String name = searchBox.getValue().trim();
+        if (name.isEmpty()) return;
+        PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(),
+                tab == 1 ? "create_market" : "create_org", name));
     }
 
     private List<String[]> rows() {
@@ -180,9 +197,12 @@ public class MarketStationScreen extends Screen {
                     hover ? 0xFF3A4350 : (idx % 2 == 0 ? 0xFF262D36 : 0xFF2B323C));
             boolean checked = tab == 0 ? row[0].equals(selectedRow) : row[0].equals(current);
             int bx = left + LIST_X + 3, by = y + 3;
-            g.fill(bx, by, bx + 10, by + 10, 0xFF11151A);
-            g.fill(bx + 1, by + 1, bx + 9, by + 9, checked ? 0xFF2FD27A : 0xFF1E2228);
-            if (checked) g.fill(bx + 2, by + 2, bx + 8, by + 8, 0xFF0B2A18);
+            if (checked) {
+                g.fill(bx, by, bx + 10, by + 10, 0xFF2FD27A);
+            } else {
+                g.fill(bx, by, bx + 10, by + 10, 0xFF11151A);
+                g.fill(bx + 1, by + 1, bx + 9, by + 9, 0xFF1E2228);
+            }
             g.drawString(this.font, row[1], left + LIST_X + 18, y + 3, 0xFFE8E8E8, false);
         }
         if (list.size() > VISIBLE_ROWS) {
