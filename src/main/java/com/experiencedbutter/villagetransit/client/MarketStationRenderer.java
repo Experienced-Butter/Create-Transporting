@@ -25,6 +25,8 @@ public class MarketStationRenderer implements BlockEntityRenderer<MarketStationB
             ResourceLocation.fromNamespaceAndPath("create_village_transit", "block/market_station_rods_small"));
     private static final PartialModel RODS_LARGE = PartialModel.of(
             ResourceLocation.fromNamespaceAndPath("create_village_transit", "block/market_station_rods_large"));
+    private static final PartialModel FLAME = PartialModel.of(
+            ResourceLocation.fromNamespaceAndPath("create_village_transit", "block/market_station_flame"));
 
     public MarketStationRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -41,6 +43,14 @@ public class MarketStationRenderer implements BlockEntityRenderer<MarketStationB
         float angle = level == null ? 0.0F : (level.getGameTime() + partialTick) * 2.5F;
         renderRotating(poseStack, vc, RODS_SMALL, state, light, angle);
         renderRotating(poseStack, vc, RODS_LARGE, state, light, -angle * 0.7F + 40.0F);
+        if (be.isBurning(level)) {
+            // Create's rising blaze-burner flame model, recoloured emerald green.
+            poseStack.pushPose();
+            float bob = level == null ? 0.0F : (float) Math.sin((level.getGameTime() + partialTick) * 0.28F) * 0.025F;
+            poseStack.translate(0.0D, bob, 0.0D);
+            renderPartial(poseStack, vc, FLAME, state, light);
+            poseStack.popPose();
+        }
     }
 
     private static void renderRotating(PoseStack poseStack, VertexConsumer vc, PartialModel model,

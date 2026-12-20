@@ -617,6 +617,31 @@ tasks.register('deriveV04Assets') {
             writeText('assets/create_village_transit/models/block/market_station_rods_large.json',
                     readEntry('assets/create/models/block/blaze_burner/rods_large.json')
                             .replace('create:block/blaze_active', 'create_village_transit:block/market_station_rods'))
+            // Create's rising flame model (blaze burner "spiral flame"), recoloured emerald green.
+            def flame = loadArgb('assets/create/textures/block/blaze_burner_flame.png')
+            if (flame == null) {
+                throw new GradleException('blaze_burner_flame.png missing from Create jar')
+            }
+            for (int y = 0; y < flame.getHeight(); y++) {
+                for (int x = 0; x < flame.getWidth(); x++) {
+                    int argb = flame.getRGB(x, y)
+                    int alpha = (argb >>> 24) & 0xFF
+                    if (alpha < 10) continue
+                    int r = (argb >> 16) & 0xFF
+                    int g = (argb >> 8) & 0xFF
+                    int b = argb & 0xFF
+                    double lum = 0.299d * r + 0.587d * g + 0.114d * b
+                    double t = Math.min(1.0d, lum / 255.0d)
+                    int nr = clamp(18.0d + 150.0d * t * t)
+                    int ng = clamp(70.0d + 175.0d * t)
+                    int nb = clamp(38.0d + 90.0d * t)
+                    flame.setRGB(x, y, (alpha << 24) | (nr << 16) | (ng << 8) | nb)
+                }
+            }
+            writeImg(flame, 'assets/create_village_transit/textures/block/market_station_flame.png')
+            writeText('assets/create_village_transit/models/block/market_station_flame.json',
+                    readEntry('assets/create/models/block/blaze_burner/flame.json')
+                            .replace('create:block/blaze_burner_flame', 'create_village_transit:block/market_station_flame'))
             String blazeBase = readEntry('assets/create/models/block/blaze_burner/block_with_blaze.json')
             writeText('assets/create_village_transit/models/block/market_station.json',
                     blazeBase.replace('create:block/blaze_idle', 'create_village_transit:block/market_station_blaze'))

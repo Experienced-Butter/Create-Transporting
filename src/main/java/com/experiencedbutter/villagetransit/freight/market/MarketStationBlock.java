@@ -37,7 +37,7 @@ public class MarketStationBlock extends BaseEntityBlock {
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         // The world rendering is done by MarketStationRenderer (animated blaze burner).
-        return RenderShape.INVISIBLE;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override

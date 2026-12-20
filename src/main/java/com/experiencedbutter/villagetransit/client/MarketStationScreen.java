@@ -124,7 +124,6 @@ public class MarketStationScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(g, mouseX, mouseY, partialTick);
         // Panel
         g.fill(left, top, left + W, top + H, 0xFF1E2228);
         g.fill(left, top, left + W, top + 18, 0xFF2B3038);

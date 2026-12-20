@@ -9,7 +9,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
+import com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity;
+import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
 
 import java.util.Optional;
 
@@ -91,7 +99,9 @@ public final class MarketStationService {
                     }
                     var receipt = wd.submitAction(player.getServer(), new AcceptOrderAction(value, org.id(), org.snapshotWeights()));
                     be.triggerFlameBurst();
-                    yield "接单已入队: " + value + " (" + receipt.status() + ", cycle " + receipt.targetCycle() + ")";
+                    String extra = triggerStockKeeperOrder(level, pos, wd, value);
+                    yield "接单已入队: " + value + " (" + receipt.status() + ", cycle " + receipt.targetCycle() + ")"
+                            + (extra.isBlank() ? "" : " | " + extra);
                 }
                 case "order_cancel" -> {
                     var receipt = wd.submitAction(player.getServer(), new CancelOrderAction(value,
@@ -106,5 +116,52 @@ public final class MarketStationService {
         }
         player.displayClientMessage(Component.literal("交易站：" + msg), false);
         sendData(player, level, pos);
+    }
+
+    /**
+     * If a Create Stock Keeper (stock ticker) is adjacent to the trade station, submit the
+     * accepted order's remaining item lines to it so packages are dispatched automatically.
+     */
+    private static String triggerStockKeeperOrder(ServerLevel level, BlockPos pos, FreightWorldData wd, String orderId) {
+        StockTickerBlockEntity keeper = null;
+        for (Direction dir : Direction.values()) {
+            if (level.getBlockEntity(pos.relative(dir)) instanceof StockTickerBlockEntity ticker) {
+                keeper = ticker;
+                break;
+            }
+        }
+        if (keeper == null) {
+            return "未找到相邻仓储管理员";
+        }
+        var order = wd.state().order(orderId).orElse(null);
+        if (order == null) {
+            return "订单不存在";
+        }
+        java.util.List<BigItemStack> stacks = new java.util.ArrayList<>();
+        for (var line : order.lines()) {
+            int remaining = line.remaining();
+            if (remaining <= 0) {
+                continue;
+            }
+            ResourceLocation id = ResourceLocation.tryParse(line.itemId());
+            if (id == null) {
+                id = ResourceLocation.tryParse("minecraft:" + line.itemId());
+            }
+            if (id == null) {
+                continue;
+            }
+            var item = BuiltInRegistries.ITEM.get(id);
+            if (item == net.minecraft.world.item.Items.AIR) {
+                continue;
+            }
+            stacks.add(new BigItemStack(new ItemStack(item), remaining));
+        }
+        if (stacks.isEmpty()) {
+            return "仓储管理员无可发货物";
+        }
+        String address = order.deliveryAddresses().isEmpty() ? "" : order.deliveryAddresses().iterator().next();
+        boolean sent = keeper.broadcastPackageRequest(LogisticallyLinkedBehaviour.RequestType.PLAYER,
+                PackageOrderWithCrafts.simple(stacks), null, address);
+        return sent ? "仓储管理员自动出货: " + address : "仓储管理员请求被拒绝";
     }
 }
