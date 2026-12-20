@@ -34,6 +34,9 @@ public class MarketStationScreen extends Screen {
     private int tab;
     private int scroll;
     private String selectedRow = "";
+    private final String[] searchTexts = new String[5];
+    private net.minecraft.world.item.ItemStack orderGhostStack = net.minecraft.world.item.ItemStack.EMPTY;
+    private String orderNameText = "";
     private EditBox searchBox;
     private Button acceptButton;
     private Button cancelButton;
@@ -74,19 +77,20 @@ public class MarketStationScreen extends Screen {
                         Component.translatable("gui.create_village_transit.market_station.create_market"),
                         b -> createFromSearch())
                 .bounds(left + LIST_X + LIST_W - 78, top + 23, 78, 15).build());
-        orderItemBox = new EditBox(this.font, left + LIST_X, top + 24, 110, 14,
+        orderItemBox = new EditBox(this.font, left + LIST_X + 20, top + 36, 124, 14,
                 Component.literal("item"));
         orderItemBox.setHint(Component.literal("物品 ID (minecraft:bread)"));
+        orderItemBox.setResponder(s -> updateGhostItem());
         addRenderableWidget(orderItemBox);
-        orderCountBox = new EditBox(this.font, left + LIST_X + 116, top + 24, 60, 14, Component.literal("count"));
+        orderCountBox = new EditBox(this.font, left + LIST_X + 148, top + 36, 46, 14, Component.literal("count"));
         orderCountBox.setValue("1");
         addRenderableWidget(orderCountBox);
-        orderAddressBox = new EditBox(this.font, left + LIST_X, top + 44, 176, 14, Component.literal("address"));
+        orderAddressBox = new EditBox(this.font, left + LIST_X, top + 56, 200, 14, Component.literal("address"));
         orderAddressBox.setHint(Component.literal("配送地址（市场后缀）"));
         addRenderableWidget(orderAddressBox);
         publishOrderButton = addRenderableWidget(Button.builder(
                         Component.literal("发布订单"), b -> publishOrder())
-                .bounds(left + LIST_X, top + 66, 100, 16).build());
+                .bounds(left + LIST_X, top + 76, 100, 16).build());
         manageOrgButton = addRenderableWidget(Button.builder(Component.literal("管理组织"), b ->
                         PacketDistributor.sendToServer(new OrgActionPayload("open", "", "")))
                 .bounds(left + LIST_X + 148, top + 162, 94, 16).build());
@@ -100,7 +104,13 @@ public class MarketStationScreen extends Screen {
     }
 
     private void setTab(int newTab) {
+        if (searchBox != null && tab < searchTexts.length) {
+            searchTexts[tab] = searchBox.getValue();
+        }
         this.tab = Math.floorMod(newTab, TAB_KEYS.length);
+        if (searchBox != null) {
+            searchBox.setValue(searchTexts[tab] == null ? "" : searchTexts[tab]);
+        }
         this.scroll = 0;
         this.selectedRow = "";
         updateVisibility();
@@ -151,6 +161,36 @@ public class MarketStationScreen extends Screen {
                 "player-" + (net.minecraft.client.Minecraft.getInstance().player == null ? "unknown"
                         : net.minecraft.client.Minecraft.getInstance().player.getGameProfile().getName()));
         PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "create_order", value));
+    }
+
+    private void updateGhostItem() {
+        String id = orderItemBox == null ? "" : orderItemBox.getValue().trim();
+        orderGhostStack = net.minecraft.world.item.ItemStack.EMPTY;
+        orderNameText = "";
+        if (id.isEmpty()) return;
+        var rl = net.minecraft.resources.ResourceLocation.tryParse(id);
+        if (rl == null) rl = net.minecraft.resources.ResourceLocation.tryParse("minecraft:" + id);
+        if (rl == null) return;
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
+        if (item == net.minecraft.world.item.Items.AIR) return;
+        orderGhostStack = new net.minecraft.world.item.ItemStack(item);
+        orderNameText = orderGhostStack.getHoverName().getString();
+    }
+
+    public boolean isOrderTab() {
+        return tab == 3;
+    }
+
+    public net.minecraft.client.renderer.Rect2i ghostSlotArea() {
+        return new net.minecraft.client.renderer.Rect2i(left + LIST_X, top + 34, 18, 18);
+    }
+
+    public void acceptJeiStack(net.minecraft.world.item.ItemStack stack) {
+        if (stack == null || stack.isEmpty() || orderItemBox == null) return;
+        var rl = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+        orderItemBox.setValue(rl.toString());
+        orderItemBox.setFocused(false);
+        updateGhostItem();
     }
 
     private List<String[]> rows() {
@@ -215,13 +255,19 @@ public class MarketStationScreen extends Screen {
                 g.drawCenteredString(this.font, Component.literal("请先在「市场」标签页绑定市场"),
                         left + W / 2 + 20, top + 80, 0xFFE0B76A);
             } else {
-                g.drawString(this.font, Component.literal("物品 ID"), left + LIST_X, top + 14 + 2, 0xFF9A9A9A, false);
+                g.drawString(this.font, orderNameText.isEmpty() ? "（在下方输入物品 ID，或从 JEI 拖入物品）" : orderNameText,
+                        left + LIST_X, top + 22, orderNameText.isEmpty() ? 0xFF9A9A9A : 0xFFFFFFFF, false);
+                g.fill(left + LIST_X, top + 34, left + LIST_X + 18, top + 52, 0xFF48505B);
+                g.fill(left + LIST_X + 1, top + 35, left + LIST_X + 17, top + 51, 0xFF14181E);
+                if (!orderGhostStack.isEmpty()) {
+                    g.renderItem(orderGhostStack, left + LIST_X + 1, top + 35);
+                }
                 g.drawString(this.font, Component.literal("价格由金融系统按物品稀有度自动计算（单位：分）"),
-                        left + LIST_X, top + 92, 0xFF9A9A9A, false);
+                        left + LIST_X, top + 100, 0xFF9A9A9A, false);
                 g.drawString(this.font, Component.literal("运费自动 = 货物总价 × 10% / 包裹数 × 包裹数"),
-                        left + LIST_X, top + 104, 0xFF9A9A9A, false);
+                        left + LIST_X, top + 112, 0xFF9A9A9A, false);
                 g.drawString(this.font, Component.literal("发布后订单进入当前市场，等待组织接单"),
-                        left + LIST_X, top + 116, 0xFF9A9A9A, false);
+                        left + LIST_X, top + 124, 0xFF9A9A9A, false);
             }
         } else if (tab == 0) {
             if (!bound()) {

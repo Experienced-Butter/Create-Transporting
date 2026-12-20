@@ -4,6 +4,10 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.141'
 }
 
+repositories {
+    maven { url = 'https://maven.blamejared.com' }
+}
+
 version = mod_version
 group = mod_group_id
 base { archivesName = mod_id }
@@ -77,6 +81,8 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'com.google.code.gson:gson:2.10.1'
+    // JEI API only (the runtime jar is installed locally in run/mods for dev testing)
+    compileOnly 'mezz.jei:jei-1.21.1-neoforge-api:19.76.1.484'
 }
 
 tasks.named('test', Test).configure {
