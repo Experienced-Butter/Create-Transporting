@@ -39,6 +39,13 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            // Connector-bound boxes pause automated package loading while not redstone-powered,
+            // so packages can never be pulled into unintended containers (e.g. fuel chests).
+            if (!playerExtraction && isConnectorBound() && getLevel() != null
+                    && !getLevel().hasNeighborSignal(worldPosition)
+                    && FreightPackageItem.isPackage(getStackInSlot(slot))) {
+                return ItemStack.EMPTY;
+            }
             ItemStack out = super.extractItem(slot, amount, simulate);
             if (!simulate && !out.isEmpty() && FreightPackageItem.isPackage(out)
                     && FreightPackageItem.firstCarrier(out).isEmpty()
@@ -54,16 +61,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             return out;
         }
 
-        @Override
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            // Connector-bound boxes only accept automated package input while redstone-powered.
-            if (isConnectorBound() && getLevel() != null && !getLevel().hasNeighborSignal(worldPosition)) {
-                return stack;
-            }
-            return super.insertItem(slot, stack, simulate);
-        }
     };
 
+    private transient boolean playerExtraction;
     private String marketName = "";
     private String selectedMarketName = "";
     private String suffix = "";
@@ -178,7 +178,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             return "target_not_selected";
         }
         if (hasAddress()) {
-            return "already_bound";
+            if (!clearExpiredQuarantine()) {
+                return "QUARANTINE".equals(status) ? "address_quarantined" : "already_bound";
+            }
         }
         var market = findMarket(wd, rawMarket);
         if (market == null) {
@@ -220,7 +222,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             return "target_not_selected";
         }
         if (hasAddress()) {
-            return "already_bound";
+            if (!clearExpiredQuarantine()) {
+                return "QUARANTINE".equals(status) ? "address_quarantined" : "already_bound";
+            }
         }
         var market = findMarket(wd, rawMarket);
         if (market == null) {
@@ -297,7 +301,8 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             return "not_bound";
         }
         if (!"ACTIVE".equals(status)) {
-            return "address_not_active";
+            return "QUARANTINE".equals(status) && System.currentTimeMillis() >= quarantineUntilMillis
+                    ? "quarantine_expired_rebind" : "address_not_active";
         }
         AddressRegistry.Result result = wd.state().addresses().rename(fullAddress, newSuffix,
                 System.currentTimeMillis(), wd.settings());
@@ -308,6 +313,28 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         setAddress(marketName, result.binding().suffix(), result.binding().fullAddress(), mode,
                 ownerKind, ownerId, stationId, "ACTIVE", 0L);
         return "renamed " + result.binding().fullAddress();
+    }
+
+    /** Clears an expired quarantine so the box can bind a new market/suffix again. */
+    private boolean clearExpiredQuarantine() {
+        if (!"QUARANTINE".equals(status)) {
+            return false;
+        }
+        if (quarantineUntilMillis > 0L && System.currentTimeMillis() < quarantineUntilMillis) {
+            return false;
+        }
+        marketName = "";
+        suffix = "";
+        fullAddress = "";
+        mode = "";
+        ownerKind = "";
+        ownerId = "";
+        stationId = "";
+        status = "UNBOUND";
+        quarantineUntilMillis = 0L;
+        setChanged();
+        syncToClient();
+        return true;
     }
 
     /** Permanently disables this box address (removed/unbound): address enters 24h quarantine. */
@@ -379,9 +406,6 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
      */
     public int processPackages(FreightWorldData wd) {
         if (wd == null || !hasAddress() || !"ACTIVE".equals(status)) {
-            return 0;
-        }
-        if (isConnectorBound() && getLevel() != null && !getLevel().hasNeighborSignal(worldPosition)) {
             return 0;
         }
         PackageSettlement callback = wd.settlementCallbackFor(fullAddress);
@@ -490,7 +514,12 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (slot < 0 || slot >= inventory.getSlots() || amount <= 0) {
             return ItemStack.EMPTY;
         }
-        return inventory.extractItem(slot, amount, false);
+        playerExtraction = true;
+        try {
+            return inventory.extractItem(slot, amount, false);
+        } finally {
+            playerExtraction = false;
+        }
     }
 
     @Override
