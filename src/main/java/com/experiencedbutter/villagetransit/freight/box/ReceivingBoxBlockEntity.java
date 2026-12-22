@@ -36,6 +36,23 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         protected void onContentsChanged(int slot) {
             setChanged();
         }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            ItemStack out = super.extractItem(slot, amount, simulate);
+            if (!simulate && !out.isEmpty() && FreightPackageItem.isPackage(out)
+                    && FreightPackageItem.firstCarrier(out).isEmpty()
+                    && getLevel() instanceof ServerLevel sl
+                    && com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture
+                            .inPhysicalStructure(sl, worldPosition)) {
+                var carrier = com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture
+                        .structureCarrier(sl, worldPosition, null);
+                if (carrier != null) {
+                    FreightPackageItem.setFirstCarrier(out, carrier);
+                }
+            }
+            return out;
+        }
     };
 
     private String marketName = "";
@@ -372,7 +389,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (!(level instanceof ServerLevel serverLevel) || player == null) {
             return;
         }
-        if (!FreightPackageItem.isPackage(stack) || FreightPackageItem.firstCarrier(stack).isPresent()) {
+        if (!FreightPackageItem.isPackage(stack)) {
             return;
         }
         if (!(serverLevel.getBlockEntity(pos) instanceof ReceivingBoxBlockEntity box)) {
@@ -381,8 +398,36 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (box.fullAddress().equals(FreightPackageItem.targetAddress(stack))) {
             return;
         }
-        var carrier = com.experiencedbutter.villagetransit.freight.CarrierRef.manualPlayer(
-                player.getGameProfile().getName());
+        var existing = FreightPackageItem.firstCarrier(stack);
+        boolean inStructure = com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture
+                .inPhysicalStructure(serverLevel, pos)
+                || com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture
+                        .playerInPhysicalStructure(player);
+        com.experiencedbutter.villagetransit.freight.CarrierRef carrier;
+        if (existing.isPresent()) {
+            var old = existing.get();
+            boolean upgradeToDriver = inStructure
+                    && old.kind() == com.experiencedbutter.villagetransit.freight.CarrierRef.Kind.PHYSICAL_STRUCTURE
+                    && old.driverId() == null;
+            if (!upgradeToDriver) {
+                return;
+            }
+            carrier = com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture
+                    .structureCarrier(serverLevel, pos, player);
+            if (carrier == null) {
+                return;
+            }
+        } else if (inStructure) {
+            carrier = com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture
+                    .structureCarrier(serverLevel, pos, player);
+            if (carrier == null) {
+                carrier = com.experiencedbutter.villagetransit.freight.CarrierRef.manualPlayer(
+                        player.getGameProfile().getName());
+            }
+        } else {
+            carrier = com.experiencedbutter.villagetransit.freight.CarrierRef.manualPlayer(
+                    player.getGameProfile().getName());
+        }
         FreightPackageItem.setFirstCarrier(stack, carrier);
         com.experiencedbutter.villagetransit.freight.service.FreightWorldData
                 .get(serverLevel.getServer())

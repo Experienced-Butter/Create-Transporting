@@ -356,6 +356,13 @@ public final class TrainTracker {
 
     private static void onArrival(MinecraftServer server, VillageTransitData data, Train train,
                                   GlobalStation station, long now, VTConfig.Snapshot cfg) {
+        try {
+            com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture.stampTrainPackages(
+                    server.overworld(), trainItemStorage(train), train.owner);
+        } catch (RuntimeException e) {
+            CreateVillageTransit.LOGGER.warn("[freight] train carrier capture failed for train {}: {}",
+                    train.id, e.getMessage());
+        }
         LampRecord lamp = data.findLampForStation(station.id);
         if (lamp == null || !lamp.hasVillage()) {
             if (cfg.logTransfers) {

@@ -665,6 +665,12 @@ public final class FreightWorldData extends SavedData {
 
     private UUID resolvePlayerUuid(String name) {
         if (server == null || name == null || name.isBlank()) return null;
+        try {
+            if (name.length() == 36 && name.indexOf('-') > 0) {
+                return UUID.fromString(name);
+            }
+        } catch (IllegalArgumentException ignored) {
+        }
         var online = server.getPlayerList().getPlayerByName(name);
         if (online != null) return online.getUUID();
         return server.getProfileCache() == null ? null
