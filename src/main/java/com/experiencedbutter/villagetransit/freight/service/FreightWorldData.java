@@ -531,8 +531,53 @@ public final class FreightWorldData extends SavedData {
             var weights = order.weightSnapshotBasisPoints().isEmpty()
                     ? state.organization(seller.id()).map(org -> org.weightsBasisPoints()).orElse(Map.of())
                     : order.weightSnapshotBasisPoints();
-            transferOrg(wallet, seller.id(), total, weights, true);
+            transferOrg(wallet, seller.id(), payment.goodsAmount(), weights, true);
         }
+        creditCarrier(wallet, order, result, payment);
+    }
+
+    /** Credits the freight fee to the recorded first carrier, or writes an audit entry when skipped. */
+    private void creditCarrier(com.experiencedbutter.villagetransit.data.VillageTransitData wallet,
+                               com.experiencedbutter.villagetransit.freight.FreightOrder order,
+                               PackageSettlementResult result, OrderSettlement.Outcome payment) {
+        long freight = payment.freightAmount();
+        if (freight <= 0L) {
+            return;
+        }
+        String base = "order=" + order.id() + " package=" + result.packageId()
+                + " goodsCents=" + payment.goodsAmount() + " freightCents=" + freight
+                + " totalCents=" + payment.total() + " buyer=" + partyLabel(order.buyer())
+                + " seller=" + order.seller().map(this::partyLabel).orElse("none");
+        var pkg = state.packageById(result.packageId()).orElse(null);
+        var carrier = pkg == null ? null : pkg.firstCarrier().orElse(null);
+        if (carrier == null) {
+            FreightAuditLog.write("carrier_payment_skipped", base + " reason=no_carrier");
+            return;
+        }
+        var split = com.experiencedbutter.villagetransit.freight.CarrierFreightShare
+                .calculate(settings, freight, carrier);
+        if (split.shares().isEmpty()) {
+            FreightAuditLog.write("carrier_payment_skipped", base + " reason=no_carrier_share carrier="
+                    + carrier.kind() + ":" + carrier.actorId());
+            return;
+        }
+        for (var entry : split.shares().entrySet()) {
+            long amount = entry.getValue();
+            if (amount == 0L) continue;
+            UUID uuid = resolvePlayerUuid(entry.getKey());
+            if (uuid == null) {
+                FreightAuditLog.write("carrier_payment_skipped", base + " reason=carrier_uuid_unresolved carrier="
+                        + carrier.kind() + " recipient=" + entry.getKey());
+                continue;
+            }
+            wallet.addBalance(uuid, amount);
+            FreightAuditLog.write("carrier_paid", base + " carrier=" + carrier.kind()
+                    + " recipient=" + entry.getKey() + " uuid=" + uuid + " amountCents=" + amount);
+        }
+    }
+
+    private String partyLabel(com.experiencedbutter.villagetransit.freight.TradeEntityRef ref) {
+        return ref.kind().name().toLowerCase(java.util.Locale.ROOT) + ":" + ref.id();
     }
 
     private void transferOrg(com.experiencedbutter.villagetransit.data.VillageTransitData wallet,
@@ -540,6 +585,8 @@ public final class FreightWorldData extends SavedData {
         if (weights == null || weights.isEmpty()) {
             CreateVillageTransit.LOGGER.warn("[freight] wallet {} skipped for organization {}: no member weights",
                     credit ? "credit" : "debit", organizationId);
+            FreightAuditLog.write("organization_payment_skipped", "org=" + organizationId + " direction="
+                    + (credit ? "credit" : "debit") + " amountCents=" + total + " reason=no_member_weights");
             return;
         }
         Map<String, Long> shares;
@@ -548,6 +595,8 @@ public final class FreightWorldData extends SavedData {
         } catch (RuntimeException e) {
             CreateVillageTransit.LOGGER.warn("[freight] wallet {} skipped for organization {}: {}",
                     credit ? "credit" : "debit", organizationId, e.getMessage());
+            FreightAuditLog.write("organization_payment_skipped", "org=" + organizationId + " direction="
+                    + (credit ? "credit" : "debit") + " amountCents=" + total + " reason=" + e.getMessage());
             return;
         }
         for (var entry : shares.entrySet()) {
@@ -557,11 +606,17 @@ public final class FreightWorldData extends SavedData {
             if (uuid == null) {
                 CreateVillageTransit.LOGGER.warn("[freight] wallet {} for member {} of {} skipped: no known UUID",
                         credit ? "credit" : "debit", entry.getKey(), organizationId);
+                FreightAuditLog.write("organization_payment_skipped", "org=" + organizationId + " direction="
+                        + (credit ? "credit" : "debit") + " member=" + entry.getKey()
+                        + " amountCents=" + amount + " reason=member_uuid_unresolved");
                 continue;
             }
             wallet.addBalance(uuid, credit ? amount : -amount);
             CreateVillageTransit.LOGGER.info("[freight] wallet {} {} cents {} -> player {} ({})",
                     credit ? "credit" : "debit", amount, credit ? "" : "-", entry.getKey(), uuid);
+            FreightAuditLog.write("organization_paid", "org=" + organizationId + " direction="
+                    + (credit ? "credit" : "debit") + " member=" + entry.getKey() + " uuid=" + uuid
+                    + " amountCents=" + amount);
         }
     }
 
