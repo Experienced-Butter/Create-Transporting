@@ -329,8 +329,15 @@ public final class ModNetwork {
                             yield "order has no delivery address: " + a;
                         }
                         String packageId = "pkg-" + System.nanoTime();
+                        String targetAddress = order.deliveryAddresses().iterator().next();
+                        var domainPackage = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                                packageId, a, targetAddress, false, java.util.Map.of(b, 1),
+                                System.currentTimeMillis());
+                        if (wd.state().putPackage(domainPackage)) {
+                            wd.markDirty();
+                        }
                         var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
-                                packageId, a, order.deliveryAddresses().iterator().next(), false,
+                                packageId, a, targetAddress, false,
                                 java.util.Map.of(b, 1));
                         if (!player.getInventory().add(stack)) {
                             player.drop(stack, false);

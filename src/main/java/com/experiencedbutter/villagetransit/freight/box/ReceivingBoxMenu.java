@@ -29,7 +29,13 @@ public class ReceivingBoxMenu extends AbstractContainerMenu {
         // Same 2x9 layout as Create's PackagePortMenu / mailbox.
         for (int row = 0; row < 2; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(container, col + row * 9, STORAGE_X + col * 18, STORAGE_Y + row * 18));
+                addSlot(new Slot(container, col + row * 9, STORAGE_X + col * 18, STORAGE_Y + row * 18) {
+                    @Override
+                    public void onTake(Player player, ItemStack stack) {
+                        super.onTake(player, stack);
+                        ReceivingBoxBlockEntity.stampCarrierOnPlayerTake(player.level(), pos, stack, player);
+                    }
+                });
             }
         }
         for (int row = 0; row < 3; row++) {
@@ -74,6 +80,7 @@ public class ReceivingBoxMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < SLOTS) {
+            ReceivingBoxBlockEntity.stampCarrierOnPlayerTake(player.level(), pos, stack, player);
             if (!moveItemStackTo(stack, SLOTS, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }

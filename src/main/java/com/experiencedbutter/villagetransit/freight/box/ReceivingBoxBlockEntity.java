@@ -347,7 +347,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             if (!fullAddress.equals(FreightPackageItem.targetAddress(stack))) {
                 continue;
             }
-            SettlementOutcome outcome = callback.settle(FreightPackageItem.packageId(stack),
+            var packageCallback = wd.settlementCallbackFor(fullAddress,
+                    FreightPackageItem.firstCarrier(stack).orElse(null));
+            SettlementOutcome outcome = packageCallback.settle(FreightPackageItem.packageId(stack),
                     FreightPackageItem.orderId(stack), FreightPackageItem.virtual(stack));
             if (outcome.settled()) {
                 inventory.setStackInSlot(i, ItemStack.EMPTY);
@@ -359,6 +361,32 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             wd.markDirty();
         }
         return processed;
+    }
+
+    /**
+     * Stamps the first carrier onto a package item taken out of a box by a player. Only boxes
+     * that are not the package's destination (origin/storage boxes) stamp the carrier once.
+     */
+    public static void stampCarrierOnPlayerTake(net.minecraft.world.level.Level level, BlockPos pos,
+                                                ItemStack stack, net.minecraft.world.entity.player.Player player) {
+        if (!(level instanceof ServerLevel serverLevel) || player == null) {
+            return;
+        }
+        if (!FreightPackageItem.isPackage(stack) || FreightPackageItem.firstCarrier(stack).isPresent()) {
+            return;
+        }
+        if (!(serverLevel.getBlockEntity(pos) instanceof ReceivingBoxBlockEntity box)) {
+            return;
+        }
+        if (box.fullAddress().equals(FreightPackageItem.targetAddress(stack))) {
+            return;
+        }
+        var carrier = com.experiencedbutter.villagetransit.freight.CarrierRef.manualPlayer(
+                player.getGameProfile().getName());
+        FreightPackageItem.setFirstCarrier(stack, carrier);
+        com.experiencedbutter.villagetransit.freight.service.FreightWorldData
+                .get(serverLevel.getServer())
+                .takePackageFromOrigin(FreightPackageItem.packageId(stack), carrier);
     }
 
     // ------------------------------------------------------------------ Container (GUI slots)

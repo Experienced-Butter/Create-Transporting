@@ -432,9 +432,15 @@ public final class FreightWorldData extends SavedData {
      */
     public PackageSettlementResult settlePackage(String packageId, String orderId, Map<String, Integer> contents,
                                                  boolean virtual, String targetAddress) {
+        return settlePackage(packageId, orderId, contents, virtual, targetAddress, (com.experiencedbutter.villagetransit.freight.CarrierRef) null);
+    }
+
+    private PackageSettlementResult settlePackage(String packageId, String orderId, Map<String, Integer> contents,
+                                                  boolean virtual, String targetAddress,
+                                                  com.experiencedbutter.villagetransit.freight.CarrierRef fallbackCarrier) {
         PackageSettlementResult result = settlementService.settlePackage(packageId, orderId, contents, virtual,
                 targetAddress, System.currentTimeMillis());
-        afterSettlement(result);
+        afterSettlement(result, fallbackCarrier);
         return result;
     }
 
@@ -444,6 +450,21 @@ public final class FreightWorldData extends SavedData {
         PackageSettlementResult result = settlementService.settlePackage(pkg);
         afterSettlement(result);
         return result;
+    }
+
+    /** Marks a registered package as leaving its origin box with the given first carrier. */
+    public void takePackageFromOrigin(String packageId, com.experiencedbutter.villagetransit.freight.CarrierRef carrier) {
+        if (packageId == null || packageId.isBlank() || carrier == null) return;
+        var pkg = state.packageById(packageId).orElse(null);
+        if (pkg == null) return;
+        try {
+            var applied = pkg.takeFromOrigin(carrier, System.currentTimeMillis(), settings);
+            markDirty();
+            CreateVillageTransit.LOGGER.info("[freight] package {} taken from origin, firstCarrier={}",
+                    packageId, applied.kind());
+        } catch (RuntimeException e) {
+            CreateVillageTransit.LOGGER.warn("[freight] package {} takeFromOrigin skipped: {}", packageId, e.getMessage());
+        }
     }
 
     /**
@@ -456,6 +477,13 @@ public final class FreightWorldData extends SavedData {
      */
     public PackageSettlementResult settleIncomingPackage(String packageId, String orderId, boolean virtual,
                                                          String targetAddress) {
+        return settleIncomingPackage(packageId, orderId, virtual, targetAddress, null);
+    }
+
+    /** Like the 4-arg overload, with a carrier fallback read from the carried package item. */
+    public PackageSettlementResult settleIncomingPackage(String packageId, String orderId, boolean virtual,
+                                                         String targetAddress,
+                                                         com.experiencedbutter.villagetransit.freight.CarrierRef fallbackCarrier) {
         Optional<FreightPackage> registered = state.packageById(packageId);
         if (registered.isPresent()) {
             FreightPackage pkg = registered.get();
@@ -463,11 +491,11 @@ public final class FreightWorldData extends SavedData {
             String effectiveOrderId = orderId != null && !orderId.isBlank() ? orderId : pkg.orderId();
             PackageSettlementResult result = settlementService.settlePackage(pkg.packageId(), effectiveOrderId,
                     pkg.contents(), pkg.virtual(), address, System.currentTimeMillis());
-            afterSettlement(result);
+            afterSettlement(result, fallbackCarrier);
             return result;
         }
         if (virtual) {
-            return settlePackage(packageId, orderId, Map.of(), true, targetAddress);
+            return settlePackage(packageId, orderId, Map.of(), true, targetAddress, fallbackCarrier);
         }
         return PackageSettlementResult.failure(packageId, orderId, null, "package_not_registered");
     }
@@ -479,21 +507,31 @@ public final class FreightWorldData extends SavedData {
      * mapped to the box model's {@link SettlementOutcome}.
      */
     public PackageSettlement settlementCallbackFor(String targetAddress) {
+        return settlementCallbackFor(targetAddress, null);
+    }
+
+    public PackageSettlement settlementCallbackFor(String targetAddress,
+                                                   com.experiencedbutter.villagetransit.freight.CarrierRef fallbackCarrier) {
         final String address = targetAddress == null ? "" : targetAddress;
         return (packageId, orderId, virtual) -> {
-            PackageSettlementResult result = settleIncomingPackage(packageId, orderId, virtual, address);
+            PackageSettlementResult result = settleIncomingPackage(packageId, orderId, virtual, address, fallbackCarrier);
             return result.settled() ? SettlementOutcome.success() : SettlementOutcome.failure(result.reason());
         };
     }
 
     private void afterSettlement(PackageSettlementResult result) {
+        afterSettlement(result, null);
+    }
+
+    private void afterSettlement(PackageSettlementResult result,
+                                 com.experiencedbutter.villagetransit.freight.CarrierRef fallbackCarrier) {
         if (result.settled()) {
             markDirty();
         }
         if (result.completed()) {
             OrderSettlement.Outcome payment = result.payment();
             if (payment.paid()) {
-                settleWallets(result, payment);
+                settleWallets(result, payment, fallbackCarrier);
                 CreateVillageTransit.LOGGER.info(
                         "[freight] order {} completed by package {}: payment settled goods={} freight={} total={} reason={} (organization wallets updated; village sides ledger-only)",
                         result.orderId(), result.packageId(), payment.goodsAmount(), payment.freightAmount(),
@@ -511,7 +549,8 @@ public final class FreightWorldData extends SavedData {
      * split by their weight snapshot/current weights and resolved to player UUIDs; villages
      * have no player wallet, so village-side amounts stay as ledger-only log entries.
      */
-    private void settleWallets(PackageSettlementResult result, OrderSettlement.Outcome payment) {
+    private void settleWallets(PackageSettlementResult result, OrderSettlement.Outcome payment,
+                               com.experiencedbutter.villagetransit.freight.CarrierRef fallbackCarrier) {
         if (server == null || payment.total() <= 0L) {
             return;
         }
@@ -533,13 +572,14 @@ public final class FreightWorldData extends SavedData {
                     : order.weightSnapshotBasisPoints();
             transferOrg(wallet, seller.id(), payment.goodsAmount(), weights, true);
         }
-        creditCarrier(wallet, order, result, payment);
+        creditCarrier(wallet, order, result, payment, fallbackCarrier);
     }
 
     /** Credits the freight fee to the recorded first carrier, or writes an audit entry when skipped. */
     private void creditCarrier(com.experiencedbutter.villagetransit.data.VillageTransitData wallet,
                                com.experiencedbutter.villagetransit.freight.FreightOrder order,
-                               PackageSettlementResult result, OrderSettlement.Outcome payment) {
+                               PackageSettlementResult result, OrderSettlement.Outcome payment,
+                               com.experiencedbutter.villagetransit.freight.CarrierRef fallbackCarrier) {
         long freight = payment.freightAmount();
         if (freight <= 0L) {
             return;
@@ -550,6 +590,9 @@ public final class FreightWorldData extends SavedData {
                 + " seller=" + order.seller().map(this::partyLabel).orElse("none");
         var pkg = state.packageById(result.packageId()).orElse(null);
         var carrier = pkg == null ? null : pkg.firstCarrier().orElse(null);
+        if (carrier == null) {
+            carrier = fallbackCarrier;
+        }
         if (carrier == null) {
             FreightAuditLog.write("carrier_payment_skipped", base + " reason=no_carrier");
             return;

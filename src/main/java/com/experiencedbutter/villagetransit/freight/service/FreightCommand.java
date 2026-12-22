@@ -191,7 +191,21 @@ public final class FreightCommand {
         var order = Commands.literal("order").then(pack);
         var pkg = Commands.literal("package")
                 .then(Commands.literal("info").executes(ctx -> packageInfo(ctx.getSource())))
-                .then(Commands.literal("settle").executes(ctx -> packageSettle(ctx.getSource())));
+                .then(Commands.literal("settle").executes(ctx -> packageSettle(ctx.getSource())))
+                .then(Commands.literal("carrier")
+                        .then(Commands.literal("manual").executes(ctx -> packageCarrier(ctx.getSource(), "manual", null, null)))
+                        .then(Commands.literal("train").then(Commands.argument("owner",
+                                        com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(ctx -> packageCarrier(ctx.getSource(), "train",
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "owner"), null))))
+                        .then(Commands.literal("structure").then(Commands.argument("owner",
+                                        com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(ctx -> packageCarrier(ctx.getSource(), "structure",
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "owner"), null))
+                                .then(Commands.argument("driver", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> packageCarrier(ctx.getSource(), "structure",
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "owner"),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "driver")))))));
         dispatcher.register(Commands.literal("cvtransit").requires(s -> s.hasPermission(2))
                 .then(Commands.literal("freight").then(order).then(pkg)));
     }
@@ -213,9 +227,14 @@ public final class FreightCommand {
             return 0;
         }
         String packageId = "pkg-" + System.nanoTime();
+        String targetAddress = order.deliveryAddresses().iterator().next();
+        var domainPackage = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                packageId, orderId, targetAddress, false, java.util.Map.of(item, count), System.currentTimeMillis());
+        if (wd.state().putPackage(domainPackage)) {
+            wd.markDirty();
+        }
         var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
-                packageId, orderId, order.deliveryAddresses().iterator().next(), false,
-                java.util.Map.of(item, count));
+                packageId, orderId, targetAddress, false, java.util.Map.of(item, count));
         if (!player.getInventory().add(stack)) {
             player.drop(stack, false);
         }
@@ -239,7 +258,9 @@ public final class FreightCommand {
                 + " order=" + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.orderId(stack)
                 + " target=" + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.targetAddress(stack)
                 + " virtual=" + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.virtual(stack)
-                + " contents=" + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.contents(stack)), false);
+                + " contents=" + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.contents(stack)
+                + " carrier=" + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.firstCarrier(stack)
+                        .map(c -> c.kind() + ":" + c.actorId()).orElse("none")), false);
         return 1;
     }
 
@@ -266,6 +287,31 @@ public final class FreightCommand {
                 + " completed=" + result.completed() + " status=" + result.orderStatus()
                 + " paymentDue=" + result.paymentDue() + " reason=" + result.reason()), false);
         return result.settled() ? 1 : 0;
+    }
+
+    private static int packageCarrier(CommandSourceStack source, String kind, String owner, String driver) {
+        var player = source.getPlayer();
+        if (player == null) {
+            return 0;
+        }
+        var stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof com.experiencedbutter.villagetransit.freight.box.FreightPackageItem)
+                || !com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.isPackage(stack)) {
+            source.sendFailure(Component.literal("hold a freight package in your main hand"));
+            return 0;
+        }
+        com.experiencedbutter.villagetransit.freight.CarrierRef carrier = switch (kind) {
+            case "train" -> com.experiencedbutter.villagetransit.freight.CarrierRef.train(owner == null ? player.getGameProfile().getName() : owner);
+            case "structure" -> com.experiencedbutter.villagetransit.freight.CarrierRef.structure(
+                    owner == null ? player.getGameProfile().getName() : owner, driver);
+            default -> com.experiencedbutter.villagetransit.freight.CarrierRef.manualPlayer(player.getGameProfile().getName());
+        };
+        com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.setFirstCarrier(stack, carrier);
+        String id = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.packageId(stack);
+        data(source).takePackageFromOrigin(id, carrier);
+        source.sendSuccess(() -> Component.literal("package " + id + " carrier=" + carrier.kind() + ":" + carrier.actorId()
+                + (driver == null ? "" : " driver=" + driver)), false);
+        return 1;
     }
 
     /** Separate small tree; Brigadier merges the shared literal path into the existing cvtransit command. */

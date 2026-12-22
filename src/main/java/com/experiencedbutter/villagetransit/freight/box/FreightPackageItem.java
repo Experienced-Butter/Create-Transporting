@@ -25,6 +25,10 @@ public class FreightPackageItem extends PackageItem {
     private static final String TARGET = "TargetAddress";
     private static final String VIRTUAL = "Virtual";
     private static final String CONTENTS = "Contents";
+    private static final String CARRIER_KIND = "FirstCarrierKind";
+    private static final String CARRIER_ACTOR = "FirstCarrierActor";
+    private static final String CARRIER_OWNER = "FirstCarrierOwner";
+    private static final String CARRIER_DRIVER = "FirstCarrierDriver";
 
     public FreightPackageItem(Properties properties) {
         super(properties, PackageStyles.STYLES.get(0));
@@ -72,6 +76,35 @@ public class FreightPackageItem extends PackageItem {
 
     public static boolean isPackage(ItemStack stack) {
         return stack.getItem() instanceof FreightPackageItem && !packageId(stack).isBlank();
+    }
+
+    /** Records the first carrier that takes this package out of its origin box (stored on the item). */
+    public static void setFirstCarrier(ItemStack stack, com.experiencedbutter.villagetransit.freight.CarrierRef carrier) {
+        if (stack == null || stack.isEmpty() || carrier == null) return;
+        CompoundTag tag = new CompoundTag();
+        tag.putString(CARRIER_KIND, carrier.kind().name());
+        tag.putString(CARRIER_ACTOR, carrier.actorId());
+        tag.putString(CARRIER_OWNER, carrier.structureOwnerId() == null ? "" : carrier.structureOwnerId());
+        tag.putString(CARRIER_DRIVER, carrier.driverId() == null ? "" : carrier.driverId());
+        setTag(stack, tag);
+    }
+
+    public static java.util.Optional<com.experiencedbutter.villagetransit.freight.CarrierRef> firstCarrier(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return java.util.Optional.empty();
+        CompoundTag t = tag(stack);
+        String kind = t.getString(CARRIER_KIND);
+        if (kind.isBlank()) return java.util.Optional.empty();
+        try {
+            String actor = t.getString(CARRIER_ACTOR);
+            String owner = t.getString(CARRIER_OWNER);
+            String driver = t.getString(CARRIER_DRIVER);
+            if (actor.isBlank()) return java.util.Optional.empty();
+            return java.util.Optional.of(new com.experiencedbutter.villagetransit.freight.CarrierRef(
+                    com.experiencedbutter.villagetransit.freight.CarrierRef.Kind.valueOf(kind), actor,
+                    owner.isBlank() ? null : owner, driver.isBlank() ? null : driver));
+        } catch (RuntimeException e) {
+            return java.util.Optional.empty();
+        }
     }
 
     @Override
