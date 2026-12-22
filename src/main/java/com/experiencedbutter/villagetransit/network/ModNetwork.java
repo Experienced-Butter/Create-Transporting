@@ -239,6 +239,7 @@ public final class ModNetwork {
                 case "ORG" -> box.bindOrganizationAddress(level, wd, market, suffix);
                 case "RENAME" -> box.renameAddress(wd, suffix);
                 case "UNBIND" -> box.unbindAddress(wd);
+                case "SELECT_MARKET" -> box.selectMarket(wd, market);
                 default -> "unknown_action";
             };
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("收货箱：" + result), false);

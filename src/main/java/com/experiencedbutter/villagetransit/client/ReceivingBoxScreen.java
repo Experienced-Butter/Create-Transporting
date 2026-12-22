@@ -315,6 +315,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             if (idx >= 0 && idx < list.size()) {
                 selectedMarketId = list.get(idx)[0];
                 selectedMarketName = list.get(idx)[1];
+                PacketDistributor.sendToServer(new ReceivingBoxActionPayload(menu.pos(), selectedMarketName, "", "SELECT_MARKET"));
                 return true;
             }
         }

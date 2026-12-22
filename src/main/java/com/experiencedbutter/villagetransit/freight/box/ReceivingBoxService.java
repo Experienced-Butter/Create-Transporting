@@ -17,7 +17,8 @@ public final class ReceivingBoxService {
         FreightWorldData wd = FreightWorldData.get(level.getServer());
         StringBuilder markets = new StringBuilder();
         wd.state().markets().values().forEach(m -> markets.append(m.id()).append('|').append(m.name()).append('\n'));
+        String currentMarket = be.selectedMarketName().isBlank() ? be.marketName() : be.selectedMarketName();
         PacketDistributor.sendToPlayer(player, new ReceivingBoxDataPayload(pos, markets.toString(),
-                be.marketName(), be.suffix(), be.fullAddress()));
+                currentMarket, be.suffix(), be.fullAddress()));
     }
 }

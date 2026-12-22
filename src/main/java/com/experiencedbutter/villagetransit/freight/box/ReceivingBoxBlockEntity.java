@@ -53,9 +53,19 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             }
             return out;
         }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            // Connector-bound boxes only accept automated package input while redstone-powered.
+            if (isConnectorBound() && getLevel() != null && !getLevel().hasNeighborSignal(worldPosition)) {
+                return stack;
+            }
+            return super.insertItem(slot, stack, simulate);
+        }
     };
 
     private String marketName = "";
+    private String selectedMarketName = "";
     private String suffix = "";
     private String fullAddress = "";
     private String mode = "";
@@ -79,6 +89,8 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
     }
 
     public String marketName() { return marketName; }
+    public String selectedMarketName() { return selectedMarketName; }
+    public boolean isConnectorBound() { return targetType == 2; }
     public String suffix() { return suffix; }
     public String fullAddress() { return fullAddress; }
     public String mode() { return mode; }
@@ -100,6 +112,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                            String ownerKind, String ownerId, String stationId, String status,
                            long quarantineUntilMillis) {
         this.marketName = safe(marketName);
+        if (!this.marketName.isBlank()) {
+            this.selectedMarketName = this.marketName;
+        }
         this.suffix = safe(suffix);
         this.fullAddress = safe(fullAddress);
         this.mode = safe(mode);
@@ -123,6 +138,18 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         this.targetPos = pos == null ? BlockPos.ZERO : pos.immutable();
         setChanged();
         syncToClient();
+    }
+
+    /** Persists the market selected in the GUI so closing/reopening the screen keeps it. */
+    public String selectMarket(FreightWorldData wd, String rawMarket) {
+        var market = findMarket(wd, rawMarket);
+        if (market == null) {
+            return rawMarket == null || rawMarket.isBlank() ? "market_required" : "market_not_found";
+        }
+        this.selectedMarketName = market.name();
+        setChanged();
+        syncToClient();
+        return "selected " + market.name();
     }
 
     private void syncToClient() {
@@ -354,6 +381,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (wd == null || !hasAddress() || !"ACTIVE".equals(status)) {
             return 0;
         }
+        if (isConnectorBound() && getLevel() != null && !getLevel().hasNeighborSignal(worldPosition)) {
+            return 0;
+        }
         PackageSettlement callback = wd.settlementCallbackFor(fullAddress);
         int processed = 0;
         for (int i = 0; i < inventory.getSlots(); i++) {
@@ -504,6 +534,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         super.saveAdditional(tag, registries);
         tag.put("Inventory", inventory.serializeNBT(registries));
         tag.putString("MarketName", safe(marketName));
+        tag.putString("SelectedMarketName", safe(selectedMarketName));
         tag.putString("Suffix", safe(suffix));
         tag.putString("FullAddress", safe(fullAddress));
         tag.putString("Mode", safe(mode));
@@ -523,6 +554,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         super.loadAdditional(tag, registries);
         inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
         marketName = tag.getString("MarketName");
+        selectedMarketName = tag.getString("SelectedMarketName");
         suffix = tag.getString("Suffix");
         fullAddress = tag.getString("FullAddress");
         mode = tag.getString("Mode");
