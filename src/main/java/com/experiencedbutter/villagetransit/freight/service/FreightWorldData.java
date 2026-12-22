@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Overworld {@link SavedData} owning the v0.4 freight domain state ({@link FreightState}),
@@ -492,8 +493,9 @@ public final class FreightWorldData extends SavedData {
         if (result.completed()) {
             OrderSettlement.Outcome payment = result.payment();
             if (payment.paid()) {
+                settleWallets(result, payment);
                 CreateVillageTransit.LOGGER.info(
-                        "[freight] order {} completed by package {}: payment due goods={} freight={} total={} reason={} (wallet transfer not wired yet)",
+                        "[freight] order {} completed by package {}: payment settled goods={} freight={} total={} reason={} (organization wallets updated; village sides ledger-only)",
                         result.orderId(), result.packageId(), payment.goodsAmount(), payment.freightAmount(),
                         payment.total(), payment.reason());
             } else {
@@ -504,7 +506,157 @@ public final class FreightWorldData extends SavedData {
         }
     }
 
+    /**
+     * Applies real player-wallet movements for completed orders. Organization parties are
+     * split by their weight snapshot/current weights and resolved to player UUIDs; villages
+     * have no player wallet, so village-side amounts stay as ledger-only log entries.
+     */
+    private void settleWallets(PackageSettlementResult result, OrderSettlement.Outcome payment) {
+        if (server == null || payment.total() <= 0L) {
+            return;
+        }
+        var order = state.order(result.orderId()).orElse(null);
+        if (order == null) {
+            return;
+        }
+        var wallet = com.experiencedbutter.villagetransit.data.VillageTransitData.get(server);
+        long total = payment.total();
+        if (order.buyer().isOrganization()) {
+            var buyerOrg = state.organization(order.buyer().id()).orElse(null);
+            var weights = buyerOrg == null ? Map.<String, Integer>of() : buyerOrg.weightsBasisPoints();
+            transferOrg(wallet, order.buyer().id(), total, weights, false);
+        }
+        if (order.seller().isPresent() && order.seller().get().isOrganization()) {
+            var seller = order.seller().get();
+            var weights = order.weightSnapshotBasisPoints().isEmpty()
+                    ? state.organization(seller.id()).map(org -> org.weightsBasisPoints()).orElse(Map.of())
+                    : order.weightSnapshotBasisPoints();
+            transferOrg(wallet, seller.id(), total, weights, true);
+        }
+    }
+
+    private void transferOrg(com.experiencedbutter.villagetransit.data.VillageTransitData wallet,
+                             String organizationId, long total, Map<String, Integer> weights, boolean credit) {
+        if (weights == null || weights.isEmpty()) {
+            CreateVillageTransit.LOGGER.warn("[freight] wallet {} skipped for organization {}: no member weights",
+                    credit ? "credit" : "debit", organizationId);
+            return;
+        }
+        Map<String, Long> shares;
+        try {
+            shares = com.experiencedbutter.villagetransit.freight.TradeOrganization.splitPayment(total, weights);
+        } catch (RuntimeException e) {
+            CreateVillageTransit.LOGGER.warn("[freight] wallet {} skipped for organization {}: {}",
+                    credit ? "credit" : "debit", organizationId, e.getMessage());
+            return;
+        }
+        for (var entry : shares.entrySet()) {
+            long amount = entry.getValue();
+            if (amount == 0L) continue;
+            UUID uuid = resolvePlayerUuid(entry.getKey());
+            if (uuid == null) {
+                CreateVillageTransit.LOGGER.warn("[freight] wallet {} for member {} of {} skipped: no known UUID",
+                        credit ? "credit" : "debit", entry.getKey(), organizationId);
+                continue;
+            }
+            wallet.addBalance(uuid, credit ? amount : -amount);
+            CreateVillageTransit.LOGGER.info("[freight] wallet {} {} cents {} -> player {} ({})",
+                    credit ? "credit" : "debit", amount, credit ? "" : "-", entry.getKey(), uuid);
+        }
+    }
+
+    private UUID resolvePlayerUuid(String name) {
+        if (server == null || name == null || name.isBlank()) return null;
+        var online = server.getPlayerList().getPlayerByName(name);
+        if (online != null) return online.getUUID();
+        return server.getProfileCache() == null ? null
+                : server.getProfileCache().get(name).map(com.mojang.authlib.GameProfile::getId).orElse(null);
+    }
+
     // ------------------------------------------------------------------ persistence
+
+    /** Serializes PENDING queue actions so a server restart does not lose them. */
+    private net.minecraft.nbt.ListTag encodePendingActions() {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (ActionRecord record : engine.pendingActions()) {
+            MarketAction action = record.action();
+            CompoundTag t = new CompoundTag();
+            t.putString("Type", record.type());
+            t.putString("OrderId", record.orderId());
+            try {
+                if (action instanceof com.experiencedbutter.villagetransit.freight.engine.PostOrderAction post) {
+                    FreightState temp = new FreightState();
+                    if (!temp.putOrder(post.order())) continue;
+                    t.putString("OrderStateJson", FreightStatePersistence.toJson(temp));
+                } else if (action instanceof com.experiencedbutter.villagetransit.freight.engine.AcceptOrderAction accept) {
+                    t.putString("OrganizationId", accept.organizationId());
+                    CompoundTag weights = new CompoundTag();
+                    accept.organizationWeightsBasisPoints().forEach(weights::putInt);
+                    t.put("Weights", weights);
+                } else if (action instanceof com.experiencedbutter.villagetransit.freight.engine.CancelOrderAction cancel) {
+                    t.putString("EntityKind", cancel.requestedBy().kind().name());
+                    t.putString("EntityId", cancel.requestedBy().id());
+                    t.putString("Reason", cancel.reason());
+                } else if (action instanceof com.experiencedbutter.villagetransit.freight.engine.ReissueRequestAction reissue) {
+                    t.putString("EntityKind", reissue.requestedBy().kind().name());
+                    t.putString("EntityId", reissue.requestedBy().id());
+                    t.putString("PackageId", reissue.packageId() == null ? "" : reissue.packageId());
+                } else {
+                    continue;
+                }
+                list.add(t);
+            } catch (RuntimeException e) {
+                CreateVillageTransit.LOGGER.error("[freight] failed to encode pending action {}", record.actionId(), e);
+            }
+        }
+        return list;
+    }
+
+    private void restorePendingActions(net.minecraft.nbt.ListTag list) {
+        int restored = 0;
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag t = list.getCompound(i);
+            String type = t.getString("Type");
+            try {
+                MarketAction action = null;
+                if (com.experiencedbutter.villagetransit.freight.engine.PostOrderAction.TYPE.equals(type)) {
+                    FreightState temp = FreightStatePersistence.fromJson(t.getString("OrderStateJson"), settings);
+                    var order = temp.order(t.getString("OrderId")).orElse(null);
+                    if (order != null) {
+                        action = new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(order.buyer(), order);
+                    }
+                } else if (com.experiencedbutter.villagetransit.freight.engine.AcceptOrderAction.TYPE.equals(type)) {
+                    CompoundTag w = t.getCompound("Weights");
+                    Map<String, Integer> weights = new java.util.LinkedHashMap<>();
+                    for (String key : w.getAllKeys()) weights.put(key, w.getInt(key));
+                    action = new com.experiencedbutter.villagetransit.freight.engine.AcceptOrderAction(
+                            t.getString("OrderId"), t.getString("OrganizationId"), weights);
+                } else if (com.experiencedbutter.villagetransit.freight.engine.CancelOrderAction.TYPE.equals(type)) {
+                    var by = new com.experiencedbutter.villagetransit.freight.TradeEntityRef(
+                            com.experiencedbutter.villagetransit.freight.TradeEntityRef.Kind.valueOf(t.getString("EntityKind")),
+                            t.getString("EntityId"));
+                    action = new com.experiencedbutter.villagetransit.freight.engine.CancelOrderAction(
+                            t.getString("OrderId"), by, t.getString("Reason"));
+                } else if (com.experiencedbutter.villagetransit.freight.engine.ReissueRequestAction.TYPE.equals(type)) {
+                    var by = new com.experiencedbutter.villagetransit.freight.TradeEntityRef(
+                            com.experiencedbutter.villagetransit.freight.TradeEntityRef.Kind.valueOf(t.getString("EntityKind")),
+                            t.getString("EntityId"));
+                    String pkg = t.getString("PackageId");
+                    action = new com.experiencedbutter.villagetransit.freight.engine.ReissueRequestAction(
+                            t.getString("OrderId"), by, pkg.isBlank() ? null : pkg);
+                }
+                if (action != null) {
+                    engine.submit(action);
+                    restored++;
+                }
+            } catch (RuntimeException e) {
+                CreateVillageTransit.LOGGER.error("[freight] failed to restore pending action #{} type={}", i, type, e);
+            }
+        }
+        if (restored > 0) {
+            CreateVillageTransit.LOGGER.info("[freight] restored {} pending market actions after restart", restored);
+        }
+    }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
@@ -527,6 +679,7 @@ public final class FreightWorldData extends SavedData {
             autoList.add(entry);
         }
         tag.put("AutoVillages", autoList);
+        tag.put("PendingActions", encodePendingActions());
         return tag;
     }
 
@@ -565,6 +718,7 @@ public final class FreightWorldData extends SavedData {
                         entry.getString("Address"), Math.max(1, entry.getInt("PerCycle"))));
             }
         }
+        data.restorePendingActions(tag.getList("PendingActions", net.minecraft.nbt.Tag.TAG_COMPOUND));
         return data;
     }
 
