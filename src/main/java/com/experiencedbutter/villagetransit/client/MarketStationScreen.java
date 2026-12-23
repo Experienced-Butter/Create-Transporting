@@ -41,6 +41,7 @@ public class MarketStationScreen extends Screen {
     private EditBox searchBox;
     private Button acceptButton;
     private Button cancelButton;
+    private Button cancelAcceptButton;
     private Button createButton;
     private Button manageOrgButton;
     private EditBox orderItemBox;
@@ -84,7 +85,7 @@ public class MarketStationScreen extends Screen {
     }
 
     private void updateButtonStates() {
-        if (acceptButton == null || cancelButton == null) return;
+        if (acceptButton == null || cancelButton == null || cancelAcceptButton == null) return;
         String[] row = selectedOrderRow();
         boolean open = row != null && "OPEN".equals(row[1]);
         acceptButton.active = tab == 0 && bound() && open;
@@ -92,6 +93,10 @@ public class MarketStationScreen extends Screen {
                 && !data.orgId().isBlank();
         boolean editable = row != null && !"COMPLETED".equals(row[1]) && !"CANCELLED".equals(row[1]);
         cancelButton.active = tab == 0 && bound() && ownOrgOrder && editable;
+        boolean acceptedByUs = row != null && row.length >= 8
+                && row[7].equals("organization:" + data.orgId()) && !data.orgId().isBlank()
+                && "LOCKED".equals(row[1]);
+        cancelAcceptButton.active = tab == 0 && bound() && acceptedByUs;
     }
 
     @Override
@@ -138,10 +143,12 @@ public class MarketStationScreen extends Screen {
         configConfirmButton.visible = false;
         acceptButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.accept"), b -> orderAction("order_accept"))
-                .bounds(left + 68, top + H - 24, 90, 16).build());
+                .bounds(left + LIST_X, top + H - 24, 78, 16).build());
         cancelButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.cancel"), b -> orderAction("order_cancel"))
-                .bounds(left + 164, top + H - 24, 90, 16).build());
+                .bounds(left + LIST_X + 80, top + H - 24, 78, 16).build());
+        cancelAcceptButton = addRenderableWidget(Button.builder(Component.literal("取消接单"), b -> orderAction("order_cancel_accept"))
+                .bounds(left + LIST_X + 160, top + H - 24, 82, 16).build());
         updateVisibility();
     }
 
@@ -170,6 +177,7 @@ public class MarketStationScreen extends Screen {
                 : tab == 2 ? "gui.create_village_transit.market_station.create_org" : "gui.create_village_transit.market_station.add_config"));
         acceptButton.visible = tab == 0 && bound();
         cancelButton.visible = tab == 0 && bound();
+        cancelAcceptButton.visible = tab == 0 && bound();
         manageOrgButton.visible = tab == 2 && !data.orgId().isBlank();
         boolean editing = tab == 4 && !editingUuid.isBlank();
         if (configEditBox != null) {
@@ -319,7 +327,7 @@ public class MarketStationScreen extends Screen {
                 String line3 = "市场: " + parts[7] + "  收货箱: " + parts[9];
                 String all = (line1 + " " + line2 + " " + line3).toLowerCase(Locale.ROOT);
                 if (!filter.isEmpty() && !all.contains(filter)) continue;
-                out.add(new String[]{parts[0], parts[1], parts[2], parts[4], line1, line2, line3});
+                out.add(new String[]{parts[0], parts[1], parts[2], parts[4], line1, line2, line3, parts[3]});
             } else {
                 String label = parts.length > 1 ? parts[1] + "  (" + parts[0] + ")" : parts[0];
                 if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;

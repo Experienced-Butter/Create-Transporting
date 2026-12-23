@@ -619,6 +619,90 @@ public final class FreightWorldData extends SavedData {
         }
     }
 
+    /**
+     * Wallet settlement for cancelling an already accepted (LOCKED) order.
+     * <ul>
+     *   <li>buyer cancels: buyer pays the full order value; seller receives goods, carrier freight;</li>
+     *   <li>accepting organization cancels: it compensates goods to the buyer and freight to the carrier.</li>
+     * </ul>
+     * The carrier is taken from a package of this order carrying a firstCarrier (if any).
+     */
+    public boolean settleCancelledAcceptedOrder(com.experiencedbutter.villagetransit.freight.FreightOrder order,
+                                                boolean buyerCancels) {
+        if (server == null || order == null) return false;
+        var wallet = com.experiencedbutter.villagetransit.data.VillageTransitData.get(server);
+        long goods = order.goodsTotal();
+        long freight = order.freightFee();
+        long total = goods + freight;
+        com.experiencedbutter.villagetransit.freight.CarrierRef carrier = null;
+        for (var pkg : state.packages().values()) {
+            if (!order.id().equals(pkg.orderId())) continue;
+            carrier = pkg.firstCarrier().orElse(null);
+            if (carrier != null) break;
+        }
+        var buyerOrg = order.buyer().isOrganization()
+                ? state.organization(order.buyer().id()).orElse(null) : null;
+        String sellerId = order.lockedOrganizationId().orElse(null);
+        var sellerOrg = sellerId == null ? null : state.organization(sellerId).orElse(null);
+        Map<String, Integer> sellerWeights = order.weightSnapshotBasisPoints().isEmpty()
+                ? (sellerOrg == null ? Map.of() : sellerOrg.weightsBasisPoints())
+                : order.weightSnapshotBasisPoints();
+        String tag = "cancel_" + (buyerCancels ? "buyer" : "accepter");
+        if (buyerCancels) {
+            if (buyerOrg != null) {
+                transferOrg(wallet, buyerOrg.id(), total, buyerOrg.weightsBasisPoints(), false);
+            }
+            if (sellerOrg != null) {
+                transferOrg(wallet, sellerOrg.id(), goods, sellerWeights, true);
+            }
+            creditCarrierFreight(wallet, order, freight, carrier, tag);
+        } else {
+            if (sellerOrg != null) {
+                transferOrg(wallet, sellerOrg.id(), total, sellerWeights, false);
+            }
+            if (buyerOrg != null) {
+                transferOrg(wallet, buyerOrg.id(), goods, buyerOrg.weightsBasisPoints(), true);
+            }
+            creditCarrierFreight(wallet, order, freight, carrier, tag);
+        }
+        FreightAuditLog.write(tag, "order=" + order.id() + " goodsCents=" + goods + " freightCents=" + freight
+                + " buyer=" + partyLabel(order.buyer()) + " seller=" + (sellerId == null ? "none" : sellerId)
+                + " carrier=" + (carrier == null ? "none" : carrier.kind() + ":" + carrier.actorId()));
+        return true;
+    }
+
+    private void creditCarrierFreight(com.experiencedbutter.villagetransit.data.VillageTransitData wallet,
+                                      com.experiencedbutter.villagetransit.freight.FreightOrder order,
+                                      long freight, com.experiencedbutter.villagetransit.freight.CarrierRef carrier,
+                                      String tag) {
+        if (freight <= 0L) return;
+        String base = "order=" + order.id() + " cancel=" + tag + " freightCents=" + freight;
+        if (carrier == null) {
+            FreightAuditLog.write("carrier_payment_skipped", base + " reason=no_carrier");
+            return;
+        }
+        var split = com.experiencedbutter.villagetransit.freight.CarrierFreightShare
+                .calculate(settings, freight, carrier);
+        if (split.shares().isEmpty()) {
+            FreightAuditLog.write("carrier_payment_skipped", base + " reason=no_carrier_share carrier="
+                    + carrier.kind() + ":" + carrier.actorId());
+            return;
+        }
+        for (var entry : split.shares().entrySet()) {
+            long amount = entry.getValue();
+            if (amount == 0L) continue;
+            UUID uuid = resolvePlayerUuid(entry.getKey());
+            if (uuid == null) {
+                FreightAuditLog.write("carrier_payment_skipped", base + " reason=carrier_uuid_unresolved recipient="
+                        + entry.getKey());
+                continue;
+            }
+            wallet.addBalance(uuid, amount);
+            FreightAuditLog.write("carrier_paid", base + " carrier=" + carrier.kind()
+                    + " recipient=" + entry.getKey() + " uuid=" + uuid + " amountCents=" + amount);
+        }
+    }
+
     private String partyLabel(com.experiencedbutter.villagetransit.freight.TradeEntityRef ref) {
         return ref.kind().name().toLowerCase(java.util.Locale.ROOT) + ":" + ref.id();
     }

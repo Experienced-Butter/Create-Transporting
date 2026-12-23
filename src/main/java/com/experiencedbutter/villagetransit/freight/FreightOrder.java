@@ -370,6 +370,22 @@ public final class FreightOrder {
     }
 
     /**
+     * The accepting organization withdraws from an accepted (LOCKED) order: the order returns
+     * to OPEN so other organizations can accept it again.
+     */
+    public boolean reopenByAccepterCancel(long nowMillis) {
+        if (status != OrderStatus.LOCKED || seller == null || lockedOrganizationId == null) {
+            return false;
+        }
+        this.seller = null;
+        this.lockedOrganizationId = null;
+        this.weightSnapshotBasisPoints = Map.of();
+        this.shippedAtMillis = null;
+        this.status = OrderStatus.OPEN;
+        return true;
+    }
+
+    /**
      * Applies a real-item package to this order. Only requested items are consumed;
      * anything not requested or no longer needed is reported as excess. The order
      * settles only when every line is satisfied.

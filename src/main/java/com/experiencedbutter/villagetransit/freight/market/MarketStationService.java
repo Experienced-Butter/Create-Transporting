@@ -161,11 +161,32 @@ public final class MarketStationService {
                     if (order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED) {
                         yield "订单已取消";
                     }
+                    if (order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED) {
+                        wd.settleCancelledAcceptedOrder(order, true);
+                        order.cancel(System.currentTimeMillis());
+                        wd.markDirty();
+                        yield "已取消订单并按货物全部到达结算（货款给发货方、运费给承运方）: " + value;
+                    }
                     if (!order.cancel(System.currentTimeMillis())) {
                         yield "当前状态无法取消: " + order.status();
                     }
                     wd.markDirty();
                     yield "已取消订单: " + value;
+                }
+                case "order_cancel_accept" -> {
+                    var order = wd.state().order(value).orElse(null);
+                    if (order == null) yield "订单不存在: " + value;
+                    if (order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED
+                            || order.lockedOrganizationId().isEmpty()
+                            || !order.lockedOrganizationId().get().equals(be.organizationId())) {
+                        yield "只能取消本组织已经接下的订单";
+                    }
+                    wd.settleCancelledAcceptedOrder(order, false);
+                    if (!order.reopenByAccepterCancel(System.currentTimeMillis())) {
+                        yield "取消失败：订单状态已变化";
+                    }
+                    wd.markDirty();
+                    yield "已取消接单：赔偿货款给下单方、运费给承运方，订单回到市场等待接单: " + value;
                 }
                 case "refresh" -> "已刷新";
                 case "create_market" -> {
@@ -199,6 +220,14 @@ public final class MarketStationService {
                     }
                     if (itemId.isEmpty() || count <= 0 || address.isEmpty()) {
                         yield "请填写物品 ID、正数数量与配送地址";
+                    }
+                    var addressBinding = wd.state().addresses().findActive(address).orElse(null);
+                    if (addressBinding == null) {
+                        yield "配送地址无效：没有找到已绑定的收货箱地址 " + address + "（请填写 市场/后缀）";
+                    }
+                    if (!be.marketName().isBlank()
+                            && !addressBinding.market().equalsIgnoreCase(be.marketName().trim())) {
+                        yield "配送地址不属于当前市场: " + address;
                     }
                     var catalog = com.experiencedbutter.villagetransit.freight.village.FreightCatalog
                             .defaultCatalog(wd.settings());
@@ -245,12 +274,13 @@ public final class MarketStationService {
                                     java.util.List.of(com.experiencedbutter.villagetransit.freight.OrderLine.of(itemId, count)),
                                     java.util.Set.of(address), java.util.Set.of(be.marketId()),
                                     goodsTotal, freightFee, System.currentTimeMillis(), wd.settings());
-                    var receipt = wd.submitAction(player.getServer(),
-                            new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(buyer, order));
+                    if (!wd.state().putOrder(order)) {
+                        yield "订单创建失败：订单ID冲突";
+                    }
+                    wd.markDirty();
                     be.triggerFlameBurst();
                     yield "已创建订单: " + orderId + " 单价" + coinsText(unitPrice) + "铜币 总价" + coinsText(goodsTotal)
-                            + "铜币 运费" + coinsText(freightFee) + "铜币（" + packages + "包） (" + receipt.status()
-                            + ", cycle " + receipt.targetCycle() + ")";
+                            + "铜币 运费" + coinsText(freightFee) + "铜币（" + packages + "包）";
                 }
                 case "config_create" -> {
                     if (value.isBlank()) yield "请输入配置名称";
