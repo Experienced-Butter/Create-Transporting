@@ -31,7 +31,9 @@ public class JeiIntegration implements IModPlugin {
             @Override public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() { return MarketStationScreen.class; }
             @Override public int guiLeft() { return gui.guiLeft(); }
             @Override public int guiTop() { return gui.guiTop(); }
-            @Override public int guiXSize() { return gui.guiWidth(); }
+            // Report a narrower GUI so JEI reserves/shows its item list on the right
+            // side instead of hiding it when the panel is wide.
+            @Override public int guiXSize() { return Math.max(120, gui.guiWidth() - 64); }
             @Override public int guiYSize() { return gui.guiHeight(); }
             @Override public int screenWidth() { return gui.width; }
             @Override public int screenHeight() { return gui.height; }
@@ -42,7 +44,9 @@ public class JeiIntegration implements IModPlugin {
                     public <I> List<Target<I>> getTargetsTyped(MarketStationScreen gui,
                                                                ITypedIngredient<I> ingredient,
                                                                boolean doStart) {
-                        if (!gui.isOrderTab()) {
+                        boolean order = gui.isOrderTab();
+                        boolean configItem = gui.isEditingConfigItem();
+                        if (!order && !configItem) {
                             return List.of();
                         }
                         Optional<ItemStack> stackOpt = ingredient.getItemStack();
@@ -53,7 +57,7 @@ public class JeiIntegration implements IModPlugin {
                         return List.of(new Target<I>() {
                             @Override
                             public Rect2i getArea() {
-                                return gui.ghostSlotArea();
+                                return order ? gui.ghostSlotArea() : gui.configGhostSlotArea();
                             }
 
                             @Override

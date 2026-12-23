@@ -205,7 +205,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             String ownerId = lamp.village.dimension().location() + "@" + lamp.village.pos().toShortString();
             TradeEntityRef owner = TradeEntityRef.village(ownerId);
             AddressRegistry.Result result = wd.state().addresses().bind(market.name(), suffix, owner,
-                    AddressRegistry.Mode.VILLAGE, targetPos.toShortString(),
+                    AddressRegistry.Mode.VILLAGE, getBlockPos().toShortString(),
                     System.currentTimeMillis(), wd.settings());
             if (!result.accepted()) {
                 return result.reason();
@@ -213,7 +213,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             wd.state().syncMarketMembershipsFromAddresses();
             wd.markDirty();
             setAddress(market.name(), result.binding().suffix(), result.binding().fullAddress(), "VILLAGE",
-                    "VILLAGE", ownerId, targetPos.toShortString(), "ACTIVE", 0L);
+                    "VILLAGE", ownerId, getBlockPos().toShortString(), "ACTIVE", 0L);
             return "bound " + result.binding().fullAddress();
         }
         com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.warn(
@@ -277,7 +277,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             }
             TradeEntityRef owner = TradeEntityRef.organization(orgId);
             AddressRegistry.Result result = wd.state().addresses().bind(market.name(), suffix, owner,
-                    AddressRegistry.Mode.ORGANIZATION, targetPos.toShortString(),
+                    AddressRegistry.Mode.ORGANIZATION, getBlockPos().toShortString(),
                     System.currentTimeMillis(), wd.settings());
             if (!result.accepted()) {
                 return result.reason();
@@ -285,7 +285,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             wd.state().syncMarketMembershipsFromAddresses();
             wd.markDirty();
             setAddress(market.name(), result.binding().suffix(), result.binding().fullAddress(), "ORGANIZATION",
-                    "ORGANIZATION", orgId, targetPos.toShortString(), "ACTIVE", 0L);
+                    "ORGANIZATION", orgId, getBlockPos().toShortString(), "ACTIVE", 0L);
             return "bound " + result.binding().fullAddress();
         }
         com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.warn(

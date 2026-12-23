@@ -35,9 +35,26 @@ public final class MarketStationService {
         wd.state().organizations().values().forEach(o -> orgs.append(o.id()).append('|').append(o.name())
                 .append('|').append(isMember(o, player)).append('\n'));
         StringBuilder orders = new StringBuilder();
-        wd.state().orders().values().forEach(o -> orders.append(o.id()).append('|').append(o.status())
-                .append('|').append(o.seller().map(TradeEntityRef::id).orElse("<open>"))
-                .append('|').append(o.deliveryAddresses()).append('\n'));
+        String marketFilter = be.marketId();
+        wd.state().orders().values().forEach(o -> {
+            if (!marketFilter.isBlank() && !o.tenderMarkets().isEmpty()
+                    && !o.tenderMarkets().contains(marketFilter)) {
+                return;
+            }
+            String items = o.lines().stream().map(l -> l.itemId() + "x" + l.required())
+                    .reduce((a, b) -> a + "," + b).orElse("-");
+            String buyer = o.buyer().kind().name().toLowerCase(java.util.Locale.ROOT) + ":" + o.buyer().id();
+            String seller = o.seller().map(TradeEntityRef::id).orElse("<open>");
+            String address = o.deliveryAddresses().isEmpty() ? "-" : o.deliveryAddresses().iterator().next();
+            String boxPos = wd.state().addresses().findActive(address)
+                    .map(com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding::stationId)
+                    .orElse("-");
+            String orderMarkets = o.tenderMarkets().isEmpty() ? "-" : String.join(",", o.tenderMarkets());
+            orders.append(o.id()).append('|').append(o.status()).append('|').append(buyer)
+                    .append('|').append(seller).append('|').append(items).append('|')
+                    .append(o.goodsTotal()).append('|').append(o.freightFee()).append('|')
+                    .append(orderMarkets).append('|').append(address).append('|').append(boxPos).append('\n');
+        });
         StringBuilder configs = new StringBuilder();
         be.autoAcceptConfigs().forEach(c -> configs.append(c.uuid()).append('|').append(c.name()).append('|')
                 .append(c.itemId()).append('|').append(c.minUnitPrice()).append('|').append(c.enabled()).append('\n'));

@@ -73,8 +73,9 @@ public class MarketStationScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        this.left = (this.width - W) / 2;
-        this.top = (this.height - H) / 2;
+        // Left-align the panel, leaving the right side free for JEI's item list overlay.
+        this.left = 4;
+        this.top = Math.max(4, (this.height - H) / 2);
         searchBox = new EditBox(this.font, left + LIST_X, top + 24, LIST_W - 82, 14,
                 Component.translatable("gui.create_village_transit.market_station.search"));
         searchBox.setHint(Component.translatable("gui.create_village_transit.market_station.search_hint"));
@@ -105,7 +106,7 @@ public class MarketStationScreen extends Screen {
         manageOrgButton = addRenderableWidget(Button.builder(Component.literal("管理组织"), b ->
                         PacketDistributor.sendToServer(new OrgActionPayload("open", data.orgId(), "", false)))
                 .bounds(left + LIST_X + 148, top + 162, 94, 16).build());
-        configEditBox = new EditBox(this.font, left + LIST_X, top + 152, 150, 14, Component.literal("edit"));
+        configEditBox = new EditBox(this.font, left + LIST_X + 22, top + 152, 128, 14, Component.literal("edit"));
         addRenderableWidget(configEditBox);
         configConfirmButton = addRenderableWidget(Button.builder(Component.literal("确定"), b -> confirmEdit())
                 .bounds(left + LIST_X + 154, top + 151, 60, 16).build());
@@ -243,11 +244,26 @@ public class MarketStationScreen extends Screen {
     }
 
     public void acceptJeiStack(net.minecraft.world.item.ItemStack stack) {
-        if (stack == null || stack.isEmpty() || orderItemBox == null) return;
+        if (stack == null || stack.isEmpty()) return;
         var rl = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (isEditingConfigItem() && configEditBox != null) {
+            configEditBox.setValue(rl.toString());
+            configEditBox.setCursorPosition(configEditBox.getValue().length());
+            configEditBox.setHighlightPos(configEditBox.getValue().length());
+            return;
+        }
+        if (orderItemBox == null) return;
         orderItemBox.setValue(rl.toString());
         orderItemBox.setFocused(false);
         updateGhostItem();
+    }
+
+    public boolean isEditingConfigItem() {
+        return tab == 4 && !editingUuid.isBlank() && "config_item".equals(editingOp);
+    }
+
+    public net.minecraft.client.renderer.Rect2i configGhostSlotArea() {
+        return new net.minecraft.client.renderer.Rect2i(left + LIST_X, top + 150, 18, 18);
     }
 
     private List<String[]> rows() {
@@ -269,10 +285,15 @@ public class MarketStationScreen extends Screen {
                 if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;
                 out.add(new String[]{parts[0], label});
             } else if (tab == 0) {
-                // order line: id|status|seller|addresses
-                String label = parts[0] + "  [" + (parts.length > 1 ? parts[1] : "") + "]";
-                if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;
-                out.add(new String[]{parts[0], label});
+                // order line: id|status|buyer|seller|items|goodsCents|freightCents|markets|address|boxPos
+                if (parts.length < 10) continue;
+                String line1 = parts[0] + " [" + parts[1] + "]  " + formatCoins(Long.parseLong(parts[5]))
+                        + "+" + formatCoins(Long.parseLong(parts[6])) + "铜";
+                String line2 = "物品: " + parts[4];
+                String line3 = "市场: " + parts[7] + "  收货箱: " + parts[9];
+                String all = (line1 + " " + line2 + " " + line3).toLowerCase(Locale.ROOT);
+                if (!filter.isEmpty() && !all.contains(filter)) continue;
+                out.add(new String[]{parts[0], line1, line2, line3});
             } else {
                 String label = parts.length > 1 ? parts[1] + "  (" + parts[0] + ")" : parts[0];
                 if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;
@@ -352,6 +373,20 @@ public class MarketStationScreen extends Screen {
                 : tab == 0 ? "点击订单后使用下方按钮"
                 : "顶部搜索；点击行即选中绑定（只能绑定一个，重新点击其它行会替换）";
         g.drawString(this.font, hint, left + LIST_X, top + H - 12, 0xFF9A9A9A, false);
+        if (tab == 4 && !editingUuid.isBlank()) {
+            int sx = left + LIST_X, sy = top + 150;
+            g.fill(sx, sy, sx + 18, sy + 18, 0xFF48505B);
+            g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF14181E);
+            if ("config_item".equals(editingOp) && configEditBox != null) {
+                var st = stackFromId(configEditBox.getValue());
+                if (!st.isEmpty()) {
+                    g.renderItem(st, sx + 1, sy + 1);
+                    if (mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18) {
+                        configHoverStack = st;
+                    }
+                }
+            }
+        }
         super.render(g, mouseX, mouseY, partialTick);
         if (!configHoverStack.isEmpty()) {
             g.renderTooltip(this.font, configHoverStack, mouseX, mouseY);
@@ -360,6 +395,31 @@ public class MarketStationScreen extends Screen {
 
     private void drawRows(GuiGraphics g, int mouseX, int mouseY) {
         List<String[]> list = rows();
+        if (tab == 0) {
+            final int rowH = 36;
+            int visible = 3;
+            int maxScroll = Math.max(0, list.size() - visible);
+            if (scroll > maxScroll) scroll = maxScroll;
+            for (int i = 0; i < visible && scroll + i < list.size(); i++) {
+                String[] row = list.get(scroll + i);
+                int y = top + LIST_Y + i * rowH;
+                boolean hover = mouseX >= left + LIST_X && mouseX <= left + LIST_X + LIST_W
+                        && mouseY >= y && mouseY <= y + rowH - 1;
+                g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + rowH - 2,
+                        hover ? 0xFF3A4350 : ((scroll + i) % 2 == 0 ? 0xFF262D36 : 0xFF2B323C));
+                int bx = left + LIST_X + 3, by = y + 3;
+                if (row[0].equals(selectedRow)) {
+                    g.fill(bx, by, bx + 10, by + 10, 0xFF2FD27A);
+                } else {
+                    g.fill(bx, by, bx + 10, by + 10, 0xFF11151A);
+                    g.fill(bx + 1, by + 1, bx + 9, by + 9, 0xFF1E2228);
+                }
+                g.drawString(this.font, row[1], left + LIST_X + 18, y + 3, 0xFFE8E8E8, false);
+                g.drawString(this.font, row[2], left + LIST_X + 18, y + 14, 0xFFC9D4E0, false);
+                g.drawString(this.font, row[3], left + LIST_X + 18, y + 25, 0xFF9FB4C8, false);
+            }
+            return;
+        }
         int maxScroll = Math.max(0, list.size() - VISIBLE_ROWS);
         if (scroll > maxScroll) scroll = maxScroll;
         String current = currentBinding();
@@ -496,7 +556,16 @@ public class MarketStationScreen extends Screen {
                 return true;
             }
         }
-        if (button == 0 && ((tab == 0 && bound()) || tab == 1 || tab == 2)) {
+        if (button == 0 && tab == 0 && bound() && lx >= LIST_X && lx <= LIST_X + LIST_W
+                && ly >= LIST_Y && ly < LIST_Y + 3 * 36) {
+            int idx = scroll + (int) ((ly - LIST_Y) / 36);
+            List<String[]> list = rows();
+            if (idx >= 0 && idx < list.size()) {
+                selectedRow = list.get(idx)[0];
+                return true;
+            }
+        }
+        if (button == 0 && (tab == 1 || tab == 2)) {
             if (lx >= LIST_X && lx <= LIST_X + LIST_W && ly >= LIST_Y
                     && ly <= LIST_Y + VISIBLE_ROWS * ROW_H) {
                 int rowIdx = scroll + (int) ((ly - LIST_Y) / ROW_H);
@@ -520,7 +589,8 @@ public class MarketStationScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if ((tab == 0 && bound()) || tab == 1 || tab == 2 || tab == 4) {
-            int max = Math.max(0, rows().size() - VISIBLE_ROWS);
+            int visible = tab == 0 ? 3 : VISIBLE_ROWS;
+            int max = Math.max(0, rows().size() - visible);
             scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
             return true;
         }
