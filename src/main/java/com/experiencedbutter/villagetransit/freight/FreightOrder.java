@@ -107,6 +107,19 @@ public final class FreightOrder {
                 OrderStatus.OPEN, settings.orderMaxLines());
     }
 
+    /** Player organization posts an open purchase demand; another organization (or itself) locks it. */
+    public static FreightOrder organizationDemand(String id, TradeEntityRef buyerOrg, List<OrderLine> lines,
+                                                  Set<String> deliveryAddresses, Set<String> tenderMarkets,
+                                                  long goodsTotal, long freightFee, long createdAtMillis,
+                                                  FreightSettings settings) {
+        if (buyerOrg == null || !buyerOrg.isOrganization()) {
+            throw new IllegalArgumentException("buyer must be an organization");
+        }
+        return new FreightOrder(id, buyerOrg, null, lines, deliveryAddresses, tenderMarkets,
+                goodsTotal, freightFee, OrderPaymentMode.CASH_ON_DELIVERY, createdAtMillis,
+                OrderStatus.OPEN, settings.orderMaxLines());
+    }
+
     /** Player organization buys from a village: buyer prepays, shipment closes the order. */
     public static FreightOrder organizationPurchaseFromVillage(String id, TradeEntityRef buyerOrg,
                                                                TradeEntityRef sellerVillage, List<OrderLine> lines,

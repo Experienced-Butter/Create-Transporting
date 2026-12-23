@@ -129,10 +129,27 @@ public final class MarketStationService {
                     if (org == null || be.marketId().isBlank()) {
                         yield "请先绑定市场和组织";
                     }
-                    var receipt = wd.submitAction(player.getServer(), new AcceptOrderAction(value, org.id(), org.snapshotWeights()));
+                    var order = wd.state().order(value).orElse(null);
+                    if (order == null) {
+                        yield "订单不存在: " + value;
+                    }
+                    if (order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.OPEN
+                            || order.lockedOrganizationId().isPresent()) {
+                        yield "订单已被接取或不可接: " + order.status();
+                    }
+                    boolean locked;
+                    try {
+                        locked = order.lockOrganization(org.id(), org.snapshotWeights());
+                    } catch (IllegalArgumentException e) {
+                        yield "组织成员权重无效，无法接单";
+                    }
+                    if (!locked) {
+                        yield "接单失败：订单已被接取或状态已变化";
+                    }
+                    wd.markDirty();
                     be.triggerFlameBurst();
                     String extra = triggerStockKeeperOrder(level, pos, wd, value);
-                    yield "接单已入队: " + value + " (" + receipt.status() + ", cycle " + receipt.targetCycle() + ")"
+                    yield "已接单: " + value
                             + (extra.isBlank() ? "" : " | " + extra);
                 }
                 case "order_cancel" -> {
@@ -213,12 +230,21 @@ public final class MarketStationService {
                     long perPackageFee = Math.round(goodsTotal * 0.10D / packages);
                     long freightFee = perPackageFee * packages;
                     String orderId = "ord-" + Long.toString(System.currentTimeMillis(), 36);
-                    var buyer = TradeEntityRef.village(buyerVillage);
-                    var order = com.experiencedbutter.villagetransit.freight.FreightOrder.villageDemand(
-                            orderId, buyer,
-                            java.util.List.of(com.experiencedbutter.villagetransit.freight.OrderLine.of(itemId, count)),
-                            java.util.Set.of(address), java.util.Set.of(be.marketId()),
-                            goodsTotal, freightFee, System.currentTimeMillis(), wd.settings());
+                    var boundOrg = wd.state().organization(be.organizationId()).orElse(null);
+                    var buyer = boundOrg != null
+                            ? TradeEntityRef.organization(boundOrg.id())
+                            : TradeEntityRef.village(buyerVillage);
+                    var order = boundOrg != null
+                            ? com.experiencedbutter.villagetransit.freight.FreightOrder.organizationDemand(
+                                    orderId, buyer,
+                                    java.util.List.of(com.experiencedbutter.villagetransit.freight.OrderLine.of(itemId, count)),
+                                    java.util.Set.of(address), java.util.Set.of(be.marketId()),
+                                    goodsTotal, freightFee, System.currentTimeMillis(), wd.settings())
+                            : com.experiencedbutter.villagetransit.freight.FreightOrder.villageDemand(
+                                    orderId, buyer,
+                                    java.util.List.of(com.experiencedbutter.villagetransit.freight.OrderLine.of(itemId, count)),
+                                    java.util.Set.of(address), java.util.Set.of(be.marketId()),
+                                    goodsTotal, freightFee, System.currentTimeMillis(), wd.settings());
                     var receipt = wd.submitAction(player.getServer(),
                             new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(buyer, order));
                     be.triggerFlameBurst();
