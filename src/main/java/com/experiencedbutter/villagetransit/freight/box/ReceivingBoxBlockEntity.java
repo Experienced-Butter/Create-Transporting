@@ -187,6 +187,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             return rawMarket == null || rawMarket.isBlank() ? "market_required" : "market_not_found";
         }
         VillageTransitData data = VillageTransitData.get(level.getServer());
+        boolean matchedTargetLamp = false;
         for (var entry : data.lampEntries()) {
             LampRecord lamp = entry.getValue();
             boolean matches = targetType == 1
@@ -194,7 +195,11 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                     && lamp.trainStationPos.pos().equals(targetPos)
                     : lamp.hasConnector() && lamp.connectorPos.dimension().equals(level.dimension())
                     && lamp.connectorPos.pos().equals(targetPos);
-            if (!matches || !lamp.hasVillage()) {
+            if (!matches) {
+                continue;
+            }
+            matchedTargetLamp = true;
+            if (!lamp.hasVillage()) {
                 continue;
             }
             String ownerId = lamp.village.dimension().location() + "@" + lamp.village.pos().toShortString();
@@ -213,7 +218,12 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                     "VILLAGE", ownerId, targetPos.toShortString(), "ACTIVE", 0L);
             return "bound " + result.binding().fullAddress();
         }
-        return "target_not_linked_to_village_station";
+        com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.warn(
+                "[freight] receiving box bind failed: targetType={} target={} matchedTargetLamp={} lamps={}",
+                targetType, targetPos, matchedTargetLamp, data.lampEntries().size());
+        return matchedTargetLamp
+                ? "lamp_has_no_village_station: 站台灯第一行需要绑定村庄站点"
+                : "target_not_linked_to_lamp: 请先用站台灯第二行绑定这个站点/连接器";
     }
 
     /** Organization-mode binding: resolve the lamp -> organization trade station owner and bind the address. */
@@ -231,6 +241,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             return rawMarket == null || rawMarket.isBlank() ? "market_required" : "market_not_found";
         }
         VillageTransitData data = VillageTransitData.get(level.getServer());
+        boolean matchedTargetLamp = false;
         for (var entry : data.lampEntries()) {
             LampRecord lamp = entry.getValue();
             boolean matches = targetType == 1
@@ -238,7 +249,11 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                     && lamp.trainStationPos.pos().equals(targetPos)
                     : lamp.hasConnector() && lamp.connectorPos.dimension().equals(level.dimension())
                     && lamp.connectorPos.pos().equals(targetPos);
-            if (!matches || !lamp.hasTradeStation()) {
+            if (!matches) {
+                continue;
+            }
+            matchedTargetLamp = true;
+            if (!lamp.hasTradeStation()) {
                 continue;
             }
             var stationLevel = level.getServer().getLevel(lamp.tradeStationPos.dimension());
@@ -267,7 +282,12 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                     "ORGANIZATION", orgId, targetPos.toShortString(), "ACTIVE", 0L);
             return "bound " + result.binding().fullAddress();
         }
-        return "target_not_linked_to_organization_trade_station";
+        com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.warn(
+                "[freight] receiving box org bind failed: targetType={} target={} matchedTargetLamp={} lamps={}",
+                targetType, targetPos, matchedTargetLamp, data.lampEntries().size());
+        return matchedTargetLamp
+                ? "lamp_has_no_trade_station: 站台灯第一行需要绑定交易站"
+                : "target_not_linked_to_lamp: 请先用站台灯第二行绑定这个站点/连接器";
     }
 
     /** Renames the address suffix; the old address enters the AddressRegistry quarantine. */
