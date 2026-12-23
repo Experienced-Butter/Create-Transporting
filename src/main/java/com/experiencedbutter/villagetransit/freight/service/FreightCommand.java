@@ -428,12 +428,8 @@ public final class FreightCommand {
     }
 
     private static int leaveMarket(CommandSourceStack source, String marketId, String orgId) {
-        boolean ok = data(source).leaveMarketAsOrganization(marketId, orgId);
-        if (ok) {
-            source.sendSuccess(() -> Component.literal("left " + orgId + " from " + marketId), false);
-            return 1;
-        }
-        source.sendFailure(Component.literal("leave failed (unknown market/org or not a member)"));
+        source.sendFailure(Component.literal(
+                "市场成员资格由收货箱绑定决定：请解绑该组织在此市场的收货箱地址（旧地址进入24h隔离后自动退出）"));
         return 0;
     }
 
@@ -486,12 +482,8 @@ public final class FreightCommand {
     }
 
     private static int join(CommandSourceStack source, String marketId, String orgId) {
-        boolean ok = data(source).joinMarketAsOrganization(marketId, orgId);
-        if (ok) {
-            source.sendSuccess(() -> Component.literal("joined " + orgId + " to " + marketId), false);
-            return 1;
-        }
-        source.sendFailure(Component.literal("join failed (unknown market/org or already joined)"));
+        source.sendFailure(Component.literal(
+                "市场成员资格由收货箱绑定决定：请把绑定该组织的收货箱绑定到此市场"));
         return 0;
     }
 
@@ -527,12 +519,8 @@ public final class FreightCommand {
     }
 
     private static int joinVillage(CommandSourceStack source, String marketId, String villageId) {
-        boolean ok = data(source).joinMarketAsVillage(marketId, villageId.trim());
-        if (ok) {
-            source.sendSuccess(() -> Component.literal("joined village " + villageId.trim() + " to " + marketId), false);
-            return 1;
-        }
-        source.sendFailure(Component.literal("joinvillage failed (unknown market or already joined)"));
+        source.sendFailure(Component.literal(
+                "市场成员资格由收货箱绑定决定：请把绑定该村庄站点的收货箱绑定到此市场"));
         return 0;
     }
 
@@ -589,7 +577,8 @@ public final class FreightCommand {
             source.sendFailure(Component.literal("need a player near a receiving box"));
             return 0;
         }
-        String result = box.bindOrganizationAddress(player.serverLevel(), data(source), market, suffix);
+        String result = box.bindOrganizationAddress(player.serverLevel(), data(source), market, suffix,
+                player.getGameProfile().getName());
         if (result.startsWith("bound")) {
             source.sendSuccess(() -> Component.literal(result), false);
             return 1;

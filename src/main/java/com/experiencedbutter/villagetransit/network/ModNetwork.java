@@ -229,6 +229,7 @@ public final class ModNetwork {
             String mode = payload.mode() == null ? "" : payload.mode();
             String market = payload.market() == null ? "" : payload.market().trim();
             String suffix = payload.suffix() == null ? "" : payload.suffix().trim();
+            String actor = player.getGameProfile().getName();
             if ("OVERVIEW".equals(mode)) {
                 PacketDistributor.sendToPlayer(player,
                         new FreightOverviewPayload(com.experiencedbutter.villagetransit.freight.service.FreightOverviewText.build(wd)));
@@ -236,9 +237,9 @@ public final class ModNetwork {
             }
             String result = switch (mode) {
                 case "VILLAGE" -> box.bindVillageAddress(level, wd, market, suffix);
-                case "ORG" -> box.bindOrganizationAddress(level, wd, market, suffix);
+                case "ORG" -> box.bindOrganizationAddress(level, wd, market, suffix, actor);
                 case "RENAME" -> {
-                    yield smartSetOrRename(box, level, wd, market, suffix);
+                    yield smartSetOrRename(box, level, wd, market, suffix, actor);
                 }
                 case "UNBIND" -> box.unbindAddress(wd);
                 case "SELECT_MARKET" -> box.selectMarket(wd, market);
@@ -258,7 +259,7 @@ public final class ModNetwork {
     private static String smartSetOrRename(
             com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box,
             ServerLevel level, com.experiencedbutter.villagetransit.freight.service.FreightWorldData wd,
-            String market, String suffix) {
+            String market, String suffix, String actor) {
         if (box.hasAddress()) {
             String renamed = box.renameAddress(wd, suffix);
             if (!"quarantine_expired_rebind".equals(renamed)) {
@@ -278,7 +279,7 @@ public final class ModNetwork {
         if (villageLampMatched) {
             return describeBindFailure("village", village);
         }
-        String org = box.bindOrganizationAddress(level, wd, market, suffix);
+        String org = box.bindOrganizationAddress(level, wd, market, suffix, actor);
         if (org.startsWith("bound ")) {
             return org;
         }
@@ -298,6 +299,9 @@ public final class ModNetwork {
     }
 
     private static String describeBindFailure(String side, String code) {
+        if ("not_organization_member".equals(code)) {
+            return "not_organization_member: 你必须是该组织成员才能绑定组织收货箱";
+        }
         if (code.startsWith("village_not_in_market:")) {
             String villageId = code.substring("village_not_in_market:".length());
             return "村庄站点尚未加入该市场（村庄ID=" + villageId
@@ -362,10 +366,8 @@ public final class ModNetwork {
                         var r = wd.createOrganization(a, b, actor);
                         yield r.success() ? "created organization " + a : "organization create failed: " + r.reason();
                     }
-                    case "join" -> wd.joinMarketAsOrganization(a, b)
-                            ? "joined " + b + " to " + a : "join failed";
-                    case "leave" -> wd.leaveMarketAsOrganization(a, b)
-                            ? "left " + b + " from " + a : "leave failed";
+                    case "join" -> "市场成员资格由收货箱绑定决定：请绑定组织在该市场的收货箱";
+                    case "leave" -> "市场成员资格由收货箱绑定决定：请解绑该市场的收货箱地址";
                     case "order_accept" -> {
                         var org = wd.state().organization(b).orElse(null);
                         if (org == null) {

@@ -221,6 +221,55 @@ public final class FreightState {
         return market.leaveVillage(villageId.trim());
     }
 
+    /**
+     * Rebuilds every market's village/organization membership from the address registry:
+     * only receiving-box addresses in ACTIVE or SUSPENDED state count. QUARANTINE / removed
+     * addresses (and legacy command-only memberships) do not.
+     */
+    public int syncMarketMembershipsFromAddresses() {
+        Map<String, LinkedHashSet<String>> orgsByMarket = new LinkedHashMap<>();
+        Map<String, LinkedHashSet<String>> villagesByMarket = new LinkedHashMap<>();
+        Map<String, String> marketIdByKey = new LinkedHashMap<>();
+        for (Market m : markets.values()) {
+            marketIdByKey.put(m.id(), m.id());
+            marketIdByKey.put(m.normalizedName(), m.id());
+        }
+        for (AddressRegistry.Binding b : addresses.snapshot()) {
+            if (b.state() != AddressRegistry.State.ACTIVE && b.state() != AddressRegistry.State.SUSPENDED) {
+                continue;
+            }
+            String marketId = marketIdByKey.get(b.market());
+            if (marketId == null) {
+                continue;
+            }
+            com.experiencedbutter.villagetransit.freight.TradeEntityRef owner = b.owner();
+            if (b.mode() == AddressRegistry.Mode.VILLAGE && owner.isVillage()) {
+                villagesByMarket.computeIfAbsent(marketId, k -> new LinkedHashSet<>()).add(owner.id());
+            } else if (b.mode() == AddressRegistry.Mode.ORGANIZATION && owner.isOrganization()) {
+                orgsByMarket.computeIfAbsent(marketId, k -> new LinkedHashSet<>()).add(owner.id());
+            }
+        }
+        int changed = 0;
+        for (Market market : markets.values()) {
+            LinkedHashSet<String> desiredOrgs = orgsByMarket.getOrDefault(market.id(), new LinkedHashSet<>());
+            for (String existing : new java.util.ArrayList<>(market.memberOrganizationIds())) {
+                if (!desiredOrgs.contains(existing) && market.leaveOrganization(existing)) changed++;
+            }
+            for (String orgId : desiredOrgs) {
+                TradeOrganization org = organizations.get(orgId);
+                if (org != null && !org.isDissolved() && market.joinOrganization(orgId)) changed++;
+            }
+            LinkedHashSet<String> desiredVillages = villagesByMarket.getOrDefault(market.id(), new LinkedHashSet<>());
+            for (String existing : new java.util.ArrayList<>(market.joinedVillageIds())) {
+                if (!desiredVillages.contains(existing) && market.leaveVillage(existing)) changed++;
+            }
+            for (String villageId : desiredVillages) {
+                if (market.joinVillage(villageId)) changed++;
+            }
+        }
+        return changed;
+    }
+
     /** Market ids the organization belongs to, in market insertion order. */
     public Set<String> marketsOfOrganization(String organizationId) {
         if (organizationId == null || organizationId.isBlank()) {

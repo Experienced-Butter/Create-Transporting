@@ -40,8 +40,6 @@ public class FreightOverviewScreen extends Screen {
                 {"market_create", "market_create"},
                 {"market_delete", "market_delete"},
                 {"org_create", "org_create"},
-                {"join", "join"},
-                {"leave", "leave"},
                 {"refresh", "refresh"},
                 {"order_accept", "order_accept"},
                 {"order_cancel", "order_cancel"},

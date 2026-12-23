@@ -823,6 +823,8 @@ public final class FreightWorldData extends SavedData {
             }
         }
         data.restorePendingActions(tag.getList("PendingActions", net.minecraft.nbt.Tag.TAG_COMPOUND));
+        // Market membership is derived from receiving-box address bindings (ACTIVE/SUSPENDED).
+        data.state.syncMarketMembershipsFromAddresses();
         return data;
     }
 

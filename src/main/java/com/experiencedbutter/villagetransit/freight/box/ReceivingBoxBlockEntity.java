@@ -204,15 +204,13 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             }
             String ownerId = lamp.village.dimension().location() + "@" + lamp.village.pos().toShortString();
             TradeEntityRef owner = TradeEntityRef.village(ownerId);
-            if (!market.joinedVillageIds().contains(ownerId)) {
-                return "village_not_in_market:" + ownerId;
-            }
             AddressRegistry.Result result = wd.state().addresses().bind(market.name(), suffix, owner,
                     AddressRegistry.Mode.VILLAGE, targetPos.toShortString(),
                     System.currentTimeMillis(), wd.settings());
             if (!result.accepted()) {
                 return result.reason();
             }
+            wd.state().syncMarketMembershipsFromAddresses();
             wd.markDirty();
             setAddress(market.name(), result.binding().suffix(), result.binding().fullAddress(), "VILLAGE",
                     "VILLAGE", ownerId, targetPos.toShortString(), "ACTIVE", 0L);
@@ -228,6 +226,11 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
 
     /** Organization-mode binding: resolve the lamp -> organization trade station owner and bind the address. */
     public String bindOrganizationAddress(ServerLevel level, FreightWorldData wd, String rawMarket, String suffix) {
+        return bindOrganizationAddress(level, wd, rawMarket, suffix, null);
+    }
+
+    public String bindOrganizationAddress(ServerLevel level, FreightWorldData wd, String rawMarket,
+                                          String suffix, String actor) {
         if (level == null || wd == null || targetType == 0 || targetPos.equals(BlockPos.ZERO)) {
             return "target_not_selected";
         }
@@ -264,11 +267,13 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                 return "trade_station_not_bound_to_organization";
             }
             String orgId = station.organizationId();
-            if (wd.state().organization(orgId).isEmpty()) {
+            var organization = wd.state().organization(orgId).orElse(null);
+            if (organization == null) {
                 return "organization_not_found";
             }
-            if (!market.memberOrganizationIds().contains(orgId)) {
-                return "organization_not_in_market:" + orgId;
+            if (actor != null && !actor.isBlank()
+                    && !organization.leaderId().equals(actor) && !organization.members().contains(actor)) {
+                return "not_organization_member";
             }
             TradeEntityRef owner = TradeEntityRef.organization(orgId);
             AddressRegistry.Result result = wd.state().addresses().bind(market.name(), suffix, owner,
@@ -277,6 +282,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             if (!result.accepted()) {
                 return result.reason();
             }
+            wd.state().syncMarketMembershipsFromAddresses();
             wd.markDirty();
             setAddress(market.name(), result.binding().suffix(), result.binding().fullAddress(), "ORGANIZATION",
                     "ORGANIZATION", orgId, targetPos.toShortString(), "ACTIVE", 0L);
@@ -329,6 +335,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (!result.accepted()) {
             return result.reason();
         }
+        wd.state().syncMarketMembershipsFromAddresses();
         wd.markDirty();
         setAddress(marketName, result.binding().suffix(), result.binding().fullAddress(), mode,
                 ownerKind, ownerId, stationId, "ACTIVE", 0L);
@@ -373,6 +380,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (!result.accepted()) {
             return result.reason();
         }
+        wd.state().syncMarketMembershipsFromAddresses();
         wd.markDirty();
         long until = result.binding() == null ? 0L : result.binding().quarantineUntilMillis();
         this.quarantineUntilMillis = until;
