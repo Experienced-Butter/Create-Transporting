@@ -222,6 +222,14 @@ public final class MarketStationService {
                         yield "请填写物品 ID、正数数量与配送地址";
                     }
                     var addressBinding = wd.state().addresses().findActive(address).orElse(null);
+                    if (addressBinding == null && !be.marketName().isBlank()) {
+                        // Allow typing just the suffix when the station is already bound to a market.
+                        addressBinding = wd.state().addresses().findActive(be.marketName().trim() + "/" + address)
+                                .orElse(null);
+                        if (addressBinding != null) {
+                            address = addressBinding.fullAddress();
+                        }
+                    }
                     if (addressBinding == null) {
                         yield "配送地址无效：没有找到已绑定的收货箱地址 " + address + "（请填写 市场/后缀）";
                     }

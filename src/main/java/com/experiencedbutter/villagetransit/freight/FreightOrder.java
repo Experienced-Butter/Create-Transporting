@@ -225,9 +225,8 @@ public final class FreightOrder {
         }
         Map<String, Integer> weights = weightSnapshotBasisPoints == null ? Map.of() : weightSnapshotBasisPoints;
         if (seller == null) {
-            if (!buyer.isVillage()) {
-                throw new IllegalArgumentException("only a village demand may have no seller");
-            }
+            // Both village demands and player-organization demands may wait for an acceptor (OPEN),
+            // or be closed before anyone accepts them (CANCELLED / EXPIRED).
             if (status == OrderStatus.LOCKED || status == OrderStatus.PARTIAL || status == OrderStatus.COMPLETED) {
                 throw new IllegalArgumentException("order without a seller cannot be " + status);
             }
