@@ -180,7 +180,7 @@
   "gui.create_village_transit.receiving_box.suffix_hint": "地址后缀",
   "gui.create_village_transit.receiving_box.bind_village": "村庄",
   "gui.create_village_transit.receiving_box.bind_org": "组织",
-  "gui.create_village_transit.receiving_box.rename": "改名",
+  "gui.create_village_transit.receiving_box.rename": "设置/改名",
   "gui.create_village_transit.receiving_box.unbind": "解绑",
   "gui.create_village_transit.receiving_box.overview": "总览",
   "gui.create_village_transit.receiving_box.tab_address": "绑定",

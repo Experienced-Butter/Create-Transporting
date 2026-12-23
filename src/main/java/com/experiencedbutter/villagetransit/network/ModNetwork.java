@@ -237,7 +237,34 @@ public final class ModNetwork {
             String result = switch (mode) {
                 case "VILLAGE" -> box.bindVillageAddress(level, wd, market, suffix);
                 case "ORG" -> box.bindOrganizationAddress(level, wd, market, suffix);
-                case "RENAME" -> box.renameAddress(wd, suffix);
+                case "RENAME" -> {
+                    if (!box.hasAddress()) {
+                        // Unbound box: "Set/Rename" first creates the address using the selected
+                        // market + suffix, choosing village/org mode from the bound target/lamp.
+                        String village = box.bindVillageAddress(level, wd, market, suffix);
+                        if (village.startsWith("bound ")) {
+                            yield village;
+                        }
+                        String org = box.bindOrganizationAddress(level, wd, market, suffix);
+                        if (org.startsWith("bound ")) {
+                            yield org;
+                        }
+                        yield "village: " + village + " / org: " + org;
+                    }
+                    String renamed = box.renameAddress(wd, suffix);
+                    if ("quarantine_expired_rebind".equals(renamed)) {
+                        String village = box.bindVillageAddress(level, wd, market, suffix);
+                        if (village.startsWith("bound ")) {
+                            yield village;
+                        }
+                        String org = box.bindOrganizationAddress(level, wd, market, suffix);
+                        if (org.startsWith("bound ")) {
+                            yield org;
+                        }
+                        yield "village: " + village + " / org: " + org;
+                    }
+                    yield renamed;
+                }
                 case "UNBIND" -> box.unbindAddress(wd);
                 case "SELECT_MARKET" -> box.selectMarket(wd, market);
                 default -> "unknown_action";

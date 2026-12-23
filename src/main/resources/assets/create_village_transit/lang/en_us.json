@@ -180,7 +180,7 @@
   "gui.create_village_transit.receiving_box.suffix_hint": "Address suffix",
   "gui.create_village_transit.receiving_box.bind_village": "Village",
   "gui.create_village_transit.receiving_box.bind_org": "Org",
-  "gui.create_village_transit.receiving_box.rename": "Rename",
+  "gui.create_village_transit.receiving_box.rename": "Set/Rename",
   "gui.create_village_transit.receiving_box.unbind": "Unbind",
   "gui.create_village_transit.receiving_box.overview": "Board",
   "gui.create_village_transit.receiving_box.tab_address": "Bind",
