@@ -37,6 +37,9 @@ public final class MarketStationService {
         StringBuilder orders = new StringBuilder();
         String marketFilter = be.marketId();
         wd.state().orders().values().forEach(o -> {
+            if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED) {
+                return;
+            }
             if (!marketFilter.isBlank() && !o.tenderMarkets().isEmpty()
                     && !o.tenderMarkets().contains(marketFilter)) {
                 return;
@@ -49,7 +52,15 @@ public final class MarketStationService {
             String boxPos = wd.state().addresses().findActive(address)
                     .map(com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding::stationId)
                     .orElse("-");
-            String orderMarkets = o.tenderMarkets().isEmpty() ? "-" : String.join(",", o.tenderMarkets());
+            StringBuilder orderMarkets = new StringBuilder();
+            for (String marketId : o.tenderMarkets()) {
+                if (orderMarkets.length() > 0) orderMarkets.append(',');
+                orderMarkets.append(wd.state().market(marketId)
+                        .map(com.experiencedbutter.villagetransit.freight.state.Market::name).orElse(marketId));
+            }
+            if (orderMarkets.length() == 0) {
+                orderMarkets.append(be.marketName().isBlank() ? "-" : be.marketName());
+            }
             orders.append(o.id()).append('|').append(o.status()).append('|').append(buyer)
                     .append('|').append(seller).append('|').append(items).append('|')
                     .append(o.goodsTotal()).append('|').append(o.freightFee()).append('|')
@@ -125,9 +136,19 @@ public final class MarketStationService {
                             + (extra.isBlank() ? "" : " | " + extra);
                 }
                 case "order_cancel" -> {
-                    var receipt = wd.submitAction(player.getServer(), new CancelOrderAction(value,
-                            TradeEntityRef.organization(be.organizationId().isBlank() ? actor : be.organizationId()), actor));
-                    yield "取消已入队: " + value + " (" + receipt.status() + ")";
+                    var order = wd.state().order(value).orElse(null);
+                    if (order == null) yield "订单不存在: " + value;
+                    if (!order.buyer().isOrganization() || !order.buyer().id().equals(be.organizationId())) {
+                        yield "只有本组织下发的订单可以取消";
+                    }
+                    if (order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED) {
+                        yield "订单已取消";
+                    }
+                    if (!order.cancel(System.currentTimeMillis())) {
+                        yield "当前状态无法取消: " + order.status();
+                    }
+                    wd.markDirty();
+                    yield "已取消订单: " + value;
                 }
                 case "refresh" -> "已刷新";
                 case "create_market" -> {

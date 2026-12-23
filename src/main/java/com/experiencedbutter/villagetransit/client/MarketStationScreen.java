@@ -55,6 +55,7 @@ public class MarketStationScreen extends Screen {
     private String editingUuid = "";
     private String editingOp = "";
     private net.minecraft.world.item.ItemStack configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
+    private net.minecraft.world.item.ItemStack tradeHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
     private int left, top;
 
     public MarketStationScreen(MarketStationDataPayload data) {
@@ -68,6 +69,29 @@ public class MarketStationScreen extends Screen {
 
     public void update(MarketStationDataPayload newData) {
         this.data = newData;
+        if (tab == 0 && !selectedRow.isBlank() && selectedOrderRow() == null) {
+            selectedRow = "";
+        }
+        updateButtonStates();
+    }
+
+    private String[] selectedOrderRow() {
+        if (tab != 0 || selectedRow.isBlank()) return null;
+        for (String[] row : rows()) {
+            if (row.length >= 7 && row[0].equals(selectedRow)) return row;
+        }
+        return null;
+    }
+
+    private void updateButtonStates() {
+        if (acceptButton == null || cancelButton == null) return;
+        String[] row = selectedOrderRow();
+        boolean open = row != null && "OPEN".equals(row[1]);
+        acceptButton.active = tab == 0 && bound() && open;
+        boolean ownOrgOrder = row != null && row[2].equals("organization:" + data.orgId())
+                && !data.orgId().isBlank();
+        boolean editable = row != null && !"COMPLETED".equals(row[1]) && !"CANCELLED".equals(row[1]);
+        cancelButton.active = tab == 0 && bound() && ownOrgOrder && editable;
     }
 
     @Override
@@ -132,6 +156,7 @@ public class MarketStationScreen extends Screen {
         this.scroll = 0;
         this.selectedRow = "";
         updateVisibility();
+        updateButtonStates();
     }
 
     private void updateVisibility() {
@@ -163,6 +188,7 @@ public class MarketStationScreen extends Screen {
             orderPriceBox.setVisible(orderTab);
             publishOrderButton.visible = orderTab;
         }
+        updateButtonStates();
     }
 
     private boolean bound() {
@@ -287,13 +313,13 @@ public class MarketStationScreen extends Screen {
             } else if (tab == 0) {
                 // order line: id|status|buyer|seller|items|goodsCents|freightCents|markets|address|boxPos
                 if (parts.length < 10) continue;
-                String line1 = parts[0] + " [" + parts[1] + "]  " + formatCoins(Long.parseLong(parts[5]))
+                String line1 = parts[0] + " [" + parts[1] + "]  货款" + formatCoins(Long.parseLong(parts[5]))
                         + "+" + formatCoins(Long.parseLong(parts[6])) + "铜";
                 String line2 = "物品: " + parts[4];
                 String line3 = "市场: " + parts[7] + "  收货箱: " + parts[9];
                 String all = (line1 + " " + line2 + " " + line3).toLowerCase(Locale.ROOT);
                 if (!filter.isEmpty() && !all.contains(filter)) continue;
-                out.add(new String[]{parts[0], line1, line2, line3});
+                out.add(new String[]{parts[0], parts[1], parts[2], parts[4], line1, line2, line3});
             } else {
                 String label = parts.length > 1 ? parts[1] + "  (" + parts[0] + ")" : parts[0];
                 if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;
@@ -310,6 +336,7 @@ public class MarketStationScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
+        tradeHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
         // Panel
         g.fill(left, top, left + W, top + H, 0xFF1E2228);
         g.fill(left, top, left + W, top + 18, 0xFF2B3038);
@@ -391,13 +418,16 @@ public class MarketStationScreen extends Screen {
         if (!configHoverStack.isEmpty()) {
             g.renderTooltip(this.font, configHoverStack, mouseX, mouseY);
         }
+        if (!tradeHoverStack.isEmpty()) {
+            g.renderTooltip(this.font, tradeHoverStack, mouseX, mouseY);
+        }
     }
 
     private void drawRows(GuiGraphics g, int mouseX, int mouseY) {
         List<String[]> list = rows();
         if (tab == 0) {
-            final int rowH = 36;
-            int visible = 3;
+            final int rowH = 56;
+            int visible = 2;
             int maxScroll = Math.max(0, list.size() - visible);
             if (scroll > maxScroll) scroll = maxScroll;
             for (int i = 0; i < visible && scroll + i < list.size(); i++) {
@@ -408,15 +438,37 @@ public class MarketStationScreen extends Screen {
                 g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + rowH - 2,
                         hover ? 0xFF3A4350 : ((scroll + i) % 2 == 0 ? 0xFF262D36 : 0xFF2B323C));
                 int bx = left + LIST_X + 3, by = y + 3;
-                if (row[0].equals(selectedRow)) {
+                boolean accepted = !"OPEN".equals(row[1]) && !"CANCELLED".equals(row[1]);
+                if (accepted) {
+                    // Accepted / locked orders use a blue marker.
+                    g.fill(bx, by, bx + 10, by + 10, 0xFF3B82F6);
+                } else if (row[0].equals(selectedRow)) {
                     g.fill(bx, by, bx + 10, by + 10, 0xFF2FD27A);
                 } else {
                     g.fill(bx, by, bx + 10, by + 10, 0xFF11151A);
                     g.fill(bx + 1, by + 1, bx + 9, by + 9, 0xFF1E2228);
                 }
-                g.drawString(this.font, row[1], left + LIST_X + 18, y + 3, 0xFFE8E8E8, false);
-                g.drawString(this.font, row[2], left + LIST_X + 18, y + 14, 0xFFC9D4E0, false);
-                g.drawString(this.font, row[3], left + LIST_X + 18, y + 25, 0xFF9FB4C8, false);
+                // Read-only item slots for the required items (same item display as the order page).
+                int sx = left + LIST_X + 18, sy = y + 3;
+                String[] tokens = row[3].split(",");
+                for (int k = 0; k < tokens.length && k < 7; k++) {
+                    String token = tokens[k].trim();
+                    int ix = token.lastIndexOf('x');
+                    if (ix <= 0) continue;
+                    var st = stackFromId(token.substring(0, ix));
+                    int px = sx + k * 20;
+                    g.fill(px, sy, px + 18, sy + 18, 0xFF48505B);
+                    g.fill(px + 1, sy + 1, px + 17, sy + 17, 0xFF14181E);
+                    if (!st.isEmpty()) {
+                        g.renderItem(st, px + 1, sy + 1);
+                        if (mouseX >= px && mouseX < px + 18 && mouseY >= sy && mouseY < sy + 18) {
+                            tradeHoverStack = st;
+                        }
+                    }
+                }
+                g.drawString(this.font, row[4], left + LIST_X + 18, y + 25, 0xFFE8E8E8, false);
+                g.drawString(this.font, row[5], left + LIST_X + 18, y + 35, 0xFFC9D4E0, false);
+                g.drawString(this.font, row[6], left + LIST_X + 18, y + 45, 0xFF9FB4C8, false);
             }
             return;
         }
@@ -557,11 +609,12 @@ public class MarketStationScreen extends Screen {
             }
         }
         if (button == 0 && tab == 0 && bound() && lx >= LIST_X && lx <= LIST_X + LIST_W
-                && ly >= LIST_Y && ly < LIST_Y + 3 * 36) {
-            int idx = scroll + (int) ((ly - LIST_Y) / 36);
+                && ly >= LIST_Y && ly < LIST_Y + 2 * 56) {
+            int idx = scroll + (int) ((ly - LIST_Y) / 56);
             List<String[]> list = rows();
             if (idx >= 0 && idx < list.size()) {
                 selectedRow = list.get(idx)[0];
+                updateButtonStates();
                 return true;
             }
         }
@@ -589,7 +642,7 @@ public class MarketStationScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if ((tab == 0 && bound()) || tab == 1 || tab == 2 || tab == 4) {
-            int visible = tab == 0 ? 3 : VISIBLE_ROWS;
+            int visible = tab == 0 ? 2 : VISIBLE_ROWS;
             int max = Math.max(0, rows().size() - visible);
             scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
             return true;

@@ -17,6 +17,9 @@ import java.util.Optional;
 @JeiPlugin
 public class JeiIntegration implements IModPlugin {
 
+    private static final java.util.concurrent.atomic.AtomicBoolean PROPS_LOGGED =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
     private static final ResourceLocation UID =
             ResourceLocation.fromNamespaceAndPath("create_village_transit", "jei_plugin");
 
@@ -27,16 +30,25 @@ public class JeiIntegration implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                "[jei] registering MarketStationScreen gui + ghost handlers");
         registration.addGuiScreenHandler(MarketStationScreen.class, gui -> new IGuiProperties() {
             @Override public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() { return MarketStationScreen.class; }
-            @Override public int guiLeft() { return gui.guiLeft(); }
-            @Override public int guiTop() { return gui.guiTop(); }
-            // Report a narrower GUI so JEI reserves/shows its item list on the right
-            // side instead of hiding it when the panel is wide.
-            @Override public int guiXSize() { return Math.max(120, gui.guiWidth() - 64); }
+            // JEI can query this during screen opening before MarketStationScreen.init() fills
+            // its width/height/left/top fields; derive everything from the live window instead.
+            @Override public int guiLeft() { return 4; }
+            @Override public int guiTop() {
+                return Math.max(4, (net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight()
+                        - gui.guiHeight()) / 2);
+            }
+            @Override public int guiXSize() { return gui.guiWidth(); }
             @Override public int guiYSize() { return gui.guiHeight(); }
-            @Override public int screenWidth() { return gui.width; }
-            @Override public int screenHeight() { return gui.height; }
+            @Override public int screenWidth() {
+                return net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth();
+            }
+            @Override public int screenHeight() {
+                return net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight();
+            }
         });
         registration.addGhostIngredientHandler(MarketStationScreen.class,
                 new IGhostIngredientHandler<MarketStationScreen>() {
