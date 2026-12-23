@@ -238,32 +238,7 @@ public final class ModNetwork {
                 case "VILLAGE" -> box.bindVillageAddress(level, wd, market, suffix);
                 case "ORG" -> box.bindOrganizationAddress(level, wd, market, suffix);
                 case "RENAME" -> {
-                    if (!box.hasAddress()) {
-                        // Unbound box: "Set/Rename" first creates the address using the selected
-                        // market + suffix, choosing village/org mode from the bound target/lamp.
-                        String village = box.bindVillageAddress(level, wd, market, suffix);
-                        if (village.startsWith("bound ")) {
-                            yield village;
-                        }
-                        String org = box.bindOrganizationAddress(level, wd, market, suffix);
-                        if (org.startsWith("bound ")) {
-                            yield org;
-                        }
-                        yield "village: " + village + " / org: " + org;
-                    }
-                    String renamed = box.renameAddress(wd, suffix);
-                    if ("quarantine_expired_rebind".equals(renamed)) {
-                        String village = box.bindVillageAddress(level, wd, market, suffix);
-                        if (village.startsWith("bound ")) {
-                            yield village;
-                        }
-                        String org = box.bindOrganizationAddress(level, wd, market, suffix);
-                        if (org.startsWith("bound ")) {
-                            yield org;
-                        }
-                        yield "village: " + village + " / org: " + org;
-                    }
-                    yield renamed;
+                    yield smartSetOrRename(box, level, wd, market, suffix);
                 }
                 case "UNBIND" -> box.unbindAddress(wd);
                 case "SELECT_MARKET" -> box.selectMarket(wd, market);
@@ -272,6 +247,67 @@ public final class ModNetwork {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("收货箱：" + result), false);
             com.experiencedbutter.villagetransit.freight.box.ReceivingBoxService.sendData(player, level, pos);
         });
+    }
+
+    /**
+     * "Set/Rename" for a receiving box: rename when already active, otherwise bind using the
+     * selected market+suffix. If the target lamp has a village station bound, village-mode is
+     * authoritative (never fall through to an unrelated "lamp needs trade station" error), and
+     * vice versa for a bound trade station.
+     */
+    private static String smartSetOrRename(
+            com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box,
+            ServerLevel level, com.experiencedbutter.villagetransit.freight.service.FreightWorldData wd,
+            String market, String suffix) {
+        if (box.hasAddress()) {
+            String renamed = box.renameAddress(wd, suffix);
+            if (!"quarantine_expired_rebind".equals(renamed)) {
+                return renamed;
+            }
+        }
+        String village = box.bindVillageAddress(level, wd, market, suffix);
+        if (village.startsWith("bound ")) {
+            return village;
+        }
+        if (village.equals("market_required") || village.equals("market_not_found")) {
+            return village;
+        }
+        boolean villageLampMatched = !village.equals("target_not_linked_to_lamp")
+                && !village.startsWith("lamp_has_no_village_station")
+                && !village.equals("target_not_selected");
+        if (villageLampMatched) {
+            return describeBindFailure("village", village);
+        }
+        String org = box.bindOrganizationAddress(level, wd, market, suffix);
+        if (org.startsWith("bound ")) {
+            return org;
+        }
+        boolean orgLampMatched = !org.equals("target_not_linked_to_lamp")
+                && !org.startsWith("lamp_has_no_trade_station")
+                && !org.equals("target_not_selected");
+        if (orgLampMatched) {
+            return describeBindFailure("organization", org);
+        }
+        if (village.equals("target_not_selected") || org.equals("target_not_selected")) {
+            return "target_not_selected";
+        }
+        if (village.equals("target_not_linked_to_lamp") && org.equals("target_not_linked_to_lamp")) {
+            return village;
+        }
+        return "站台灯第一行需要绑定村庄站点或交易站";
+    }
+
+    private static String describeBindFailure(String side, String code) {
+        if (code.startsWith("village_not_in_market:")) {
+            String villageId = code.substring("village_not_in_market:".length());
+            return "村庄站点尚未加入该市场（村庄ID=" + villageId
+                    + "），请先执行 /cvtransit freight market joinvillage <市场> <村庄ID>";
+        }
+        if (code.startsWith("organization_not_in_market:")) {
+            String orgId = code.substring("organization_not_in_market:".length());
+            return "组织尚未加入该市场（组织ID=" + orgId + "），请先在交易站市场页加入市场";
+        }
+        return code;
     }
 
     private static void handleReceivingBoxData(ReceivingBoxDataPayload payload, IPayloadContext context) {
