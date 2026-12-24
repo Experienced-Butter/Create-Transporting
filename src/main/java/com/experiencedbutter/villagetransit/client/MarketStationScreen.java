@@ -42,6 +42,7 @@ public class MarketStationScreen extends Screen {
     private Button acceptButton;
     private Button cancelButton;
     private Button cancelAcceptButton;
+    private Button reissueButton;
     private Button createButton;
     private Button manageOrgButton;
     private EditBox orderItemBox;
@@ -85,7 +86,8 @@ public class MarketStationScreen extends Screen {
     }
 
     private void updateButtonStates() {
-        if (acceptButton == null || cancelButton == null || cancelAcceptButton == null) return;
+        if (acceptButton == null || cancelButton == null || cancelAcceptButton == null
+                || reissueButton == null) return;
         String[] row = selectedOrderRow();
         boolean open = row != null && "OPEN".equals(row[1]);
         acceptButton.active = tab == 0 && bound() && open;
@@ -94,9 +96,10 @@ public class MarketStationScreen extends Screen {
         boolean editable = row != null && !"COMPLETED".equals(row[1]) && !"CANCELLED".equals(row[1]);
         cancelButton.active = tab == 0 && bound() && ownOrgOrder && editable;
         boolean acceptedByUs = row != null && row.length >= 8
-                && row[7].equals("organization:" + data.orgId()) && !data.orgId().isBlank()
-                && "LOCKED".equals(row[1]);
+                && row[7].equals(data.orgId()) && !data.orgId().isBlank()
+                && ("LOCKED".equals(row[1]) || "PARTIAL".equals(row[1]));
         cancelAcceptButton.active = tab == 0 && bound() && acceptedByUs;
+        reissueButton.active = tab == 0 && bound() && acceptedByUs;
     }
 
     @Override
@@ -143,12 +146,14 @@ public class MarketStationScreen extends Screen {
         configConfirmButton.visible = false;
         acceptButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.accept"), b -> orderAction("order_accept"))
-                .bounds(left + LIST_X, top + H - 24, 78, 16).build());
+                .bounds(left + LIST_X, top + H - 24, 56, 16).build());
         cancelButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.cancel"), b -> orderAction("order_cancel"))
-                .bounds(left + LIST_X + 80, top + H - 24, 78, 16).build());
+                .bounds(left + LIST_X + 58, top + H - 24, 58, 16).build());
         cancelAcceptButton = addRenderableWidget(Button.builder(Component.literal("取消接单"), b -> orderAction("order_cancel_accept"))
-                .bounds(left + LIST_X + 160, top + H - 24, 82, 16).build());
+                .bounds(left + LIST_X + 118, top + H - 24, 58, 16).build());
+        reissueButton = addRenderableWidget(Button.builder(Component.literal("货物补发"), b -> orderAction("order_reissue_goods"))
+                .bounds(left + LIST_X + 178, top + H - 24, 62, 16).build());
         updateVisibility();
     }
 
@@ -168,16 +173,16 @@ public class MarketStationScreen extends Screen {
 
     private void updateVisibility() {
         if (searchBox == null) return;
-        searchBox.setVisible(tab != 0);
-        boolean listTab = tab == 1 || tab == 2 || tab == 4;
+        boolean listTab = tab == 0 || tab == 1 || tab == 2 || tab == 4;
         searchBox.setVisible(listTab);
-        createButton.visible = listTab;
+        createButton.visible = tab == 1 || tab == 2 || tab == 4;
         createButton.setMessage(Component.translatable(tab == 1
                 ? "gui.create_village_transit.market_station.create_market"
                 : tab == 2 ? "gui.create_village_transit.market_station.create_org" : "gui.create_village_transit.market_station.add_config"));
         acceptButton.visible = tab == 0 && bound();
         cancelButton.visible = tab == 0 && bound();
         cancelAcceptButton.visible = tab == 0 && bound();
+        reissueButton.visible = tab == 0 && bound();
         manageOrgButton.visible = tab == 2 && !data.orgId().isBlank();
         boolean editing = tab == 4 && !editingUuid.isBlank();
         if (configEditBox != null) {
@@ -186,7 +191,7 @@ public class MarketStationScreen extends Screen {
         }
         if (searchBox != null) {
             searchBox.setHint(Component.literal(tab == 4 ? "搜索配置 / 输入新配置名称"
-                    : "搜索市场 / 组织"));
+                    : tab == 0 ? "搜索订单物品（中/英文）" : "搜索市场 / 组织"));
         }
         boolean orderTab = tab == 3 && !data.marketId().isBlank();
         if (orderItemBox != null) {
@@ -326,7 +331,8 @@ public class MarketStationScreen extends Screen {
                 String line2 = "物品: " + parts[4];
                 String line3 = "市场: " + parts[7] + "  收货箱: " + parts[9];
                 String all = (line1 + " " + line2 + " " + line3).toLowerCase(Locale.ROOT);
-                if (!filter.isEmpty() && !all.contains(filter)) continue;
+                if (!filter.isEmpty() && !all.contains(filter)
+                        && !matchesItemName(parts[4], filter)) continue;
                 out.add(new String[]{parts[0], parts[1], parts[2], parts[4], line1, line2, line3, parts[3]});
             } else {
                 String label = parts.length > 1 ? parts[1] + "  (" + parts[0] + ")" : parts[0];
@@ -526,6 +532,51 @@ public class MarketStationScreen extends Screen {
             out.add(p);
         }
         return out;
+    }
+
+    private static final java.util.Map<String, String> ENGLISH_ITEM_NAMES = new java.util.HashMap<>();
+
+    private boolean matchesItemName(String itemsCsv, String filter) {
+        for (String token : itemsCsv.split(",")) {
+            String t = token.trim();
+            int ix = t.lastIndexOf('x');
+            if (ix <= 0) continue;
+            String id = t.substring(0, ix);
+            var st = stackFromId(id);
+            if (st.isEmpty()) continue;
+            if (st.getHoverName().getString().toLowerCase(Locale.ROOT).contains(filter)) return true;
+            if (englishItemName(id).contains(filter)) return true;
+        }
+        return false;
+    }
+
+    private static String englishItemName(String itemId) {
+        String key = itemId.contains(":") ? itemId : "minecraft:" + itemId;
+        String cached = ENGLISH_ITEM_NAMES.get(key);
+        if (cached != null) return cached;
+        String result = "";
+        try {
+            var rl = net.minecraft.resources.ResourceLocation.tryParse(key);
+            if (rl != null) {
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
+                if (item != null) {
+                    String desc = item.getDescriptionId();
+                    var res = net.minecraft.client.Minecraft.getInstance().getResourceManager()
+                            .getResource(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                                    rl.getNamespace(), "lang/en_us.json"));
+                    if (res.isPresent()) {
+                        try (var reader = res.get().openAsReader()) {
+                            var obj = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+                            if (obj.has(desc)) result = obj.get(desc).getAsString();
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        result = result.toLowerCase(Locale.ROOT);
+        ENGLISH_ITEM_NAMES.put(key, result);
+        return result;
     }
 
     private static String formatCoins(long cents) {

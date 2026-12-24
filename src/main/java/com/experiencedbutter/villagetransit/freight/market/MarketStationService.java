@@ -197,6 +197,41 @@ public final class MarketStationService {
                     wd.markDirty();
                     yield "已取消接单：赔偿货款给下单方、运费给承运方，订单回到市场等待接单: " + value;
                 }
+                case "order_reissue_goods" -> {
+                    var order = wd.state().order(value).orElse(null);
+                    if (order == null) yield "订单不存在: " + value;
+                    boolean acceptedByUs = order.lockedOrganizationId().isPresent()
+                            && order.lockedOrganizationId().get().equals(be.organizationId());
+                    if (!acceptedByUs
+                            || (order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED
+                            && order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.PARTIAL)) {
+                        yield "只有本组织已接下的订单可以补发货物";
+                    }
+                    java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
+                    for (var line : order.lines()) {
+                        int remaining = line.remaining();
+                        if (remaining > 0) contents.merge(line.itemId(), remaining, Integer::sum);
+                    }
+                    if (contents.isEmpty()) {
+                        yield "订单货物已全部送达，无需补发";
+                    }
+                    if (order.deliveryAddresses().isEmpty()) {
+                        yield "订单没有配送地址，无法补发";
+                    }
+                    String targetAddress = order.deliveryAddresses().iterator().next();
+                    String packageId = "pkg-" + System.nanoTime();
+                    var domainPackage = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                            packageId, order.id(), targetAddress, false, contents, System.currentTimeMillis());
+                    if (wd.state().putPackage(domainPackage)) {
+                        wd.markDirty();
+                    }
+                    var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
+                            packageId, order.id(), targetAddress, false, contents);
+                    if (!player.getInventory().add(stack)) {
+                        player.drop(stack, false);
+                    }
+                    yield "已补发一份货物包裹: " + packageId + " 物品=" + contents + " 目标=" + targetAddress;
+                }
                 case "refresh" -> "已刷新";
                 case "create_market" -> {
                     var r = wd.createMarket(actor, value);
