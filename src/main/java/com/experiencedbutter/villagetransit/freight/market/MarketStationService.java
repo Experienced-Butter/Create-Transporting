@@ -36,10 +36,9 @@ public final class MarketStationService {
                 .append('|').append(isMember(o, player)).append('\n'));
         StringBuilder orders = new StringBuilder();
         String marketFilter = be.marketId();
-        wd.state().orders().values().forEach(o -> {
-            if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED) {
-                return;
-            }
+        java.util.List<com.experiencedbutter.villagetransit.freight.FreightOrder> visible = new java.util.ArrayList<>();
+        for (var o : wd.state().orders().values()) {
+            if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED) continue;
             if (!marketFilter.isBlank() && !o.tenderMarkets().isEmpty()) {
                 boolean matches = false;
                 for (String tender : o.tenderMarkets()) {
@@ -50,8 +49,12 @@ public final class MarketStationService {
                         break;
                     }
                 }
-                if (!matches) return;
+                if (!matches) continue;
             }
+            visible.add(o);
+        }
+        visible.sort(java.util.Comparator.comparingInt(o -> orderSortRank(o, be.organizationId())));
+        for (var o : visible) {
             String items = o.lines().stream().map(l -> l.itemId() + "x" + l.required())
                     .reduce((a, b) -> a + "," + b).orElse("-");
             String buyer = o.buyer().kind().name().toLowerCase(java.util.Locale.ROOT) + ":" + o.buyer().id();
@@ -73,8 +76,14 @@ public final class MarketStationService {
             orders.append(o.id()).append('|').append(o.status()).append('|').append(buyer)
                     .append('|').append(seller).append('|').append(items).append('|')
                     .append(o.goodsTotal()).append('|').append(o.freightFee()).append('|')
-                    .append(orderMarkets).append('|').append(address).append('|').append(boxPos).append('\n');
-        });
+                    .append(orderMarkets).append('|').append(address).append('|').append(boxPos)
+                    .append('|').append(partyKind(o.buyer())).append('|').append(o.buyer().id())
+                    .append('|').append(partyLabel(wd, o.buyer()))
+                    .append('|').append(o.seller().map(MarketStationService::partyKind).orElse("-"))
+                    .append('|').append(o.seller().map(TradeEntityRef::id).orElse("-"))
+                    .append('|').append(o.seller().map(s -> partyLabel(wd, s)).orElse("-"))
+                    .append('\n');
+        }
         StringBuilder configs = new StringBuilder();
         be.autoAcceptConfigs().forEach(c -> configs.append(c.uuid()).append('|').append(c.name()).append('|')
                 .append(c.itemId()).append('|').append(c.minUnitPrice()).append('|').append(c.enabled()).append('\n'));
@@ -88,6 +97,36 @@ public final class MarketStationService {
                                     ServerPlayer player) {
         String actor = player.getGameProfile().getName();
         return actor.equals(org.leaderId()) || org.members().contains(actor);
+    }
+
+    private static String partyKind(TradeEntityRef ref) {
+        return ref.kind().name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static String partyLabel(FreightWorldData wd, TradeEntityRef ref) {
+        if (ref.isOrganization()) {
+            return wd.state().organization(ref.id()).map(o -> o.name()).orElse(ref.id());
+        }
+        String id = ref.id();
+        int at = id.indexOf('@');
+        return "村庄(" + (at >= 0 ? id.substring(at + 1) : id) + ")";
+    }
+
+    /**
+     * 0 accepted by our org; 1 posted by our org; 2 open other-org orders; 3 open village orders;
+     * 4 accepted by other organization; 5 accepted by village.
+     */
+    private static int orderSortRank(com.experiencedbutter.villagetransit.freight.FreightOrder o, String orgId) {
+        boolean ourOrg = orgId != null && !orgId.isBlank();
+        boolean acceptedByUs = ourOrg && o.lockedOrganizationId().map(id -> id.equals(orgId)).orElse(false);
+        if (acceptedByUs) return 0;
+        if (ourOrg && o.buyer().isOrganization() && o.buyer().id().equals(orgId)) return 1;
+        boolean open = o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.OPEN;
+        if (open && o.buyer().isOrganization()) return 2;
+        if (open && o.buyer().isVillage()) return 3;
+        if (o.seller().isPresent() && o.seller().get().isOrganization()) return 4;
+        if (o.seller().isPresent() && o.seller().get().isVillage()) return 5;
+        return 4;
     }
 
     public static void sendData(ServerPlayer player, ServerLevel level, BlockPos pos) {

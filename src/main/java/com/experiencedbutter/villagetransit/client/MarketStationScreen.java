@@ -21,7 +21,7 @@ import java.util.Locale;
  */
 public class MarketStationScreen extends Screen {
 
-    private static final int W = 320, H = 190;
+    private static final int W = 320, H = 210;
     private static final int TAB_X = 6, TAB_W = 54, TAB_H = 22, TAB_Y = 26;
     private static final int LIST_X = 68, LIST_Y = 46, LIST_W = 242, ROW_H = 16, VISIBLE_ROWS = 7;
     private static final String[] TAB_KEYS = {
@@ -95,8 +95,9 @@ public class MarketStationScreen extends Screen {
                 && !data.orgId().isBlank();
         boolean editable = row != null && !"COMPLETED".equals(row[1]) && !"CANCELLED".equals(row[1]);
         cancelButton.active = tab == 0 && bound() && ownOrgOrder && editable;
-        boolean acceptedByUs = row != null && row.length >= 8
+        boolean acceptedByUs = row != null && row.length >= 9
                 && row[7].equals(data.orgId()) && !data.orgId().isBlank()
+                && "organization".equals(row[8])
                 && ("LOCKED".equals(row[1]) || "PARTIAL".equals(row[1]));
         cancelAcceptButton.active = tab == 0 && bound() && acceptedByUs;
         reissueButton.active = tab == 0 && bound() && acceptedByUs;
@@ -324,16 +325,20 @@ public class MarketStationScreen extends Screen {
                 if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;
                 out.add(new String[]{parts[0], label});
             } else if (tab == 0) {
-                // order line: id|status|buyer|seller|items|goodsCents|freightCents|markets|address|boxPos
-                if (parts.length < 10) continue;
-                String line1 = parts[0] + " [" + parts[1] + "]  货款" + formatCoins(Long.parseLong(parts[5]))
-                        + "+" + formatCoins(Long.parseLong(parts[6])) + "铜";
-                String line2 = "物品: " + parts[4];
-                String line3 = "市场: " + parts[7] + "  收货箱: " + parts[9];
-                String all = (line1 + " " + line2 + " " + line3).toLowerCase(Locale.ROOT);
+                // id|status|buyer|seller|items|goods|freight|markets|address|boxPos|
+                // buyerKind|buyerId|buyerLabel|sellerKind|sellerId|sellerLabel
+                if (parts.length < 16) continue;
+                String line1 = "下单方: " + parts[12] + " [" + parts[1] + "]";
+                String line2 = "物品: " + localizedItems(parts[4]);
+                String line3 = "货款" + formatCoins(Long.parseLong(parts[5]))
+                        + "+运费" + formatCoins(Long.parseLong(parts[6])) + " | 市场:" + parts[7]
+                        + " | 箱:" + parts[9];
+                String sellerLine = parts[13].equals("-") ? "" : "接单方: " + parts[15];
+                String all = (line1 + " " + line2 + " " + line3 + " " + sellerLine).toLowerCase(Locale.ROOT);
                 if (!filter.isEmpty() && !all.contains(filter)
                         && !matchesItemName(parts[4], filter)) continue;
-                out.add(new String[]{parts[0], parts[1], parts[2], parts[4], line1, line2, line3, parts[3]});
+                out.add(new String[]{parts[0], parts[1], parts[2], parts[4], line1, line2, line3,
+                        parts[14], parts[13], sellerLine});
             } else {
                 String label = parts.length > 1 ? parts[1] + "  (" + parts[0] + ")" : parts[0];
                 if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;
@@ -440,7 +445,7 @@ public class MarketStationScreen extends Screen {
     private void drawRows(GuiGraphics g, int mouseX, int mouseY) {
         List<String[]> list = rows();
         if (tab == 0) {
-            final int rowH = 56;
+            final int rowH = 64;
             int visible = 2;
             int maxScroll = Math.max(0, list.size() - visible);
             if (scroll > maxScroll) scroll = maxScroll;
@@ -475,19 +480,32 @@ public class MarketStationScreen extends Screen {
                     int ix = token.lastIndexOf('x');
                     if (ix <= 0) continue;
                     var st = stackFromId(token.substring(0, ix));
+                    int count = 1;
+                    try {
+                        count = Integer.parseInt(token.substring(ix + 1).trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                    if (!st.isEmpty()) {
+                        st = st.copy();
+                        st.setCount(Math.max(1, count));
+                    }
                     int px = sx + k * 20;
                     g.fill(px, sy, px + 18, sy + 18, 0xFF48505B);
                     g.fill(px + 1, sy + 1, px + 17, sy + 17, 0xFF14181E);
                     if (!st.isEmpty()) {
                         g.renderItem(st, px + 1, sy + 1);
+                        g.renderItemDecorations(this.font, st, px + 1, sy + 1);
                         if (mouseX >= px && mouseX < px + 18 && mouseY >= sy && mouseY < sy + 18) {
                             tradeHoverStack = st;
                         }
                     }
                 }
-                g.drawString(this.font, row[4], left + LIST_X + 18, y + 25, 0xFFE8E8E8, false);
-                g.drawString(this.font, row[5], left + LIST_X + 18, y + 35, 0xFFC9D4E0, false);
-                g.drawString(this.font, row[6], left + LIST_X + 18, y + 45, 0xFF9FB4C8, false);
+                g.drawString(this.font, row[4], left + LIST_X + 18, y + 23, 0xFFE8E8E8, false);
+                g.drawString(this.font, row[5], left + LIST_X + 18, y + 33, 0xFFC9D4E0, false);
+                g.drawString(this.font, row[6], left + LIST_X + 18, y + 43, 0xFF9FB4C8, false);
+                if (row.length >= 10 && !row[9].isBlank()) {
+                    g.drawString(this.font, row[9], left + LIST_X + 18, y + 53, 0xFF9ED6FF, false);
+                }
             }
             return;
         }
@@ -548,6 +566,22 @@ public class MarketStationScreen extends Screen {
             if (englishItemName(id).contains(filter)) return true;
         }
         return false;
+    }
+
+    private String localizedItems(String itemsCsv) {
+        StringBuilder out = new StringBuilder();
+        for (String token : itemsCsv.split(",")) {
+            String t = token.trim();
+            int ix = t.lastIndexOf('x');
+            if (ix <= 0) continue;
+            String id = t.substring(0, ix);
+            String count = t.substring(ix + 1).trim();
+            var st = stackFromId(id);
+            String name = st.isEmpty() ? id : st.getHoverName().getString();
+            if (out.length() > 0) out.append(", ");
+            out.append(name).append(" x").append(count);
+        }
+        return out.length() == 0 ? itemsCsv : out.toString();
     }
 
     private static String englishItemName(String itemId) {
@@ -673,8 +707,8 @@ public class MarketStationScreen extends Screen {
             }
         }
         if (button == 0 && tab == 0 && bound() && lx >= LIST_X && lx <= LIST_X + LIST_W
-                && ly >= LIST_Y && ly < LIST_Y + 2 * 56) {
-            int idx = scroll + (int) ((ly - LIST_Y) / 56);
+                && ly >= LIST_Y && ly < LIST_Y + 2 * 64) {
+            int idx = scroll + (int) ((ly - LIST_Y) / 64);
             List<String[]> list = rows();
             if (idx >= 0 && idx < list.size()) {
                 selectedRow = list.get(idx)[0];
