@@ -249,6 +249,12 @@ public class MarketStationBlockEntity extends BlockEntity {
             be.autoAcceptedOrders.add(order.id());
             wd.markDirty();
             be.triggerFlameBurst();
+            for (var player : level.players()) {
+                if (player.distanceToSqr(be.getBlockPos().getX() + 0.5, be.getBlockPos().getY() + 0.5,
+                        be.getBlockPos().getZ() + 0.5) <= 64.0 * 64.0) {
+                    MarketStationService.sendData(player, level, be.getBlockPos());
+                }
+            }
             break;
         }
     }
