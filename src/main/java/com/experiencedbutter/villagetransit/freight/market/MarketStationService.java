@@ -267,12 +267,10 @@ public final class MarketStationService {
                     if (wd.state().putPackage(domainPackage)) {
                         wd.markDirty();
                     }
-                    var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
-                            packageId, order.id(), targetAddress, false, contents);
-                    if (!player.getInventory().add(stack)) {
-                        player.drop(stack, false);
-                    }
-                    yield "已补发一份货物包裹: " + packageId + " 物品=" + contents + " 目标=" + targetAddress;
+                    var result = wd.settlePackage(domainPackage);
+                    yield "已补发货物到目标收货箱: " + packageId + " 物品=" + contents + " 目标=" + targetAddress
+                            + " settled=" + result.settled() + " completed=" + result.completed()
+                            + " reason=" + result.reason();
                 }
                 case "refresh" -> "已刷新";
                 case "create_market" -> {
