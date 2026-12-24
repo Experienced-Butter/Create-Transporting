@@ -85,6 +85,7 @@ public final class MarketStationService {
                     .append('\n');
         }
         StringBuilder configs = new StringBuilder();
+        configs.append("option|").append(be.acceptAllStockedOrders()).append('\n');
         be.autoAcceptConfigs().forEach(c -> configs.append(c.uuid()).append('|').append(c.name()).append('|')
                 .append(c.itemId()).append('|').append(c.minUnitPrice()).append('|').append(c.enabled()).append('\n'));
         String orgName = wd.state().organization(be.organizationId()).map(o -> o.name()).orElse("");
@@ -401,6 +402,10 @@ public final class MarketStationService {
                     be.toggleAutoAcceptConfig(value.trim());
                     yield "已切换配置启用状态";
                 }
+                case "auto_accept_stock_toggle" -> {
+                    be.toggleAcceptAllStockedOrders();
+                    yield "自动接收所有有库存订单: " + (be.acceptAllStockedOrders() ? "开" : "关");
+                }
                 case "config_delete" -> {
                     be.removeAutoAcceptConfig(value.trim());
                     yield "已删除配置";
@@ -423,7 +428,7 @@ public final class MarketStationService {
      * If a Create Stock Keeper (stock ticker) is adjacent to the trade station, submit the
      * accepted order's remaining item lines to it so packages are dispatched automatically.
      */
-    private record StockDispatch(boolean success, String message) {
+    record StockDispatch(boolean success, String message) {
         static StockDispatch ok(String message) { return new StockDispatch(true, message); }
         static StockDispatch fail(String message) { return new StockDispatch(false, message); }
     }
@@ -433,8 +438,8 @@ public final class MarketStationService {
      * or teleports items: the stock keeper must exist and hold enough stock, and Create's own
      * packagers/frogports produce and route the package.
      */
-    private static StockDispatch dispatchViaStockKeeper(ServerLevel level, BlockPos pos,
-                                                        com.experiencedbutter.villagetransit.freight.FreightOrder order) {
+    static StockDispatch dispatchViaStockKeeper(ServerLevel level, BlockPos pos,
+                                                com.experiencedbutter.villagetransit.freight.FreightOrder order) {
         if (order.deliveryAddresses().isEmpty()) {
             return StockDispatch.fail("订单没有配送地址");
         }

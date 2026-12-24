@@ -43,6 +43,8 @@ public class MarketStationScreen extends Screen {
     private Button cancelButton;
     private Button cancelAcceptButton;
     private Button reissueButton;
+    private Button stockAllButton;
+    private boolean acceptAllStocked;
     private Button createButton;
     private Button manageOrgButton;
     private EditBox orderItemBox;
@@ -71,10 +73,25 @@ public class MarketStationScreen extends Screen {
 
     public void update(MarketStationDataPayload newData) {
         this.data = newData;
+        refreshStockOption();
         if (tab == 0 && !selectedRow.isBlank() && selectedOrderRow() == null) {
             selectedRow = "";
         }
         updateButtonStates();
+    }
+
+    private void refreshStockOption() {
+        boolean enabled = false;
+        for (String line : data.configsList().split("\\n")) {
+            if (line.startsWith("option|")) {
+                enabled = line.substring("option|".length()).trim().equalsIgnoreCase("true");
+                break;
+            }
+        }
+        acceptAllStocked = enabled;
+        if (stockAllButton != null) {
+            stockAllButton.setMessage(Component.literal("自动接收所有有库存订单: " + (acceptAllStocked ? "开" : "关")));
+        }
     }
 
     private String[] selectedOrderRow() {
@@ -155,6 +172,11 @@ public class MarketStationScreen extends Screen {
                 .bounds(left + LIST_X + 118, top + H - 24, 58, 16).build());
         reissueButton = addRenderableWidget(Button.builder(Component.literal("货物补发"), b -> orderAction("order_reissue_goods"))
                 .bounds(left + LIST_X + 178, top + H - 24, 62, 16).build());
+        stockAllButton = addRenderableWidget(Button.builder(Component.literal("自动接收所有有库存订单: 关"), b ->
+                        PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(),
+                                "auto_accept_stock_toggle", "")))
+                .bounds(left + LIST_X, top + 168, LIST_W, 16).build());
+        stockAllButton.visible = false;
         updateVisibility();
     }
 
@@ -184,6 +206,8 @@ public class MarketStationScreen extends Screen {
         cancelButton.visible = tab == 0 && bound();
         cancelAcceptButton.visible = tab == 0 && bound();
         reissueButton.visible = tab == 0 && bound();
+        stockAllButton.visible = tab == 4;
+        refreshStockOption();
         manageOrgButton.visible = tab == 2 && !data.orgId().isBlank();
         boolean editing = tab == 4 && !editingUuid.isBlank();
         if (configEditBox != null) {

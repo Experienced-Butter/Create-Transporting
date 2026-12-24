@@ -1,13 +1,17 @@
 package com.experiencedbutter.villagetransit.freight.market;
 
 import com.experiencedbutter.villagetransit.registry.ModBlockEntities;
+import com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,6 +25,7 @@ public class MarketStationBlockEntity extends BlockEntity {
     private int flameTicks;
     private final java.util.List<AutoAcceptConfig> autoAcceptConfigs = new java.util.ArrayList<>();
     private final java.util.Set<String> autoAcceptedOrders = new java.util.HashSet<>();
+    private boolean acceptAllStockedOrders;
 
     public record AutoAcceptConfig(String uuid, String name, String itemId, long minUnitPrice, boolean enabled) {
     }
@@ -61,6 +66,20 @@ public class MarketStationBlockEntity extends BlockEntity {
 
     public java.util.List<AutoAcceptConfig> autoAcceptConfigs() {
         return java.util.List.copyOf(autoAcceptConfigs);
+    }
+
+    public boolean acceptAllStockedOrders() {
+        return acceptAllStockedOrders;
+    }
+
+    public void setAcceptAllStockedOrders(boolean value) {
+        this.acceptAllStockedOrders = value;
+        setChanged();
+        syncToClient();
+    }
+
+    public void toggleAcceptAllStockedOrders() {
+        setAcceptAllStockedOrders(!acceptAllStockedOrders);
     }
 
     public void addAutoAcceptConfig(String name) {
@@ -138,7 +157,8 @@ public class MarketStationBlockEntity extends BlockEntity {
                 be.syncToClient();
             }
         }
-        if (level.getGameTime() % 20L == 0L && !be.autoAcceptConfigs.isEmpty()) {
+        if (level.getGameTime() % 20L == 0L
+                && (!be.autoAcceptConfigs.isEmpty() || be.acceptAllStockedOrders)) {
             runAutoAccept(level, be);
         }
     }
@@ -152,6 +172,9 @@ public class MarketStationBlockEntity extends BlockEntity {
         if (org == null) {
             return;
         }
+        StockTickerBlockEntity keeper = null;
+        com.simibubi.create.content.logistics.packager.InventorySummary summary = null;
+        boolean keeperResolved = false;
         for (var order : wd.state().orders().values()) {
             if (order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.OPEN) {
                 continue;
@@ -159,36 +182,106 @@ public class MarketStationBlockEntity extends BlockEntity {
             if (be.autoAcceptedOrders.contains(order.id())) {
                 continue;
             }
-            if (!order.tenderMarkets().isEmpty() && !order.tenderMarkets().contains(be.marketId())) {
+            if (!orderInStationMarket(order, be, wd)) {
                 continue;
             }
-            int totalUnits = 0;
-            for (var line : order.lines()) {
-                totalUnits += line.required();
-            }
-            long unitPrice = totalUnits <= 0 ? 0L : order.goodsTotal() / totalUnits;
-            boolean match = false;
-            for (AutoAcceptConfig cfg : be.autoAcceptConfigs) {
-                if (!cfg.enabled() || cfg.itemId().isBlank() || unitPrice < cfg.minUnitPrice()) {
-                    continue;
+            boolean match;
+            if (be.acceptAllStockedOrders) {
+                if (!keeperResolved) {
+                    keeperResolved = true;
+                    for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+                        if (level.getBlockEntity(be.getBlockPos().relative(dir))
+                                instanceof StockTickerBlockEntity ticker) {
+                            keeper = ticker;
+                            break;
+                        }
+                    }
+                    summary = keeper == null ? null : keeper.getRecentSummary();
                 }
+                if (summary == null) continue;
+                match = true;
                 for (var line : order.lines()) {
-                    if (line.itemId().equalsIgnoreCase(cfg.itemId()) && line.remaining() > 0) {
-                        match = true;
+                    if (line.remaining() <= 0) continue;
+                    var stack = itemStackFor(line.itemId());
+                    if (stack == null || summary.getCountOf(stack) < line.remaining()) {
+                        match = false;
                         break;
                     }
                 }
-                if (match) break;
+            } else {
+                // Default rule: every order item must be in the enabled auto-accept list, and the
+                // order's goods value must exceed the sum of each item's minimum accepted value.
+                match = true;
+                long minimumTotal = 0L;
+                for (var line : order.lines()) {
+                    if (line.remaining() <= 0) continue;
+                    long minimumUnit = -1L;
+                    for (AutoAcceptConfig cfg : be.autoAcceptConfigs) {
+                        if (!cfg.enabled() || cfg.itemId().isBlank()) continue;
+                        if (!sameItemId(cfg.itemId(), line.itemId())) continue;
+                        if (minimumUnit < 0L || cfg.minUnitPrice() < minimumUnit) {
+                            minimumUnit = cfg.minUnitPrice();
+                        }
+                    }
+                    if (minimumUnit < 0L) {
+                        match = false;
+                        break;
+                    }
+                    minimumTotal += minimumUnit * line.remaining();
+                }
+                if (match && order.goodsTotal() <= minimumTotal) {
+                    match = false;
+                }
             }
-            if (match) {
-                be.autoAcceptedOrders.add(order.id());
-                wd.submitAction(level.getServer(),
-                        new com.experiencedbutter.villagetransit.freight.engine.AcceptOrderAction(
-                                order.id(), org.id(), org.snapshotWeights()));
-                be.triggerFlameBurst();
-                break;
+            if (!match) continue;
+            boolean locked;
+            try {
+                locked = order.lockOrganization(org.id(), org.snapshotWeights());
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            if (!locked) continue;
+            var dispatch = MarketStationService.dispatchViaStockKeeper(level, be.getBlockPos(), order);
+            if (!dispatch.success()) {
+                order.reopenByAccepterCancel(System.currentTimeMillis());
+                continue;
+            }
+            be.autoAcceptedOrders.add(order.id());
+            wd.markDirty();
+            be.triggerFlameBurst();
+            break;
+        }
+    }
+
+    private static boolean orderInStationMarket(
+            com.experiencedbutter.villagetransit.freight.FreightOrder order, MarketStationBlockEntity be,
+            com.experiencedbutter.villagetransit.freight.service.FreightWorldData wd) {
+        if (order.tenderMarkets().isEmpty() || be.marketId().isBlank()) return true;
+        for (String tender : order.tenderMarkets()) {
+            if (tender.equals(be.marketId()) || tender.equalsIgnoreCase(be.marketName())
+                    || wd.state().market(tender).map(m -> m.id().equals(be.marketId())).orElse(false)
+                    || wd.state().marketByName(tender).map(m -> m.id().equals(be.marketId())).orElse(false)) {
+                return true;
             }
         }
+        return false;
+    }
+
+    private static String normalizeItemId(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        return s.contains(":") ? s : "minecraft:" + s;
+    }
+
+    private static boolean sameItemId(String a, String b) {
+        return normalizeItemId(a).equalsIgnoreCase(normalizeItemId(b));
+    }
+
+    private static ItemStack itemStackFor(String itemId) {
+        ResourceLocation id = ResourceLocation.tryParse(normalizeItemId(itemId));
+        if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) return null;
+        var item = BuiltInRegistries.ITEM.get(id);
+        return item == null || item == net.minecraft.world.item.Items.AIR ? null : new ItemStack(item);
     }
 
     private void syncToClient() {
@@ -214,6 +307,7 @@ public class MarketStationBlockEntity extends BlockEntity {
         tag.putString("MarketId", marketId);
         tag.putString("MarketName", marketName);
         tag.putInt("FlameTicks", flameTicks);
+        tag.putBoolean("AcceptAllStockedOrders", acceptAllStockedOrders);
         var list = new net.minecraft.nbt.ListTag();
         for (AutoAcceptConfig c : autoAcceptConfigs) {
             CompoundTag t = new CompoundTag();
@@ -234,6 +328,7 @@ public class MarketStationBlockEntity extends BlockEntity {
         marketId = tag.getString("MarketId");
         marketName = tag.getString("MarketName");
         flameTicks = tag.getInt("FlameTicks");
+        acceptAllStockedOrders = tag.getBoolean("AcceptAllStockedOrders");
         autoAcceptConfigs.clear();
         for (int i = 0; i < tag.getList("AutoAcceptConfigs", 10).size(); i++) {
             CompoundTag t = tag.getList("AutoAcceptConfigs", 10).getCompound(i);
