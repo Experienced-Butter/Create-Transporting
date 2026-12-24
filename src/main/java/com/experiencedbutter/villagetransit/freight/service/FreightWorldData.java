@@ -963,6 +963,9 @@ public final class FreightWorldData extends SavedData {
             result.add(cfg);
             seen.add(cfg.villageId());
         }
+        String[] professions = {"FARMER", "FISHERMAN", "SHEPHERD", "MASON", "TOOLSMITH",
+                "BUTCHER", "FLETCHER", "CARTOGRAPHER", "LIBRARIAN", "CLERIC"};
+        int discoveryIndex = 0;
         for (var entry : activeByVillage.entrySet()) {
             if (seen.contains(entry.getKey())) continue;
             int population = villagePopulation(transit, entry.getKey());
@@ -970,7 +973,8 @@ public final class FreightWorldData extends SavedData {
                     entry.getKey(), population, entry.getValue().market(), entry.getValue().fullAddress());
             if (population <= 0) continue;
             var binding = entry.getValue();
-            result.add(new AutoVillage(entry.getKey(), "FARMER", Math.max(1, population),
+            String profession = professions[discoveryIndex++ % professions.length];
+            result.add(new AutoVillage(entry.getKey(), profession, Math.max(1, population),
                     binding.market(), binding.fullAddress(), 1));
         }
         return result;
@@ -1024,7 +1028,7 @@ public final class FreightWorldData extends SavedData {
                 // posts orders that have a buyer (buyer-less supply drafts are skipped), so
                 // request twice the desired demand count to leave room for the demand half.
                 var drafts = generator.generate(profile, peers, cycle * 31L + cfg.villageId().hashCode(),
-                        Math.max(2, cfg.perCycle() * 2));
+                        Math.max(4, cfg.perCycle() * 4));
                 CreateVillageTransit.LOGGER.info("[freight] auto village {} drafts={} active={}",
                         cfg.villageId(), drafts.size(), activeOrderCountForVillage(cfg.villageId()));
                 int index = 0;
