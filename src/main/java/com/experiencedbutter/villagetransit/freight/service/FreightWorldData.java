@@ -974,9 +974,12 @@ public final class FreightWorldData extends SavedData {
                     entry.getKey(), population, entry.getValue().market(), entry.getValue().fullAddress());
             if (population <= 0) continue;
             var binding = entry.getValue();
-            String profession = professionForBiome(biomeCategoryForVillage(server, entry.getKey()));
+            var biomeCategory = biomeCategoryForVillage(server, entry.getKey());
+            String profession = professionForBiome(biomeCategory, entry.getKey());
             result.add(new AutoVillage(entry.getKey(), profession, Math.max(1, population),
                     binding.market(), binding.fullAddress(), 1));
+            CreateVillageTransit.LOGGER.info("[freight] auto village {} biome={} profession={}",
+                    entry.getKey(), biomeCategory.id(), profession);
         }
         return result;
     }
@@ -1126,16 +1129,25 @@ public final class FreightWorldData extends SavedData {
     }
 
     private static String professionForBiome(
-            com.experiencedbutter.villagetransit.freight.village.BiomeCategory category) {
-        return switch (category) {
-            case AGRICULTURAL -> "FARMER";
-            case DESERT_BADLANDS -> "MASON";
-            case TAIGA_SNOW -> "SHEPHERD";
-            case FOREST_JUNGLE -> "FLETCHER";
-            case MOUNTAIN_STONE -> "TOOLSMITH";
-            case OCEAN_BEACH -> "FISHERMAN";
-            case GENERIC -> "LIBRARIAN";
+            com.experiencedbutter.villagetransit.freight.village.BiomeCategory category, String villageId) {
+        String[] options = switch (category) {
+            case AGRICULTURAL -> new String[]{"FARMER", "SHEPHERD", "BUTCHER"};
+            case DESERT_BADLANDS -> new String[]{"MASON", "CARTOGRAPHER", "BUTCHER"};
+            case TAIGA_SNOW -> new String[]{"SHEPHERD", "FISHERMAN", "FLETCHER"};
+            case FOREST_JUNGLE -> new String[]{"FLETCHER", "FARMER", "SHEPHERD"};
+            case MOUNTAIN_STONE -> new String[]{"TOOLSMITH", "MASON", "ARMORER"};
+            case OCEAN_BEACH -> new String[]{"FISHERMAN", "CARTOGRAPHER", "FARMER"};
+            case GENERIC -> new String[]{"LIBRARIAN", "CLERIC", "FARMER"};
         };
+        int seed = villageId == null ? 0 : villageId.hashCode();
+        try {
+            int at = villageId.indexOf('@');
+            String[] p = villageId.substring(at + 1).split(",");
+            seed = Integer.parseInt(p[0].trim()) * 31 + Integer.parseInt(p[1].trim()) * 17
+                    + Integer.parseInt(p[2].trim());
+        } catch (RuntimeException ignored) {
+        }
+        return options[Math.floorMod(seed, options.length)];
     }
 
     /** Puts a virtual village-to-village waybill package into the seller village's own receiving box. */
