@@ -61,6 +61,15 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             return out;
         }
 
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            ItemStack remainder = super.insertItem(slot, stack, simulate);
+            if (!simulate && remainder.getCount() != stack.getCount()) {
+                processImmediately();
+            }
+            return remainder;
+        }
+
     };
 
     private transient boolean playerExtraction;
@@ -440,6 +449,18 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         int processed = 0;
         for (int i = 0; i < inventory.getSlots(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
+            if (FreightPackageItem.isPackage(stack) && FreightPackageItem.virtual(stack)) {
+                var linked = wd.state().order(FreightPackageItem.orderId(stack)).orElse(null);
+                if (linked == null
+                        || linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                        || linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                        || linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
+                    inventory.setStackInSlot(i, ItemStack.EMPTY);
+                    setChanged();
+                    wd.markDirty();
+                    continue;
+                }
+            }
             if (!FreightPackageItem.isPackage(stack)) {
                 // Plain Create logistics packages (e.g. produced by a Stock Ticker request) can also
                 // settle an order whose delivery address matches this box.
@@ -601,6 +622,16 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
     public void setItem(int slot, ItemStack stack) {
         if (slot >= 0 && slot < inventory.getSlots()) {
             inventory.setStackInSlot(slot, stack);
+            processImmediately();
+        }
+    }
+
+    private void processImmediately() {
+        if (getLevel() instanceof ServerLevel sl && sl.getServer() != null) {
+            try {
+                processPackages(FreightWorldData.get(sl.getServer()));
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 

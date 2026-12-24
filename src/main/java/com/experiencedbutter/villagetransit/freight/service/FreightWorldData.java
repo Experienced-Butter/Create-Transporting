@@ -967,9 +967,6 @@ public final class FreightWorldData extends SavedData {
             result.add(cfg);
             seen.add(cfg.villageId());
         }
-        String[] professions = {"FARMER", "FISHERMAN", "SHEPHERD", "MASON", "TOOLSMITH",
-                "BUTCHER", "FLETCHER", "CARTOGRAPHER", "LIBRARIAN", "CLERIC"};
-        int discoveryIndex = 0;
         for (var entry : activeByVillage.entrySet()) {
             if (seen.contains(entry.getKey())) continue;
             int population = villagePopulation(transit, entry.getKey());
@@ -977,7 +974,7 @@ public final class FreightWorldData extends SavedData {
                     entry.getKey(), population, entry.getValue().market(), entry.getValue().fullAddress());
             if (population <= 0) continue;
             var binding = entry.getValue();
-            String profession = professions[discoveryIndex++ % professions.length];
+            String profession = professionForBiome(biomeCategoryForVillage(server, entry.getKey()));
             result.add(new AutoVillage(entry.getKey(), profession, Math.max(1, population),
                     binding.market(), binding.fullAddress(), 1));
         }
@@ -1017,12 +1014,12 @@ public final class FreightWorldData extends SavedData {
                             cfg.villageId(), MAX_ACTIVE_VILLAGE_ORDERS, MAX_ACTIVE_V2V_ORDERS);
                     continue;
                 }
-                var profile = autoProfile(cfg, now);
+                var profile = autoProfile(cfg, now, server);
                 java.util.List<com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile> peers
                         = new java.util.ArrayList<>();
                 for (AutoVillage other : villages) {
                     if (!other.villageId().equals(cfg.villageId())) {
-                        peers.add(autoProfile(other, now));
+                        peers.add(autoProfile(other, now, server));
                     }
                 }
                 var generator = com.experiencedbutter.villagetransit.freight.village.VillageOrderGenerator
@@ -1055,10 +1052,12 @@ public final class FreightWorldData extends SavedData {
                                     order.seller().get().id()) >= MAX_ACTIVE_V2V_ORDERS)) {
                                 continue;
                             }
+                            if (!spawnVirtualVillagePackage(server, order)) {
+                                continue;
+                            }
                             if (state.putOrder(order)) {
                                 markDirty();
                                 roomV2v--;
-                                spawnVirtualVillagePackage(server, order);
                             }
                         } catch (RuntimeException e) {
                             CreateVillageTransit.LOGGER.warn("[freight] auto v2v order skipped for {}: {}",
@@ -1090,25 +1089,60 @@ public final class FreightWorldData extends SavedData {
     }
 
     private static com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile autoProfile(
-            AutoVillage cfg, long now) {
+            AutoVillage cfg, long now, MinecraftServer server) {
         var profession = com.experiencedbutter.villagetransit.freight.village.VillageProfession
                 .valueOf(cfg.profession().toUpperCase(java.util.Locale.ROOT));
         return com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile
                 .builder(cfg.villageId())
                 .population(Math.max(1, cfg.population()))
                 .profession(profession, 1)
-                .biome(com.experiencedbutter.villagetransit.freight.village.BiomeCategory.GENERIC)
+                .biome(biomeCategoryForVillage(server, cfg.villageId()))
                 .markets(cfg.market())
                 .hasValidReceivingBox(true)
                 .lastCensusMillis(now)
                 .build();
     }
 
+    private static com.experiencedbutter.villagetransit.freight.village.BiomeCategory biomeCategoryForVillage(
+            MinecraftServer server, String villageId) {
+        try {
+            int at = villageId.indexOf('@');
+            if (at <= 0) return com.experiencedbutter.villagetransit.freight.village.BiomeCategory.GENERIC;
+            String dimension = villageId.substring(0, at);
+            String[] parts = villageId.substring(at + 1).split(",");
+            if (parts.length < 3) return com.experiencedbutter.villagetransit.freight.village.BiomeCategory.GENERIC;
+            net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(
+                    Integer.parseInt(parts[0].trim()), Integer.parseInt(parts[1].trim()),
+                    Integer.parseInt(parts[2].trim()));
+            for (var level : server.getAllLevels()) {
+                if (!level.dimension().location().toString().equals(dimension)) continue;
+                String biomeId = level.getBiome(pos).unwrapKey()
+                        .map(k -> k.location().toString()).orElse("");
+                return com.experiencedbutter.villagetransit.freight.village.BiomeCategory.fromBiomeId(biomeId);
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return com.experiencedbutter.villagetransit.freight.village.BiomeCategory.GENERIC;
+    }
+
+    private static String professionForBiome(
+            com.experiencedbutter.villagetransit.freight.village.BiomeCategory category) {
+        return switch (category) {
+            case AGRICULTURAL -> "FARMER";
+            case DESERT_BADLANDS -> "MASON";
+            case TAIGA_SNOW -> "SHEPHERD";
+            case FOREST_JUNGLE -> "FLETCHER";
+            case MOUNTAIN_STONE -> "TOOLSMITH";
+            case OCEAN_BEACH -> "FISHERMAN";
+            case GENERIC -> "LIBRARIAN";
+        };
+    }
+
     /** Puts a virtual village-to-village waybill package into the seller village's own receiving box. */
-    private void spawnVirtualVillagePackage(MinecraftServer server,
-                                            com.experiencedbutter.villagetransit.freight.FreightOrder order) {
+    private boolean spawnVirtualVillagePackage(MinecraftServer server,
+                                               com.experiencedbutter.villagetransit.freight.FreightOrder order) {
         var sellerRef = order.seller().orElse(null);
-        if (sellerRef == null || !sellerRef.isVillage() || order.deliveryAddresses().isEmpty()) return;
+        if (sellerRef == null || !sellerRef.isVillage() || order.deliveryAddresses().isEmpty()) return false;
         String sellerId = sellerRef.id();
         String targetAddress = order.deliveryAddresses().iterator().next();
         com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding sellerBinding = null;
@@ -1120,22 +1154,34 @@ public final class FreightWorldData extends SavedData {
                 break;
             }
         }
-        if (sellerBinding == null) return;
+        if (sellerBinding == null) return false;
         for (var level : server.getAllLevels()) {
             var box = findReceivingBox(level, sellerBinding);
             if (box == null) continue;
             int slot = -1;
             for (int i = 0; i < box.inventory.getSlots(); i++) {
-                if (box.inventory.getStackInSlot(i).isEmpty()) {
+                var existing = box.inventory.getStackInSlot(i);
+                if (existing.isEmpty() && slot < 0) {
                     slot = i;
-                    break;
+                }
+                if (com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.isPackage(existing)
+                        && com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.virtual(existing)) {
+                    var linked = state.order(com.experiencedbutter.villagetransit.freight.box.FreightPackageItem
+                            .orderId(existing)).orElse(null);
+                    if (linked != null
+                            && linked.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                            && linked.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                            && linked.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
+                        // At most one active village-to-village waybill waiting in a receiving box.
+                        return false;
+                    }
                 }
             }
-            if (slot < 0) return;
+            if (slot < 0) return false;
             String packageId = "pkg-v2v-" + java.util.UUID.randomUUID();
             var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
                     packageId, order.id(), targetAddress, true, java.util.Map.of(), System.currentTimeMillis());
-            if (!state.putPackage(pkg)) return;
+            if (!state.putPackage(pkg)) return false;
             var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
                     packageId, order.id(), targetAddress, true, java.util.Map.of());
             box.inventory.setStackInSlot(slot, stack);
@@ -1143,8 +1189,9 @@ public final class FreightWorldData extends SavedData {
             markDirty();
             CreateVillageTransit.LOGGER.info("[freight] v2v waybill {} placed in seller box {} -> {}",
                     packageId, sellerBinding.fullAddress(), targetAddress);
-            return;
+            return true;
         }
+        return false;
     }
 
     private static com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity findReceivingBox(
