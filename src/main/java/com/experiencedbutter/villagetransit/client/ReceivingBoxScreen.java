@@ -197,22 +197,13 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         super.render(graphics, mouseX, mouseY, partialTick);
         if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
             net.minecraft.world.item.ItemStack stack = this.hoveredSlot.getItem();
-            List<Component> lines = new ArrayList<>();
-            lines.add(stack.getHoverName());
+            List<Component> lines = new ArrayList<>(stack.getTooltipLines(
+                    net.minecraft.world.item.Item.TooltipContext.of(Minecraft.getInstance().level),
+                    Minecraft.getInstance().player,
+                    net.minecraft.world.item.TooltipFlag.Default.NORMAL));
             var itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
             lines.add(Component.literal("ID: " + itemId + "  x" + stack.getCount())
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
-            if (com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.isPackage(stack)) {
-                lines.add(Component.literal("订单: "
-                        + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.orderId(stack))
-                        .withStyle(net.minecraft.ChatFormatting.GRAY));
-                lines.add(Component.literal("目标: "
-                        + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.targetAddress(stack))
-                        .withStyle(net.minecraft.ChatFormatting.GRAY));
-                lines.add(Component.literal("内容: "
-                        + com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.contents(stack))
-                        .withStyle(net.minecraft.ChatFormatting.GRAY));
-            }
             graphics.renderTooltip(this.font, lines, java.util.Optional.empty(),
                     mouseX - this.leftPos, mouseY - this.topPos);
         }

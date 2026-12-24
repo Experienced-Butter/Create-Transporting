@@ -441,6 +441,43 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         for (int i = 0; i < inventory.getSlots(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
             if (!FreightPackageItem.isPackage(stack)) {
+                // Plain Create logistics packages (e.g. produced by a Stock Ticker request) can also
+                // settle an order whose delivery address matches this box.
+                if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem
+                        && com.simibubi.create.content.logistics.box.PackageItem.matchAddress(stack, fullAddress)) {
+                    java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
+                    var handler = com.simibubi.create.content.logistics.box.PackageItem.getContents(stack);
+                    for (int s = 0; s < handler.getSlots(); s++) {
+                        ItemStack part = handler.getStackInSlot(s);
+                        if (part.isEmpty()) continue;
+                        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(part.getItem()).toString();
+                        contents.merge(id, part.getCount(), Integer::sum);
+                    }
+                    if (!contents.isEmpty()) {
+                        var order = wd.state().orders().values().stream()
+                                .filter(o -> o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                                        && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                                        && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED
+                                        && o.deliveryAddresses().contains(fullAddress))
+                                .filter(o -> o.lines().stream().allMatch(line -> line.remaining() <= 0
+                                        || contents.getOrDefault(line.itemId(), 0) >= line.remaining()))
+                                .findFirst().orElse(null);
+                        if (order != null) {
+                            long now = System.currentTimeMillis();
+                            String newId = "pkg-create-" + java.util.UUID.randomUUID();
+                            var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                                    newId, order.id(), fullAddress, false, contents, now);
+                            pkg.takeFromOrigin(com.experiencedbutter.villagetransit.freight.CarrierRef
+                                    .manualPlayer("create_logistics"), now, wd.settings());
+                            if (wd.state().putPackage(pkg)) wd.markDirty();
+                            var result = wd.settlePackage(pkg);
+                            if (result.settled()) {
+                                inventory.setStackInSlot(i, ItemStack.EMPTY);
+                                processed++;
+                            }
+                        }
+                    }
+                }
                 continue;
             }
             if (!fullAddress.equals(FreightPackageItem.targetAddress(stack))) {

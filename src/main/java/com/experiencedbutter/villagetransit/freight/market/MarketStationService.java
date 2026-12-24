@@ -258,19 +258,48 @@ public final class MarketStationService {
                         yield "订单没有配送地址，无法补发";
                     }
                     String targetAddress = order.deliveryAddresses().iterator().next();
-                    String packageId = "pkg-" + System.nanoTime();
-                    long now = System.currentTimeMillis();
-                    var domainPackage = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
-                            packageId, order.id(), targetAddress, false, contents, now);
-                    domainPackage.takeFromOrigin(com.experiencedbutter.villagetransit.freight.CarrierRef
-                            .manualPlayer(player.getGameProfile().getName()), now, wd.settings());
-                    if (wd.state().putPackage(domainPackage)) {
-                        wd.markDirty();
+                    StockTickerBlockEntity keeper = null;
+                    for (Direction dir : Direction.values()) {
+                        if (level.getBlockEntity(pos.relative(dir)) instanceof StockTickerBlockEntity ticker) {
+                            keeper = ticker;
+                            break;
+                        }
                     }
-                    var result = wd.settlePackage(domainPackage);
-                    yield "已补发货物到目标收货箱: " + packageId + " 物品=" + contents + " 目标=" + targetAddress
-                            + " settled=" + result.settled() + " completed=" + result.completed()
-                            + " reason=" + result.reason();
+                    if (keeper == null) {
+                        yield "补发失败：没有可用的仓储管理员（请在交易站相邻位置放置仓储管理员）";
+                    }
+                    var summary = keeper.getRecentSummary();
+                    java.util.List<BigItemStack> requested = new java.util.ArrayList<>();
+                    for (var entry : contents.entrySet()) {
+                        ResourceLocation id = ResourceLocation.tryParse(entry.getKey());
+                        if (id == null) id = ResourceLocation.tryParse("minecraft:" + entry.getKey());
+                        var item = id == null ? null : BuiltInRegistries.ITEM.get(id);
+                        if (item == null || item == net.minecraft.world.item.Items.AIR) {
+                            yield "补发失败：未知物品 " + entry.getKey();
+                        }
+                        ItemStack sample = new ItemStack(item);
+                        int available = summary == null ? 0 : summary.getCountOf(sample);
+                        if (available < entry.getValue()) {
+                            yield "补发失败：仓储管理员库存不足：" + entry.getKey() + " 需要 "
+                                    + entry.getValue() + "，可用 " + available;
+                        }
+                        requested.add(new BigItemStack(sample, entry.getValue()));
+                    }
+                    if (requested.isEmpty()) {
+                        yield "补发失败：没有可补发的物品";
+                    }
+                    boolean sent;
+                    try {
+                        sent = keeper.broadcastPackageRequest(LogisticallyLinkedBehaviour.RequestType.PLAYER,
+                                PackageOrderWithCrafts.simple(requested), null, targetAddress);
+                    } catch (RuntimeException e) {
+                        yield "补发失败：Create 物流请求异常: " + e.getMessage();
+                    }
+                    if (!sent) {
+                        yield "补发失败：仓储管理员拒绝了打包请求（请检查物流网络连接与库存）";
+                    }
+                    yield "已提交补发打包请求: 物品=" + contents + " 目标=" + targetAddress
+                            + "（由 Create 物流仓储管理员打包发出）";
                 }
                 case "refresh" -> "已刷新";
                 case "create_market" -> {
