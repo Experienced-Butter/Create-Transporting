@@ -1004,17 +1004,14 @@ public final class FreightWorldData extends SavedData {
                             cfg.villageId(), MAX_ACTIVE_VILLAGE_ORDERS);
                     continue;
                 }
-                var profession = com.experiencedbutter.villagetransit.freight.village.VillageProfession
-                        .valueOf(cfg.profession().toUpperCase(java.util.Locale.ROOT));
-                var profile = com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile
-                        .builder(cfg.villageId())
-                        .population(Math.max(1, cfg.population()))
-                        .profession(profession, 1)
-                        .biome(com.experiencedbutter.villagetransit.freight.village.BiomeCategory.GENERIC)
-                        .markets(cfg.market())
-                        .hasValidReceivingBox(true)
-                        .lastCensusMillis(now)
-                        .build();
+                var profile = autoProfile(cfg, now);
+                java.util.List<com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile> peers
+                        = new java.util.ArrayList<>();
+                for (AutoVillage other : villages) {
+                    if (!other.villageId().equals(cfg.villageId())) {
+                        peers.add(autoProfile(other, now));
+                    }
+                }
                 var generator = com.experiencedbutter.villagetransit.freight.village.VillageOrderGenerator
                         .builder(settings,
                                 com.experiencedbutter.villagetransit.freight.village.FreightCatalog
@@ -1026,13 +1023,33 @@ public final class FreightWorldData extends SavedData {
                 // VILLAGE_PURCHASE with at least one supply order; this automatic path only
                 // posts orders that have a buyer (buyer-less supply drafts are skipped), so
                 // request twice the desired demand count to leave room for the demand half.
-                var drafts = generator.generate(profile, cycle * 31L + cfg.villageId().hashCode(),
+                var drafts = generator.generate(profile, peers, cycle * 31L + cfg.villageId().hashCode(),
                         Math.max(2, cfg.perCycle() * 2));
                 CreateVillageTransit.LOGGER.info("[freight] auto village {} drafts={} active={}",
                         cfg.villageId(), drafts.size(), activeOrderCountForVillage(cfg.villageId()));
                 int index = 0;
                 for (var draft : drafts) {
                     if (room <= 0) break;
+                    if (draft.isVillageToVillage()) {
+                        try {
+                            var order = draft.toFreightOrder(
+                                    "auto-" + cfg.villageId() + "-" + cycle + "-v" + index++, settings);
+                            if (activeOrderCountForVillage(order.buyer().id()) >= MAX_ACTIVE_VILLAGE_ORDERS
+                                    || (order.seller().isPresent() && activeOrderCountForVillage(
+                                    order.seller().get().id()) >= MAX_ACTIVE_VILLAGE_ORDERS)) {
+                                continue;
+                            }
+                            if (state.putOrder(order)) {
+                                markDirty();
+                                room--;
+                                spawnVirtualVillagePackage(server, order);
+                            }
+                        } catch (RuntimeException e) {
+                            CreateVillageTransit.LOGGER.warn("[freight] auto v2v order skipped for {}: {}",
+                                    cfg.villageId(), e.getMessage());
+                        }
+                        continue;
+                    }
                     if (draft.buyerOptional().isEmpty()) {
                         continue;
                     }
@@ -1053,6 +1070,90 @@ public final class FreightWorldData extends SavedData {
                         cfg.villageId(), e.getMessage());
             }
         }
+    }
+
+    private static com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile autoProfile(
+            AutoVillage cfg, long now) {
+        var profession = com.experiencedbutter.villagetransit.freight.village.VillageProfession
+                .valueOf(cfg.profession().toUpperCase(java.util.Locale.ROOT));
+        return com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile
+                .builder(cfg.villageId())
+                .population(Math.max(1, cfg.population()))
+                .profession(profession, 1)
+                .biome(com.experiencedbutter.villagetransit.freight.village.BiomeCategory.GENERIC)
+                .markets(cfg.market())
+                .hasValidReceivingBox(true)
+                .lastCensusMillis(now)
+                .build();
+    }
+
+    /** Puts a virtual village-to-village waybill package into the seller village's own receiving box. */
+    private void spawnVirtualVillagePackage(MinecraftServer server,
+                                            com.experiencedbutter.villagetransit.freight.FreightOrder order) {
+        var sellerRef = order.seller().orElse(null);
+        if (sellerRef == null || !sellerRef.isVillage() || order.deliveryAddresses().isEmpty()) return;
+        String sellerId = sellerRef.id();
+        String targetAddress = order.deliveryAddresses().iterator().next();
+        com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding sellerBinding = null;
+        for (var binding : state.addresses().snapshot()) {
+            if (binding.state() == com.experiencedbutter.villagetransit.freight.AddressRegistry.State.ACTIVE
+                    && binding.mode() == com.experiencedbutter.villagetransit.freight.AddressRegistry.Mode.VILLAGE
+                    && binding.owner().isVillage() && sellerId.equals(binding.owner().id())) {
+                sellerBinding = binding;
+                break;
+            }
+        }
+        if (sellerBinding == null) return;
+        for (var level : server.getAllLevels()) {
+            var box = findReceivingBox(level, sellerBinding);
+            if (box == null) continue;
+            int slot = -1;
+            for (int i = 0; i < box.inventory.getSlots(); i++) {
+                if (box.inventory.getStackInSlot(i).isEmpty()) {
+                    slot = i;
+                    break;
+                }
+            }
+            if (slot < 0) return;
+            String packageId = "pkg-v2v-" + java.util.UUID.randomUUID();
+            var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                    packageId, order.id(), targetAddress, true, java.util.Map.of(), System.currentTimeMillis());
+            if (!state.putPackage(pkg)) return;
+            var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
+                    packageId, order.id(), targetAddress, true, java.util.Map.of());
+            box.inventory.setStackInSlot(slot, stack);
+            box.setChanged();
+            markDirty();
+            CreateVillageTransit.LOGGER.info("[freight] v2v waybill {} placed in seller box {} -> {}",
+                    packageId, sellerBinding.fullAddress(), targetAddress);
+            return;
+        }
+    }
+
+    private static com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity findReceivingBox(
+            net.minecraft.server.level.ServerLevel level,
+            com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding binding) {
+        net.minecraft.core.BlockPos center;
+        try {
+            String[] p = binding.stationId().split(",");
+            center = new net.minecraft.core.BlockPos(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()),
+                    Integer.parseInt(p[2].trim()));
+        } catch (RuntimeException e) {
+            return null;
+        }
+        for (int dx = -16; dx <= 16; dx++) {
+            for (int dy = -8; dy <= 8; dy++) {
+                for (int dz = -16; dz <= 16; dz++) {
+                    net.minecraft.core.BlockPos pos = center.offset(dx, dy, dz);
+                    if (level.getBlockEntity(pos)
+                            instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box
+                            && binding.fullAddress().equals(box.fullAddress())) {
+                        return box;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** Reads the freight settings from the loaded config, falling back to the pure defaults. */
