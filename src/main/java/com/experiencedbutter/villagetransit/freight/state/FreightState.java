@@ -236,12 +236,36 @@ public final class FreightState {
                     || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
                 continue;
             }
+            if (isVillageToVillage(order)) continue;
             boolean buyer = order.buyer().isVillage() && villageId.equals(order.buyer().id());
             boolean seller = order.seller().filter(com.experiencedbutter.villagetransit.freight.TradeEntityRef::isVillage)
                     .map(s -> villageId.equals(s.id())).orElse(false);
             if (buyer || seller) count++;
         }
         return count;
+    }
+
+    /** Active village-to-village orders where the village is buyer or seller (separate 32-slot bucket). */
+    public int activeV2vOrderCountForVillage(String villageId) {
+        if (villageId == null || villageId.isBlank()) return 0;
+        int count = 0;
+        for (com.experiencedbutter.villagetransit.freight.FreightOrder order : orders.values()) {
+            if (order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
+                continue;
+            }
+            if (!isVillageToVillage(order)) continue;
+            boolean buyer = villageId.equals(order.buyer().id());
+            boolean seller = order.seller().map(s -> villageId.equals(s.id())).orElse(false);
+            if (buyer || seller) count++;
+        }
+        return count;
+    }
+
+    public static boolean isVillageToVillage(com.experiencedbutter.villagetransit.freight.FreightOrder order) {
+        return order.buyer().isVillage()
+                && order.seller().filter(com.experiencedbutter.villagetransit.freight.TradeEntityRef::isVillage).isPresent();
     }
 
     public int syncMarketMembershipsFromAddresses() {

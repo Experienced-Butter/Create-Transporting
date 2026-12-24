@@ -913,6 +913,11 @@ public final class FreightWorldData extends SavedData {
     }
 
     public static final int MAX_ACTIVE_VILLAGE_ORDERS = 32;
+    public static final int MAX_ACTIVE_V2V_ORDERS = 32;
+
+    public int activeV2vOrderCountForVillage(String villageId) {
+        return state.activeV2vOrderCountForVillage(villageId);
+    }
 
     /** Active (OPEN/LOCKED/PARTIAL) orders where the village is buyer or seller. */
     public int activeOrderCountForVillage(String villageId) {
@@ -924,11 +929,10 @@ public final class FreightWorldData extends SavedData {
         if (villageId == null || villageId.isBlank()) return 0;
         java.util.Set<String> orderIds = new java.util.HashSet<>();
         for (var order : state.orders().values()) {
-            boolean buyer = order.buyer().isVillage() && villageId.equals(order.buyer().id());
             boolean seller = order.seller()
                     .filter(com.experiencedbutter.villagetransit.freight.TradeEntityRef::isVillage)
                     .map(s -> villageId.equals(s.id())).orElse(false);
-            if (buyer || seller) orderIds.add(order.id());
+            if (seller) orderIds.add(order.id());
         }
         int count = 0;
         for (var pkg : state.packages().values()) {
@@ -998,14 +1002,19 @@ public final class FreightWorldData extends SavedData {
         if (villages.isEmpty()) {
             return;
         }
+        java.util.Map<String, String> addressByVillage = new java.util.HashMap<>();
+        for (AutoVillage v : villages) {
+            addressByVillage.put(v.villageId(), v.address());
+        }
         long now = System.currentTimeMillis();
         for (AutoVillage cfg : villages) {
             try {
                 int room = MAX_ACTIVE_VILLAGE_ORDERS - activeOrderCountForVillage(cfg.villageId());
-                if (room <= 0) {
+                int roomV2v = MAX_ACTIVE_V2V_ORDERS - activeV2vOrderCountForVillage(cfg.villageId());
+                if (room <= 0 && roomV2v <= 0) {
                     CreateVillageTransit.LOGGER.info(
-                            "[freight] auto village {} reached active order limit {}",
-                            cfg.villageId(), MAX_ACTIVE_VILLAGE_ORDERS);
+                            "[freight] auto village {} reached active order limits ({}/{})",
+                            cfg.villageId(), MAX_ACTIVE_VILLAGE_ORDERS, MAX_ACTIVE_V2V_ORDERS);
                     continue;
                 }
                 var profile = autoProfile(cfg, now);
@@ -1020,7 +1029,10 @@ public final class FreightWorldData extends SavedData {
                         .builder(settings,
                                 com.experiencedbutter.villagetransit.freight.village.FreightCatalog
                                         .defaultCatalog(settings))
-                        .addresses(v -> java.util.Set.of(cfg.address()))
+                        .addresses(v -> {
+                            String addr = addressByVillage.get(v.villageId());
+                            return addr == null || addr.isBlank() ? java.util.Set.of() : java.util.Set.of(addr);
+                        })
                         .createdAt(now)
                         .build();
                 // The generator splits a single-village batch between VILLAGE_SUPPLY and
@@ -1033,19 +1045,19 @@ public final class FreightWorldData extends SavedData {
                         cfg.villageId(), drafts.size(), activeOrderCountForVillage(cfg.villageId()));
                 int index = 0;
                 for (var draft : drafts) {
-                    if (room <= 0) break;
                     if (draft.isVillageToVillage()) {
+                        if (roomV2v <= 0) continue;
                         try {
                             var order = draft.toFreightOrder(
                                     "auto-" + cfg.villageId() + "-" + cycle + "-v" + index++, settings);
-                            if (activeOrderCountForVillage(order.buyer().id()) >= MAX_ACTIVE_VILLAGE_ORDERS
-                                    || (order.seller().isPresent() && activeOrderCountForVillage(
-                                    order.seller().get().id()) >= MAX_ACTIVE_VILLAGE_ORDERS)) {
+                            if (activeV2vOrderCountForVillage(order.buyer().id()) >= MAX_ACTIVE_V2V_ORDERS
+                                    || (order.seller().isPresent() && activeV2vOrderCountForVillage(
+                                    order.seller().get().id()) >= MAX_ACTIVE_V2V_ORDERS)) {
                                 continue;
                             }
                             if (state.putOrder(order)) {
                                 markDirty();
-                                room--;
+                                roomV2v--;
                                 spawnVirtualVillagePackage(server, order);
                             }
                         } catch (RuntimeException e) {
@@ -1057,6 +1069,7 @@ public final class FreightWorldData extends SavedData {
                     if (draft.buyerOptional().isEmpty()) {
                         continue;
                     }
+                    if (room <= 0) continue;
                     try {
                         var order = draft.toFreightOrder(
                                 "auto-" + cfg.villageId() + "-" + cycle + "-" + index++, settings);
