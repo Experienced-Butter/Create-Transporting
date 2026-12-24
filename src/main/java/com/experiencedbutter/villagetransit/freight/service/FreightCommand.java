@@ -751,8 +751,13 @@ public final class FreightCommand {
             var drafts = generator.generate(profile, System.nanoTime(), count);
             int posted = 0;
             int skipped = 0;
+            int room = FreightWorldData.MAX_ACTIVE_VILLAGE_ORDERS - wd.activeOrderCountForVillage(villageId);
             long stamp = System.currentTimeMillis();
             for (var draft : drafts) {
+                if (posted >= room) {
+                    skipped++;
+                    continue;
+                }
                 if (draft.buyerOptional().isEmpty()) {
                     skipped++;
                     continue;

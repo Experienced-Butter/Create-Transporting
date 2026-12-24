@@ -88,6 +88,9 @@ public final class ModNetwork {
         for (ItemStack stack : record.passengers) {
             copy.add(stack.copy());
         }
+        String villageId = key.dimension().location() + "@" + key.pos().toShortString();
+        var freightData = com.experiencedbutter.villagetransit.freight.service.FreightWorldData
+                .get(level.getServer());
         PacketDistributor.sendToPlayer(player, new StationDataPayload(
                 key.pos(),
                 record.state.ordinal(),
@@ -102,6 +105,8 @@ public final class ModNetwork {
                 record.lastReason == null ? "" : record.lastReason,
                 record.payoutWindowSum,
                 com.experiencedbutter.villagetransit.config.VTConfig.get().hourlyCapPerStation,
+                freightData.activeOrderCountForVillage(villageId),
+                freightData.pendingPackageCountForVillage(villageId),
                 copy));
         if (com.experiencedbutter.villagetransit.config.VTConfig.get().logCensus) {
             CreateVillageTransit.LOGGER.info("[sync] sent station data for {}", key.pos());

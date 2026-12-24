@@ -68,7 +68,7 @@ public final class GuiDemo {
                         Travellers.create(PassengerPurpose.TRAVEL, 5, origin, 0L),
                         Travellers.create(PassengerPurpose.TRADE, 8, origin, 0L),
                         Travellers.create(PassengerPurpose.RELOCATE, 10, origin, 0L));
-                ClientStationCache.put(new StationDataPayload(pos, 1, 27, 18, 6, 12, 42, 24, false, 64, "", 1234L, 6000, travellers));
+        ClientStationCache.put(new StationDataPayload(pos, 1, 27, 18, 6, 12, 42, 24, false, 64, "", 1234L, 6000, 0, 0, travellers));
                 minecraft.setScreen(new VillageStationScreen(
                         new VillageStationMenu(0, inventory, pos), inventory,
                         Component.translatable("block.create_village_transit.village_station")));

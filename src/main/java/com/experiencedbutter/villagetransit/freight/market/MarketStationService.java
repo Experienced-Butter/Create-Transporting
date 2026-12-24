@@ -40,9 +40,17 @@ public final class MarketStationService {
             if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED) {
                 return;
             }
-            if (!marketFilter.isBlank() && !o.tenderMarkets().isEmpty()
-                    && !o.tenderMarkets().contains(marketFilter)) {
-                return;
+            if (!marketFilter.isBlank() && !o.tenderMarkets().isEmpty()) {
+                boolean matches = false;
+                for (String tender : o.tenderMarkets()) {
+                    if (tender.equals(marketFilter) || tender.equalsIgnoreCase(be.marketName())
+                            || wd.state().market(tender).map(m -> m.id().equals(marketFilter)).orElse(false)
+                            || wd.state().marketByName(tender).map(m -> m.id().equals(marketFilter)).orElse(false)) {
+                        matches = true;
+                        break;
+                    }
+                }
+                if (!matches) return;
             }
             String items = o.lines().stream().map(l -> l.itemId() + "x" + l.required())
                     .reduce((a, b) -> a + "," + b).orElse("-");
@@ -56,6 +64,7 @@ public final class MarketStationService {
             for (String marketId : o.tenderMarkets()) {
                 if (orderMarkets.length() > 0) orderMarkets.append(',');
                 orderMarkets.append(wd.state().market(marketId)
+                        .or(() -> wd.state().marketByName(marketId))
                         .map(com.experiencedbutter.villagetransit.freight.state.Market::name).orElse(marketId));
             }
             if (orderMarkets.length() == 0) {

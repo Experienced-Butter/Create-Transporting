@@ -796,7 +796,7 @@ public final class VTCommand {
                     level.getGameTime()));
         }
         var payload = new com.experiencedbutter.villagetransit.network.StationDataPayload(
-                pos, 1, 27, 18, 6, 12, 42, 24, false, 64, "not_in_village_structure", 1234L, 6000, stacks);
+                pos, 1, 27, 18, 6, 12, 42, 24, false, 64, "not_in_village_structure", 1234L, 6000, 0, 0, stacks);
         var buffer = new net.minecraft.network.RegistryFriendlyByteBuf(
                 io.netty.buffer.Unpooled.buffer(), level.registryAccess());
         com.experiencedbutter.villagetransit.network.StationDataPayload.STREAM_CODEC.encode(buffer, payload);

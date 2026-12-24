@@ -443,14 +443,19 @@ public class MarketStationScreen extends Screen {
                 int y = top + LIST_Y + i * rowH;
                 boolean hover = mouseX >= left + LIST_X && mouseX <= left + LIST_X + LIST_W
                         && mouseY >= y && mouseY <= y + rowH - 1;
+                boolean selected = row[0].equals(selectedRow);
                 g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + rowH - 2,
-                        hover ? 0xFF3A4350 : ((scroll + i) % 2 == 0 ? 0xFF262D36 : 0xFF2B323C));
+                        selected ? 0xFF3D5068 : (hover ? 0xFF3A4350
+                                : ((scroll + i) % 2 == 0 ? 0xFF262D36 : 0xFF2B323C)));
                 int bx = left + LIST_X + 3, by = y + 3;
                 boolean accepted = !"OPEN".equals(row[1]) && !"CANCELLED".equals(row[1]);
                 if (accepted) {
                     // Accepted / locked orders use a blue marker.
                     g.fill(bx, by, bx + 10, by + 10, 0xFF3B82F6);
-                } else if (row[0].equals(selectedRow)) {
+                    if (selected) {
+                        g.fill(bx + 2, by + 2, bx + 8, by + 8, 0xFFFFFFFF);
+                    }
+                } else if (selected) {
                     g.fill(bx, by, bx + 10, by + 10, 0xFF2FD27A);
                 } else {
                     g.fill(bx, by, bx + 10, by + 10, 0xFF11151A);

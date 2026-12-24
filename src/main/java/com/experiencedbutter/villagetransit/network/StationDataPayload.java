@@ -25,6 +25,8 @@ public record StationDataPayload(BlockPos pos,
                                  String reason,
                                  long payoutWindowSum,
                                  int hourlyCap,
+                                 int activeVillageOrders,
+                                 int pendingVillagePackages,
                                  List<ItemStack> passengers) implements CustomPacketPayload {
 
     public static final Type<StationDataPayload> TYPE =
@@ -45,6 +47,8 @@ public record StationDataPayload(BlockPos pos,
                 net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.encode(buffer, payload.reason());
                 buffer.writeVarLong(payload.payoutWindowSum());
                 buffer.writeVarInt(Math.max(0, payload.hourlyCap()));
+                buffer.writeVarInt(Math.max(0, payload.activeVillageOrders()));
+                buffer.writeVarInt(Math.max(0, payload.pendingVillagePackages()));
                 ItemStack.OPTIONAL_LIST_STREAM_CODEC.encode(buffer, payload.passengers());
             },
             buffer -> new StationDataPayload(
@@ -60,6 +64,8 @@ public record StationDataPayload(BlockPos pos,
                     buffer.readVarInt(),
                     net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.decode(buffer),
                     buffer.readVarLong(),
+                    buffer.readVarInt(),
+                    buffer.readVarInt(),
                     buffer.readVarInt(),
                     ItemStack.OPTIONAL_LIST_STREAM_CODEC.decode(buffer)));
 

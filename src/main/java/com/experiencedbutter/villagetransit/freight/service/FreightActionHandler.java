@@ -167,6 +167,11 @@ public final class FreightActionHandler implements ActionHandler {
         if (state.order(order.id()).isPresent()) {
             return ApplyResult.failed(REASON_DUPLICATE_ORDER);
         }
+        if (order.buyer().isVillage()
+                && state.activeOrderCountForVillage(order.buyer().id())
+                >= FreightWorldData.MAX_ACTIVE_VILLAGE_ORDERS) {
+            return ApplyResult.failed("village_order_limit");
+        }
         if (!state.putOrder(order)) {
             return ApplyResult.failed(REASON_DUPLICATE_ORDER);
         }

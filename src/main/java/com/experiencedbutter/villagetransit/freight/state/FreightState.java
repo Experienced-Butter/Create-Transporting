@@ -226,6 +226,24 @@ public final class FreightState {
      * only receiving-box addresses in ACTIVE or SUSPENDED state count. QUARANTINE / removed
      * addresses (and legacy command-only memberships) do not.
      */
+    /** Active (OPEN/LOCKED/PARTIAL) orders where the village is buyer or seller. */
+    public int activeOrderCountForVillage(String villageId) {
+        if (villageId == null || villageId.isBlank()) return 0;
+        int count = 0;
+        for (com.experiencedbutter.villagetransit.freight.FreightOrder order : orders.values()) {
+            if (order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
+                continue;
+            }
+            boolean buyer = order.buyer().isVillage() && villageId.equals(order.buyer().id());
+            boolean seller = order.seller().filter(com.experiencedbutter.villagetransit.freight.TradeEntityRef::isVillage)
+                    .map(s -> villageId.equals(s.id())).orElse(false);
+            if (buyer || seller) count++;
+        }
+        return count;
+    }
+
     public int syncMarketMembershipsFromAddresses() {
         Map<String, LinkedHashSet<String>> orgsByMarket = new LinkedHashMap<>();
         Map<String, LinkedHashSet<String>> villagesByMarket = new LinkedHashMap<>();

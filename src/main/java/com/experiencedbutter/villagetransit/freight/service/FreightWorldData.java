@@ -912,6 +912,34 @@ public final class FreightWorldData extends SavedData {
         return data;
     }
 
+    public static final int MAX_ACTIVE_VILLAGE_ORDERS = 32;
+
+    /** Active (OPEN/LOCKED/PARTIAL) orders where the village is buyer or seller. */
+    public int activeOrderCountForVillage(String villageId) {
+        return state.activeOrderCountForVillage(villageId);
+    }
+
+    /** Packages still waiting in a box (IN_BOX) for orders owned by this village. */
+    public int pendingPackageCountForVillage(String villageId) {
+        if (villageId == null || villageId.isBlank()) return 0;
+        java.util.Set<String> orderIds = new java.util.HashSet<>();
+        for (var order : state.orders().values()) {
+            boolean buyer = order.buyer().isVillage() && villageId.equals(order.buyer().id());
+            boolean seller = order.seller()
+                    .filter(com.experiencedbutter.villagetransit.freight.TradeEntityRef::isVillage)
+                    .map(s -> villageId.equals(s.id())).orElse(false);
+            if (buyer || seller) orderIds.add(order.id());
+        }
+        int count = 0;
+        for (var pkg : state.packages().values()) {
+            if (orderIds.contains(pkg.orderId())
+                    && pkg.state() == com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_BOX) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     /** Generates queued village demand/supply orders once per market cycle for registered auto-villages. */
     private void generateAutoVillageOrders(MinecraftServer server, long cycle) {
         if (autoVillages.isEmpty()) {
@@ -920,6 +948,13 @@ public final class FreightWorldData extends SavedData {
         long now = System.currentTimeMillis();
         for (AutoVillage cfg : autoVillages.values()) {
             try {
+                int room = MAX_ACTIVE_VILLAGE_ORDERS - activeOrderCountForVillage(cfg.villageId());
+                if (room <= 0) {
+                    CreateVillageTransit.LOGGER.info(
+                            "[freight] auto village {} reached active order limit {}",
+                            cfg.villageId(), MAX_ACTIVE_VILLAGE_ORDERS);
+                    continue;
+                }
                 var profession = com.experiencedbutter.villagetransit.freight.village.VillageProfession
                         .valueOf(cfg.profession().toUpperCase(java.util.Locale.ROOT));
                 var profile = com.experiencedbutter.villagetransit.freight.village.VillageEconomicProfile
@@ -946,6 +981,7 @@ public final class FreightWorldData extends SavedData {
                         Math.max(2, cfg.perCycle() * 2));
                 int index = 0;
                 for (var draft : drafts) {
+                    if (room <= 0) break;
                     if (draft.buyerOptional().isEmpty()) {
                         continue;
                     }
@@ -955,6 +991,7 @@ public final class FreightWorldData extends SavedData {
                         submitAction(server, new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(
                                 com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(cfg.villageId()),
                                 order));
+                        room--;
                     } catch (RuntimeException e) {
                         CreateVillageTransit.LOGGER.warn("[freight] auto order skipped for {}: {}",
                                 cfg.villageId(), e.getMessage());
