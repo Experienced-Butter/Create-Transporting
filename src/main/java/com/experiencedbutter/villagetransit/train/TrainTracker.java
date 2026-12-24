@@ -359,6 +359,7 @@ public final class TrainTracker {
         try {
             com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture.stampTrainPackages(
                     server.overworld(), trainItemStorage(train), train.owner);
+            loadOutboundPackagesToTrain(server, train, station);
         } catch (RuntimeException e) {
             CreateVillageTransit.LOGGER.warn("[freight] train carrier capture failed for train {}: {}",
                     train.id, e.getMessage());
@@ -423,6 +424,66 @@ public final class TrainTracker {
         if (cfg.logTransfers) {
             CreateVillageTransit.LOGGER.info("[transfer] train {} at {} -> alighted {} stayed {} boarded {} paid {} waiting {} seats {} free {}",
                     train.id, lamp.village.pos(), outcome.alighted(), outcome.stayed(), outcome.boarded(), outcome.paid(), waitingBefore, seats.size(), freeSeatsBefore);
+        }
+    }
+
+    /** On arrival, loads packages waiting in nearby receiving boxes into the train's storages. */
+    private static void loadOutboundPackagesToTrain(MinecraftServer server, Train train, GlobalStation station) {
+        if (station == null || station.blockEntityPos == null || train.owner == null) return;
+        ServerLevel level = server.getLevel(station.blockEntityDimension);
+        if (level == null) level = server.overworld();
+        BlockPos center = station.blockEntityPos;
+        List<net.neoforged.neoforge.items.IItemHandler> storages = trainItemStorage(train);
+        if (storages.isEmpty()) return;
+        var carrier = com.experiencedbutter.villagetransit.freight.CarrierRef.train(train.owner.toString());
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(server);
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-16, -8, -16), center.offset(16, 8, 16))) {
+            if (!(level.getBlockEntity(p)
+                    instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box)) {
+                continue;
+            }
+            if (box.targetType() == 0 || box.targetPos().equals(BlockPos.ZERO)) continue;
+            if (!box.targetPos().closerThan(center, 17.0)) continue;
+            if (!"ACTIVE".equals(box.status())) continue;
+            for (int slot = 0; slot < box.inventory.getSlots(); slot++) {
+                ItemStack stack = box.inventory.getStackInSlot(slot);
+                String target = null;
+                boolean freight = false;
+                if (com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.isPackage(stack)) {
+                    target = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.targetAddress(stack);
+                    freight = true;
+                } else if (stack.getItem()
+                        instanceof com.simibubi.create.content.logistics.box.PackageItem) {
+                    target = com.simibubi.create.content.logistics.box.PackageItem.getAddress(stack);
+                }
+                if (target == null || target.isBlank() || target.equals(box.fullAddress())) continue;
+                int original = stack.getCount();
+                ItemStack remaining = stack.copy();
+                for (var handler : storages) {
+                    if (remaining.isEmpty()) break;
+                    for (int s = 0; s < handler.getSlots() && !remaining.isEmpty(); s++) {
+                        ItemStack offer = remaining.copy();
+                        if (freight) {
+                            com.experiencedbutter.villagetransit.freight.box.FreightPackageItem
+                                    .setFirstCarrier(offer, carrier);
+                        }
+                        ItemStack leftover = handler.insertItem(s, offer, false);
+                        int inserted = offer.getCount() - leftover.getCount();
+                        if (inserted > 0) remaining = leftover.copy();
+                    }
+                }
+                if (remaining.getCount() >= original) continue;
+                int loaded = original - remaining.getCount();
+                if (freight) {
+                    wd.takePackageFromOrigin(
+                            com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.packageId(stack),
+                            carrier);
+                }
+                box.inventory.setStackInSlot(slot, remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+                box.setChanged();
+                CreateVillageTransit.LOGGER.info("[freight] loaded {} outbound package(s) from box {} ({}) onto train {} -> {}",
+                        loaded, box.fullAddress(), p.toShortString(), train.id, target);
+            }
         }
     }
 

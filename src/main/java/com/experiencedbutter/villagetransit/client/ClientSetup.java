@@ -28,5 +28,9 @@ public final class ClientSetup {
                 (net.minecraft.world.level.block.entity.BlockEntityType<com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity>)
                         (net.minecraft.world.level.block.entity.BlockEntityType<?>) com.experiencedbutter.villagetransit.registry.ModBlockEntities.MARKET_STATION.get(),
                 MarketStationRenderer::new);
+        event.registerBlockEntityRenderer(
+                (net.minecraft.world.level.block.entity.BlockEntityType<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity>)
+                        (net.minecraft.world.level.block.entity.BlockEntityType<?>) com.experiencedbutter.villagetransit.registry.ModBlockEntities.RECEIVING_BOX.get(),
+                ReceivingBoxFlagRenderer::new);
     }
 }

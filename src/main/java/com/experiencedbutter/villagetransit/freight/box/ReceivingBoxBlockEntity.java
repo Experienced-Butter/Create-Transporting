@@ -35,6 +35,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
+            syncToClient();
         }
 
         @Override
@@ -633,6 +634,25 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             } catch (RuntimeException ignored) {
             }
         }
+    }
+
+    /** True when the box holds any package whose destination is not this box's own address. */
+    public boolean hasOutboundPackages() {
+        String own = fullAddress == null ? "" : fullAddress;
+        for (int i = 0; i < inventory.getSlots(); i++) {
+            ItemStack stack = inventory.getStackInSlot(i);
+            if (stack.isEmpty()) continue;
+            String target = null;
+            if (FreightPackageItem.isPackage(stack)) {
+                target = FreightPackageItem.targetAddress(stack);
+            } else if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem) {
+                target = com.simibubi.create.content.logistics.box.PackageItem.getAddress(stack);
+            }
+            if (target != null && !target.isBlank() && !target.equals(own)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
