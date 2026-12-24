@@ -225,6 +225,18 @@ public class DebugAddon {
                         .then(Commands.argument("item", ResourceLocationArgument.id())
                                 .executes(DebugAddon::packItem)))
                 .then(Commands.literal("unseal").executes(DebugAddon::unsealHeld))
+                .then(Commands.literal("village")
+                        .then(Commands.literal("info")
+                                .executes(context -> villageInfo(context.getSource(), ""))
+                                .then(Commands.argument("filter", StringArgumentType.greedyString())
+                                        .executes(context -> villageInfo(context.getSource(),
+                                                StringArgumentType.getString(context, "filter")))))
+                        .then(Commands.literal("pack")
+                                .then(Commands.argument("orderId", StringArgumentType.word())
+                                        .executes(DebugAddon::villagePack)))
+                        .then(Commands.literal("deliver")
+                                .then(Commands.argument("orderId", StringArgumentType.word())
+                                        .executes(DebugAddon::villageDeliver))))
                 .then(Commands.literal("fooddump")
                         .executes(context -> dumpFoods(context.getSource(), ""))
                         .then(Commands.argument("filter", StringArgumentType.greedyString())
@@ -358,6 +370,143 @@ public class DebugAddon {
             source.sendFailure(Component.literal("[cvdebug] Could not reset " + key + ": " + error.getMessage()));
             return 0;
         }
+    }
+
+    // ------------------------------------------------------------------ village freight debug helpers
+
+    private static int villageInfo(CommandSourceStack source, String filter) {
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        var transit = com.experiencedbutter.villagetransit.data.VillageTransitData.get(source.getServer());
+        String needle = filter == null ? "" : filter.trim();
+        int shown = 0;
+        for (var binding : wd.state().addresses().snapshot()) {
+            if (binding.state() != com.experiencedbutter.villagetransit.freight.AddressRegistry.State.ACTIVE
+                    || binding.mode() != com.experiencedbutter.villagetransit.freight.AddressRegistry.Mode.VILLAGE
+                    || !binding.owner().isVillage()) continue;
+            String villageId = binding.owner().id();
+            if (!needle.isEmpty() && !villageId.contains(needle) && !binding.fullAddress().contains(needle)) continue;
+            int pop = 0;
+            for (var entry : transit.entries()) {
+                if ((entry.getKey().dimension().location() + "@" + entry.getKey().pos().toShortString())
+                        .equals(villageId)) {
+                    pop = entry.getValue().villagers;
+                    break;
+                }
+            }
+            int active = wd.activeOrderCountForVillage(villageId);
+            int pending = wd.pendingPackageCountForVillage(villageId);
+            String line = "[cvdebug] village=" + villageId + " pop=" + pop + " activeOrders=" + active
+                    + "/32 pendingPackages=" + pending + " market=" + binding.market()
+                    + " box=" + binding.fullAddress() + " coords=" + binding.stationId();
+            source.sendSuccess(() -> Component.literal(line), false);
+            int count = 0;
+            for (var order : wd.state().orders().values()) {
+                boolean involved = (order.buyer().isVillage() && order.buyer().id().equals(villageId))
+                        || order.seller().filter(s -> s.isVillage() && s.id().equals(villageId)).isPresent();
+                if (!involved) continue;
+                if (count++ >= 8) {
+                    source.sendSuccess(() -> Component.literal("[cvdebug]   ... more orders omitted"), false);
+                    break;
+                }
+                String s = "[cvdebug]   order=" + order.id() + " status=" + order.status()
+                        + " buyer=" + order.buyer().kind() + ":" + order.buyer().id()
+                        + " seller=" + order.seller().map(x -> x.kind() + ":" + x.id()).orElse("-")
+                        + " lines=" + order.lines() + " addr=" + order.deliveryAddresses();
+                source.sendSuccess(() -> Component.literal(s), false);
+            }
+            shown++;
+        }
+        if (shown == 0) {
+            source.sendFailure(Component.literal("[cvdebug] No active village receiving-box binding matches '"
+                    + needle + "'. Use /cvdebug village info without arguments to list all."));
+            return 0;
+        }
+        return shown;
+    }
+
+    private static int villagePack(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        String orderId = StringArgumentType.getString(context, "orderId");
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        var order = wd.state().order(orderId).orElse(null);
+        if (order == null) {
+            source.sendFailure(Component.literal("[cvdebug] Unknown order: " + orderId));
+            return 0;
+        }
+        java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
+        for (var line : order.lines()) {
+            if (line.remaining() > 0) contents.merge(line.itemId(), line.remaining(), Integer::sum);
+        }
+        if (contents.isEmpty()) {
+            source.sendFailure(Component.literal("[cvdebug] Order has no remaining goods: " + orderId));
+            return 0;
+        }
+        if (order.deliveryAddresses().isEmpty()) {
+            source.sendFailure(Component.literal("[cvdebug] Order has no delivery address: " + orderId));
+            return 0;
+        }
+        var existing = wd.state().packages().values().stream()
+                .filter(p -> p.orderId().equals(orderId)
+                        && p.state() == com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_BOX)
+                .findFirst().orElse(null);
+        if (existing != null) {
+            var result = wd.settlePackage(existing);
+            String msg = "[cvdebug] Delivered existing package " + existing.packageId() + " for " + orderId
+                    + " settled=" + result.settled() + " completed=" + result.completed()
+                    + " reason=" + result.reason() + " orderStatus=" + order.status();
+            source.sendSuccess(() -> Component.literal(msg), false);
+            return result.settled() ? 1 : 0;
+        }
+        String target = order.deliveryAddresses().iterator().next();
+        String packageId = "dbg-" + System.nanoTime();
+        var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                packageId, orderId, target, false, contents, System.currentTimeMillis());
+        if (wd.state().putPackage(pkg)) wd.markDirty();
+        var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
+                packageId, orderId, target, false, contents);
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+        source.sendSuccess(() -> Component.literal("[cvdebug] Packed " + contents + " -> package " + packageId
+                + " for " + orderId + " target=" + target + " (in inventory)"), false);
+        return 1;
+    }
+
+    private static int villageDeliver(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        String orderId = StringArgumentType.getString(context, "orderId");
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        var order = wd.state().order(orderId).orElse(null);
+        if (order == null) {
+            source.sendFailure(Component.literal("[cvdebug] Unknown order: " + orderId));
+            return 0;
+        }
+        java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
+        for (var line : order.lines()) {
+            if (line.remaining() > 0) contents.merge(line.itemId(), line.remaining(), Integer::sum);
+        }
+        if (contents.isEmpty()) {
+            source.sendFailure(Component.literal("[cvdebug] Order has no remaining goods: " + orderId));
+            return 0;
+        }
+        if (order.deliveryAddresses().isEmpty()) {
+            source.sendFailure(Component.literal("[cvdebug] Order has no delivery address: " + orderId));
+            return 0;
+        }
+        String target = order.deliveryAddresses().iterator().next();
+        String packageId = "dbg-" + System.nanoTime();
+        long now = System.currentTimeMillis();
+        var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                packageId, orderId, target, false, contents, now);
+        pkg.takeFromOrigin(com.experiencedbutter.villagetransit.freight.CarrierRef
+                .manualPlayer(player.getGameProfile().getName()), now, wd.settings());
+        if (wd.state().putPackage(pkg)) wd.markDirty();
+        var result = wd.settlePackage(packageId, orderId, contents, false, target);
+        String msg = "[cvdebug] Delivered " + orderId + " package=" + packageId + " result settled="
+                + result.settled() + " completed=" + result.completed() + " reason=" + result.reason()
+                + " orderStatus=" + order.status();
+        source.sendSuccess(() -> Component.literal(msg), false);
+        return result.settled() ? 1 : 0;
     }
 
     // ------------------------------------------------------------------ integration food dump

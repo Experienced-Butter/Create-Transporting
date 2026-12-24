@@ -259,8 +259,11 @@ public final class MarketStationService {
                     }
                     String targetAddress = order.deliveryAddresses().iterator().next();
                     String packageId = "pkg-" + System.nanoTime();
+                    long now = System.currentTimeMillis();
                     var domainPackage = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
-                            packageId, order.id(), targetAddress, false, contents, System.currentTimeMillis());
+                            packageId, order.id(), targetAddress, false, contents, now);
+                    domainPackage.takeFromOrigin(com.experiencedbutter.villagetransit.freight.CarrierRef
+                            .manualPlayer(player.getGameProfile().getName()), now, wd.settings());
                     if (wd.state().putPackage(domainPackage)) {
                         wd.markDirty();
                     }
