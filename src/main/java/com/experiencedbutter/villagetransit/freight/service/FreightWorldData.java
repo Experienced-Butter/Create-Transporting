@@ -966,6 +966,8 @@ public final class FreightWorldData extends SavedData {
         for (var entry : activeByVillage.entrySet()) {
             if (seen.contains(entry.getKey())) continue;
             int population = villagePopulation(transit, entry.getKey());
+            CreateVillageTransit.LOGGER.info("[freight] auto village candidate {} population={} market={} box={}",
+                    entry.getKey(), population, entry.getValue().market(), entry.getValue().fullAddress());
             if (population <= 0) continue;
             var binding = entry.getValue();
             result.add(new AutoVillage(entry.getKey(), "FARMER", Math.max(1, population),
@@ -988,6 +990,7 @@ public final class FreightWorldData extends SavedData {
     /** Generates village demand/supply orders once per market cycle for eligible villages. */
     private void generateAutoVillageOrders(MinecraftServer server, long cycle) {
         java.util.List<AutoVillage> villages = effectiveAutoVillages(server);
+        CreateVillageTransit.LOGGER.info("[freight] auto order cycle {}: eligible villages={}", cycle, villages.size());
         if (villages.isEmpty()) {
             return;
         }
@@ -1025,6 +1028,8 @@ public final class FreightWorldData extends SavedData {
                 // request twice the desired demand count to leave room for the demand half.
                 var drafts = generator.generate(profile, cycle * 31L + cfg.villageId().hashCode(),
                         Math.max(2, cfg.perCycle() * 2));
+                CreateVillageTransit.LOGGER.info("[freight] auto village {} drafts={} active={}",
+                        cfg.villageId(), drafts.size(), activeOrderCountForVillage(cfg.villageId()));
                 int index = 0;
                 for (var draft : drafts) {
                     if (room <= 0) break;
