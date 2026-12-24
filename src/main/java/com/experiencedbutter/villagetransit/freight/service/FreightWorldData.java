@@ -940,13 +940,59 @@ public final class FreightWorldData extends SavedData {
         return count;
     }
 
-    /** Generates queued village demand/supply orders once per market cycle for registered auto-villages. */
+    /**
+     * Villages that should currently generate orders: every village with at least one ACTIVE
+     * village receiving-box address and a living population, plus still-valid explicit
+     * auto-village registrations.
+     */
+    private java.util.List<AutoVillage> effectiveAutoVillages(MinecraftServer server) {
+        var transit = com.experiencedbutter.villagetransit.data.VillageTransitData.get(server);
+        java.util.Map<String, com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding> activeByVillage
+                = new java.util.LinkedHashMap<>();
+        for (var binding : state.addresses().snapshot()) {
+            if (binding.state() != com.experiencedbutter.villagetransit.freight.AddressRegistry.State.ACTIVE) continue;
+            if (binding.mode() != com.experiencedbutter.villagetransit.freight.AddressRegistry.Mode.VILLAGE) continue;
+            if (!binding.owner().isVillage()) continue;
+            activeByVillage.putIfAbsent(binding.owner().id(), binding);
+        }
+        java.util.List<AutoVillage> result = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (AutoVillage cfg : autoVillages.values()) {
+            if (!activeByVillage.containsKey(cfg.villageId())) continue;
+            if (villagePopulation(transit, cfg.villageId()) <= 0) continue;
+            result.add(cfg);
+            seen.add(cfg.villageId());
+        }
+        for (var entry : activeByVillage.entrySet()) {
+            if (seen.contains(entry.getKey())) continue;
+            int population = villagePopulation(transit, entry.getKey());
+            if (population <= 0) continue;
+            var binding = entry.getValue();
+            result.add(new AutoVillage(entry.getKey(), "FARMER", Math.max(1, population),
+                    binding.market(), binding.fullAddress(), 1));
+        }
+        return result;
+    }
+
+    private static int villagePopulation(com.experiencedbutter.villagetransit.data.VillageTransitData transit,
+                                         String villageId) {
+        for (var entry : transit.entries()) {
+            String id = entry.getKey().dimension().location() + "@" + entry.getKey().pos().toShortString();
+            if (id.equals(villageId)) {
+                return entry.getValue().villagers;
+            }
+        }
+        return 0;
+    }
+
+    /** Generates village demand/supply orders once per market cycle for eligible villages. */
     private void generateAutoVillageOrders(MinecraftServer server, long cycle) {
-        if (autoVillages.isEmpty()) {
+        java.util.List<AutoVillage> villages = effectiveAutoVillages(server);
+        if (villages.isEmpty()) {
             return;
         }
         long now = System.currentTimeMillis();
-        for (AutoVillage cfg : autoVillages.values()) {
+        for (AutoVillage cfg : villages) {
             try {
                 int room = MAX_ACTIVE_VILLAGE_ORDERS - activeOrderCountForVillage(cfg.villageId());
                 if (room <= 0) {
@@ -988,10 +1034,10 @@ public final class FreightWorldData extends SavedData {
                     try {
                         var order = draft.toFreightOrder(
                                 "auto-" + cfg.villageId() + "-" + cycle + "-" + index++, settings);
-                        submitAction(server, new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(
-                                com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(cfg.villageId()),
-                                order));
-                        room--;
+                        if (state.putOrder(order)) {
+                            markDirty();
+                            room--;
+                        }
                     } catch (RuntimeException e) {
                         CreateVillageTransit.LOGGER.warn("[freight] auto order skipped for {}: {}",
                                 cfg.villageId(), e.getMessage());
