@@ -360,6 +360,7 @@ public final class TrainTracker {
             com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture.stampTrainPackages(
                     server.overworld(), trainItemStorage(train), train.owner);
             loadOutboundPackagesToTrain(server, train, station);
+            unloadPackagesAtStation(server, train, station);
         } catch (RuntimeException e) {
             CreateVillageTransit.LOGGER.warn("[freight] train carrier capture failed for train {}: {}",
                     train.id, e.getMessage());
@@ -483,6 +484,65 @@ public final class TrainTracker {
                 box.setChanged();
                 CreateVillageTransit.LOGGER.info("[freight] loaded {} outbound package(s) from box {} ({}) onto train {} -> {}",
                         loaded, box.fullAddress(), p.toShortString(), train.id, target);
+            }
+        }
+    }
+
+    /** On arrival, unloads train packages whose destination matches a nearby active receiving box. */
+    private static void unloadPackagesAtStation(MinecraftServer server, Train train, GlobalStation station) {
+        if (station == null || station.blockEntityPos == null) return;
+        ServerLevel level = server.getLevel(station.blockEntityDimension);
+        if (level == null) level = server.overworld();
+        BlockPos center = station.blockEntityPos;
+        List<net.neoforged.neoforge.items.IItemHandler> storages = trainItemStorage(train);
+        if (storages.isEmpty()) return;
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-16, -8, -16), center.offset(16, 8, 16))) {
+            if (!(level.getBlockEntity(p)
+                    instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box)) {
+                continue;
+            }
+            if (!"ACTIVE".equals(box.status()) || !box.hasAddress()) continue;
+            if (box.targetType() == 0 || box.targetPos().equals(BlockPos.ZERO)) continue;
+            if (!box.targetPos().closerThan(center, 17.0)) continue;
+            for (var handler : storages) {
+                for (int s = 0; s < handler.getSlots(); s++) {
+                    ItemStack stack = handler.getStackInSlot(s);
+                    if (stack.isEmpty()) continue;
+                    boolean matches;
+                    if (com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.isPackage(stack)) {
+                        matches = box.fullAddress().equals(
+                                com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.targetAddress(stack));
+                    } else if (stack.getItem()
+                            instanceof com.simibubi.create.content.logistics.box.PackageItem) {
+                        matches = com.simibubi.create.content.logistics.box.PackageItem.matchAddress(stack,
+                                box.fullAddress());
+                    } else {
+                        continue;
+                    }
+                    if (!matches) continue;
+                    int slot = -1;
+                    for (int i = 0; i < box.inventory.getSlots(); i++) {
+                        if (box.inventory.getStackInSlot(i).isEmpty()) {
+                            slot = i;
+                            break;
+                        }
+                    }
+                    if (slot < 0) continue;
+                    ItemStack extracted = handler.extractItem(s, stack.getCount(), false);
+                    if (extracted.isEmpty()) continue;
+                    ItemStack remainder = box.inventory.insertItem(slot, extracted, false);
+                    if (!remainder.isEmpty()) {
+                        // Box rejected part/all (e.g. no space); try to return it to the train and drop leftovers.
+                        for (var back : storages) {
+                            if (remainder.isEmpty()) break;
+                            remainder = back.insertItem(0, remainder, false);
+                        }
+                        if (!remainder.isEmpty()) net.minecraft.world.Containers.dropItemStack(level,
+                                p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5, remainder);
+                    }
+                    CreateVillageTransit.LOGGER.info("[freight] unloaded package from train {} into box {} ({})",
+                            train.id, box.fullAddress(), p.toShortString());
+                }
             }
         }
     }

@@ -77,6 +77,7 @@ public final class FreightWorldData extends SavedData {
     public static final int DATA_VERSION = 1;
     public static final String TAG_DATA_VERSION = "DataVersion";
     public static final String TAG_STATE = "State";
+    public static final String TAG_STATE_COMPRESSED = "StateCompressed";
 
     /** Maximum number of terminal action records kept by {@link #recentResults()}. */
     public static final int RECENT_RESULT_LIMIT = 64;
@@ -850,8 +851,21 @@ public final class FreightWorldData extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt(TAG_DATA_VERSION, DATA_VERSION);
         try {
-            tag.putString(TAG_STATE, FreightStatePersistence.toJson(state));
-        } catch (RuntimeException e) {
+            String json = FreightStatePersistence.toJson(state);
+            byte[] utf8 = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            // NBT strings use a 2-byte length; large order books must not overflow 65535 bytes.
+            if (utf8.length <= 60000) {
+                tag.remove(TAG_STATE_COMPRESSED);
+                tag.putString(TAG_STATE, json);
+            } else {
+                tag.remove(TAG_STATE);
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                try (java.util.zip.GZIPOutputStream gz = new java.util.zip.GZIPOutputStream(bos)) {
+                    gz.write(utf8);
+                }
+                tag.putByteArray(TAG_STATE_COMPRESSED, bos.toByteArray());
+            }
+        } catch (Exception e) {
             CreateVillageTransit.LOGGER.error("[freight] failed to serialize freight state; saved data is incomplete",
                     e);
         }
@@ -885,8 +899,19 @@ public final class FreightWorldData extends SavedData {
                     version, DATA_VERSION);
         }
         FreightState restored = new FreightState();
-        if (tag.contains(TAG_STATE)) {
+        if (tag.contains(TAG_STATE) || tag.contains(TAG_STATE_COMPRESSED)) {
             String json = tag.getString(TAG_STATE);
+            if (json.isEmpty() && tag.contains(TAG_STATE_COMPRESSED)) {
+                try {
+                    byte[] compressed = tag.getByteArray(TAG_STATE_COMPRESSED);
+                    try (java.util.zip.GZIPInputStream gz = new java.util.zip.GZIPInputStream(
+                            new java.io.ByteArrayInputStream(compressed))) {
+                        json = new String(gz.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                    }
+                } catch (java.io.IOException e) {
+                    CreateVillageTransit.LOGGER.error("[freight] failed to decompress freight state", e);
+                }
+            }
             try {
                 restored = FreightStatePersistence.fromJson(json, settings);
             } catch (RuntimeException e) {
