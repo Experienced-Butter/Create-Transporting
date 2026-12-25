@@ -912,12 +912,14 @@ public final class FreightWorldData extends SavedData {
                     CreateVillageTransit.LOGGER.error("[freight] failed to decompress freight state", e);
                 }
             }
-            try {
-                restored = FreightStatePersistence.fromJson(json, settings);
-            } catch (RuntimeException e) {
-                CreateVillageTransit.LOGGER.error(
-                        "[freight] failed to parse freight state; falling back to an empty freight state", e);
-                restored = new FreightState();
+            if (!json.isBlank()) {
+                try {
+                    restored = FreightStatePersistence.fromJson(json, settings);
+                } catch (RuntimeException e) {
+                    CreateVillageTransit.LOGGER.error(
+                            "[freight] failed to parse freight state; falling back to an empty freight state", e);
+                    restored = new FreightState();
+                }
             }
         }
         FreightWorldData data = new FreightWorldData(settings, restored);
