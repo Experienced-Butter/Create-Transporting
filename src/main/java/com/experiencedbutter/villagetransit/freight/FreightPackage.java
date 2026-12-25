@@ -172,6 +172,16 @@ public final class FreightPackage {
         return false;
     }
 
+    /**
+     * Marks the package as having reached its destination mailbox. From this point on it must
+     * never expire (unloaded receiving boxes keep it until a player or machine takes it).
+     */
+    public void markArrivedAtDestination() {
+        if (state == State.IN_TRANSIT) {
+            this.expiresAtMillis = Long.MAX_VALUE;
+        }
+    }
+
     public void markDestroyed() {
         if (state == State.IN_TRANSIT || state == State.IN_BOX) {
             this.state = State.DESTROYED;

@@ -499,6 +499,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                                     newId, order.id(), fullAddress, false, contents, now);
                             pkg.takeFromOrigin(com.experiencedbutter.villagetransit.freight.CarrierRef
                                     .manualPlayer("create_logistics"), now, wd.settings());
+                            pkg.markArrivedAtDestination();
                             if (wd.state().putPackage(pkg)) wd.markDirty();
                             var result = wd.settlePackage(pkg);
                             if (result.settled()) {
@@ -513,6 +514,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             if (!fullAddress.equals(FreightPackageItem.targetAddress(stack))) {
                 continue;
             }
+            wd.markPackageArrived(FreightPackageItem.packageId(stack));
             var packageCallback = wd.settlementCallbackFor(fullAddress,
                     FreightPackageItem.firstCarrier(stack).orElse(null));
             SettlementOutcome outcome = packageCallback.settle(FreightPackageItem.packageId(stack),
@@ -657,6 +659,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             deregisterPort();
             return;
         }
+        wd.registerMailbox(fullAddress, worldPosition);
         com.simibubi.create.content.trains.station.GlobalStation station = findBoundStation(level);
         if (station == null) station = linkedStation;
         if (station == null) return;

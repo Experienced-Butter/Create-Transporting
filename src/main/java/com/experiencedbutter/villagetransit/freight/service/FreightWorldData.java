@@ -120,6 +120,57 @@ public final class FreightWorldData extends SavedData {
         }
         return removed;
     }
+
+    /** Waybill waiting in the global queue until the next train stop at the seller's mailbox port. */
+    public record PendingWaybill(String packageId, String orderId, String sellerAddress, String targetAddress) {
+    }
+
+    private final Map<String, PendingWaybill> pendingWaybills = new java.util.LinkedHashMap<>();
+    private final Map<String, net.minecraft.core.BlockPos> mailboxBoxes = new java.util.LinkedHashMap<>();
+
+    public void registerMailbox(String address, net.minecraft.core.BlockPos boxPos) {
+        if (address == null || address.isBlank() || boxPos == null) return;
+        net.minecraft.core.BlockPos previous = mailboxBoxes.put(address, boxPos.immutable());
+        if (!boxPos.equals(previous)) markDirty();
+    }
+
+    public net.minecraft.core.BlockPos mailboxBox(String address) {
+        return address == null ? null : mailboxBoxes.get(address);
+    }
+
+    public boolean isMailboxPort(net.minecraft.core.BlockPos portPos, String address) {
+        net.minecraft.core.BlockPos pos = mailboxBox(address);
+        return pos != null && pos.equals(portPos);
+    }
+
+    public java.util.Collection<PendingWaybill> pendingWaybills() {
+        return java.util.List.copyOf(pendingWaybills.values());
+    }
+
+    public java.util.List<PendingWaybill> pendingWaybillsForSeller(String sellerAddress) {
+        java.util.List<PendingWaybill> out = new java.util.ArrayList<>();
+        for (PendingWaybill w : pendingWaybills.values()) {
+            if (w.sellerAddress().equals(sellerAddress)) out.add(w);
+        }
+        return out;
+    }
+
+    public void addPendingWaybill(PendingWaybill waybill) {
+        pendingWaybills.put(waybill.packageId(), waybill);
+        markDirty();
+    }
+
+    public void removePendingWaybill(String packageId) {
+        if (pendingWaybills.remove(packageId) != null) markDirty();
+    }
+
+    public void markPackageArrived(String packageId) {
+        var pkg = state.packageById(packageId).orElse(null);
+        if (pkg != null) {
+            pkg.markArrivedAtDestination();
+            markDirty();
+        }
+    }
     private boolean clockBackwardsWarned;
     /** Server the data was last obtained/ticked for; used to align the engine clock before submissions. */
     private MinecraftServer server;
@@ -881,6 +932,24 @@ public final class FreightWorldData extends SavedData {
             autoList.add(entry);
         }
         tag.put("AutoVillages", autoList);
+        net.minecraft.nbt.ListTag mailboxList = new net.minecraft.nbt.ListTag();
+        for (var entry : mailboxBoxes.entrySet()) {
+            CompoundTag t = new CompoundTag();
+            t.putString("Address", entry.getKey());
+            t.putLong("BoxPos", entry.getValue().asLong());
+            mailboxList.add(t);
+        }
+        tag.put("Mailboxes", mailboxList);
+        net.minecraft.nbt.ListTag waybillList = new net.minecraft.nbt.ListTag();
+        for (PendingWaybill w : pendingWaybills.values()) {
+            CompoundTag t = new CompoundTag();
+            t.putString("PackageId", w.packageId());
+            t.putString("OrderId", w.orderId());
+            t.putString("SellerAddress", w.sellerAddress());
+            t.putString("TargetAddress", w.targetAddress());
+            waybillList.add(t);
+        }
+        tag.put("PendingWaybills", waybillList);
         tag.put("PendingActions", encodePendingActions());
         return tag;
     }
@@ -931,6 +1000,25 @@ public final class FreightWorldData extends SavedData {
                 data.autoVillages.put(villageId, new AutoVillage(villageId, entry.getString("Profession"),
                         Math.max(1, entry.getInt("Population")), entry.getString("Market"),
                         entry.getString("Address"), Math.max(1, entry.getInt("PerCycle"))));
+            }
+        }
+        data.mailboxBoxes.clear();
+        var mailboxList = tag.getList("Mailboxes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < mailboxList.size(); i++) {
+            CompoundTag t = mailboxList.getCompound(i);
+            String address = t.getString("Address");
+            if (!address.isBlank()) {
+                data.mailboxBoxes.put(address, net.minecraft.core.BlockPos.of(t.getLong("BoxPos")));
+            }
+        }
+        data.pendingWaybills.clear();
+        var waybillList = tag.getList("PendingWaybills", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < waybillList.size(); i++) {
+            CompoundTag t = waybillList.getCompound(i);
+            String packageId = t.getString("PackageId");
+            if (!packageId.isBlank()) {
+                data.pendingWaybills.put(packageId, new PendingWaybill(packageId, t.getString("OrderId"),
+                        t.getString("SellerAddress"), t.getString("TargetAddress")));
             }
         }
         data.restorePendingActions(tag.getList("PendingActions", net.minecraft.nbt.Tag.TAG_COMPOUND));
@@ -1194,44 +1282,26 @@ public final class FreightWorldData extends SavedData {
             }
         }
         if (sellerBinding == null) return false;
-        for (var level : server.getAllLevels()) {
-            var box = findReceivingBox(level, sellerBinding);
-            if (box == null) continue;
-            int slot = -1;
-            for (int i = 0; i < box.inventory.getSlots(); i++) {
-                var existing = box.inventory.getStackInSlot(i);
-                if (existing.isEmpty() && slot < 0) {
-                    slot = i;
-                }
-                if (com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.isPackage(existing)
-                        && com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.virtual(existing)) {
-                    var linked = state.order(com.experiencedbutter.villagetransit.freight.box.FreightPackageItem
-                            .orderId(existing)).orElse(null);
-                    if (linked != null
-                            && linked.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
-                            && linked.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
-                            && linked.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
-                        // At most one active village-to-village waybill waiting in a receiving box.
-                        return false;
-                    }
-                }
-            }
-            if (slot < 0) return false;
-            String packageId = "pkg-v2v-" + java.util.UUID.randomUUID();
-            var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
-                    packageId, order.id(), targetAddress, true, java.util.Map.of(), System.currentTimeMillis());
-            if (!state.putPackage(pkg)) return false;
-            var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
-                    packageId, order.id(), targetAddress, true, java.util.Map.of());
-            box.inventory.setStackInSlot(slot, stack);
-            box.setChanged();
-            markDirty();
-            CreateVillageTransit.LOGGER.info("[freight] v2v waybill {} placed in seller box {} -> {}",
-                    packageId, sellerBinding.fullAddress(), targetAddress);
-            return true;
+        String sellerAddress = sellerBinding.fullAddress();
+        // At most one active village-to-village waybill per seller mailbox.
+        if (!pendingWaybillsForSeller(sellerAddress).isEmpty()) return false;
+        for (var p : state.packages().values()) {
+            if (!p.virtual()) continue;
+            if (p.state() != com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_BOX
+                    && p.state() != com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_TRANSIT) continue;
+            var linked = state.order(p.orderId()).orElse(null);
+            if (linked != null && linked.seller().filter(s -> sellerId.equals(s.id())).isPresent()) return false;
         }
-        return false;
+        String packageId = "pkg-v2v-" + java.util.UUID.randomUUID();
+        var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                packageId, order.id(), targetAddress, true, java.util.Map.of(), System.currentTimeMillis());
+        if (!state.putPackage(pkg)) return false;
+        addPendingWaybill(new PendingWaybill(packageId, order.id(), sellerAddress, targetAddress));
+        CreateVillageTransit.LOGGER.info("[freight] v2v waybill {} queued for seller mailbox {} -> {}",
+                packageId, sellerAddress, targetAddress);
+        return true;
     }
+
 
     private static com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity findReceivingBox(
             net.minecraft.server.level.ServerLevel level,

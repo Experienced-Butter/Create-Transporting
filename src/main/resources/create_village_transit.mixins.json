@@ -11,7 +11,8 @@
 "CombinedInvWrapperMixin",
 "ItemHandlerWrapperMixin",
 "ItemVaultMountedStorageMixin",
-"BlockPopResourceMixin"
+"BlockPopResourceMixin",
+"GlobalStationMailMixin"
   ],
   "injectors": {
     "defaultRequire": 1
