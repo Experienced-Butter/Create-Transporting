@@ -359,8 +359,6 @@ public final class TrainTracker {
         try {
             com.experiencedbutter.villagetransit.freight.service.FreightCarrierCapture.stampTrainPackages(
                     server.overworld(), trainItemStorage(train), train.owner);
-            loadOutboundPackagesToTrain(server, train, station);
-            unloadPackagesAtStation(server, train, station);
         } catch (RuntimeException e) {
             CreateVillageTransit.LOGGER.warn("[freight] train carrier capture failed for train {}: {}",
                     train.id, e.getMessage());

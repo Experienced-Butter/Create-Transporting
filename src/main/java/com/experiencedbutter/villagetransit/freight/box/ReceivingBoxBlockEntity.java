@@ -74,6 +74,8 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
     };
 
     private transient boolean playerExtraction;
+    private final java.util.Set<String> portedOutboundIds = new java.util.HashSet<>();
+    private transient com.simibubi.create.content.trains.station.GlobalStation linkedStation;
     private String marketName = "";
     private String selectedMarketName = "";
     private String suffix = "";
@@ -411,6 +413,12 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         box.linkCheckCounter = 0;
         FreightWorldData wdForPackages = FreightWorldData.get(level.getServer());
         box.processPackages(wdForPackages);
+        try {
+            box.syncMailboxPort(level, wdForPackages);
+        } catch (RuntimeException e) {
+            com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.warn(
+                    "[freight] mailbox port sync failed at {}: {}", pos, e.getMessage());
+        }
         if (!box.hasAddress() || box.targetType == 0 || box.targetPos.equals(BlockPos.ZERO)) {
             return;
         }
@@ -630,10 +638,136 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
     private void processImmediately() {
         if (getLevel() instanceof ServerLevel sl && sl.getServer() != null) {
             try {
-                processPackages(FreightWorldData.get(sl.getServer()));
+                var wd = FreightWorldData.get(sl.getServer());
+                processPackages(wd);
+                syncMailboxPort(sl, wd);
             } catch (RuntimeException ignored) {
             }
         }
+    }
+
+    /**
+     * Registers this receiving box as a real Create package port on its bound station and
+     * mirrors outbound packages into the port's offline buffer. Create's own
+     * GlobalStation.runMailTransfer then loads/unloads mail at station stops without any
+     * chunk scanning (and works while the box chunk is unloaded through offlineBuffer).
+     */
+    private void syncMailboxPort(ServerLevel level, FreightWorldData wd) {
+        if (fullAddress.isBlank() || !"ACTIVE".equals(status)) {
+            deregisterPort();
+            return;
+        }
+        com.simibubi.create.content.trains.station.GlobalStation station = findBoundStation(level);
+        if (station == null) station = linkedStation;
+        if (station == null) return;
+        if (linkedStation != station) {
+            deregisterPort();
+            linkedStation = station;
+        }
+        var port = linkedStation.connectedPorts.computeIfAbsent(worldPosition,
+                p -> new com.simibubi.create.content.trains.station.GlobalPackagePort());
+        if (port.offlineBuffer == null) {
+            port.offlineBuffer = new net.neoforged.neoforge.items.ItemStackHandler(SLOT_COUNT);
+        }
+        port.address = fullAddress;
+        var buffer = port.offlineBuffer;
+        // 1) Deliveries inserted by Create's mail transfer into offlineBuffer -> box inventory.
+        for (int i = 0; i < buffer.getSlots(); i++) {
+            ItemStack stack = buffer.getStackInSlot(i);
+            if (stack.isEmpty()) continue;
+            String target = null;
+            if (FreightPackageItem.isPackage(stack)) target = FreightPackageItem.targetAddress(stack);
+            else if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem)
+                target = com.simibubi.create.content.logistics.box.PackageItem.getAddress(stack);
+            if (target == null || !target.equals(fullAddress)) continue;
+            int empty = -1;
+            for (int b = 0; b < inventory.getSlots(); b++) {
+                if (inventory.getStackInSlot(b).isEmpty()) { empty = b; break; }
+            }
+            if (empty < 0) continue;
+            ItemStack extracted = buffer.extractItem(i, stack.getCount(), false);
+            ItemStack remainder = inventory.insertItem(empty, extracted, false);
+            if (!remainder.isEmpty()) buffer.insertItem(i, remainder, false);
+            setChanged();
+            syncToClient();
+        }
+        // 2) Mirror outbound FreightPackageItem copies into offlineBuffer for Create mail loading.
+        java.util.Set<String> bufferIds = new java.util.HashSet<>();
+        for (int i = 0; i < buffer.getSlots(); i++) {
+            ItemStack st = buffer.getStackInSlot(i);
+            if (FreightPackageItem.isPackage(st)) bufferIds.add(FreightPackageItem.packageId(st));
+        }
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (!FreightPackageItem.isPackage(stack)) continue;
+            String target = FreightPackageItem.targetAddress(stack);
+            if (target == null || target.isBlank() || target.equals(fullAddress)) continue;
+            String pid = FreightPackageItem.packageId(stack);
+            if (portedOutboundIds.contains(pid)) {
+                if (!bufferIds.contains(pid)) {
+                    // Create mail transfer removed it from offlineBuffer -> loaded onto the train.
+                    inventory.setStackInSlot(slot, ItemStack.EMPTY);
+                    portedOutboundIds.remove(pid);
+                    setChanged();
+                    syncToClient();
+                    com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info(
+                            "[freight] mailbox port {} handed package {} to Create mail transfer",
+                            fullAddress, pid);
+                }
+            } else if (!bufferIds.contains(pid)) {
+                int empty = -1;
+                for (int i = 0; i < buffer.getSlots(); i++) {
+                    if (buffer.getStackInSlot(i).isEmpty()) { empty = i; break; }
+                }
+                if (empty >= 0) {
+                    buffer.setStackInSlot(empty, stack.copy());
+                    portedOutboundIds.add(pid);
+                    bufferIds.add(pid);
+                }
+            }
+        }
+        // Player removed an outbound package from the box before any train took it.
+        java.util.Set<String> boxIds = new java.util.HashSet<>();
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack st = inventory.getStackInSlot(slot);
+            if (FreightPackageItem.isPackage(st)) boxIds.add(FreightPackageItem.packageId(st));
+        }
+        for (String pid : new java.util.ArrayList<>(portedOutboundIds)) {
+            if (!boxIds.contains(pid)) {
+                for (int i = 0; i < buffer.getSlots(); i++) {
+                    ItemStack st = buffer.getStackInSlot(i);
+                    if (FreightPackageItem.isPackage(st) && pid.equals(FreightPackageItem.packageId(st))) {
+                        buffer.setStackInSlot(i, ItemStack.EMPTY);
+                    }
+                }
+                portedOutboundIds.remove(pid);
+            }
+        }
+    }
+
+    private void deregisterPort() {
+        if (linkedStation != null) {
+            linkedStation.connectedPorts.remove(worldPosition);
+            linkedStation = null;
+        }
+    }
+
+    private com.simibubi.create.content.trains.station.GlobalStation findBoundStation(ServerLevel level) {
+        if (targetPos.equals(BlockPos.ZERO)) return null;
+        if (level.getBlockEntity(targetPos)
+                instanceof com.simibubi.create.content.trains.station.StationBlockEntity st) {
+            return st.getStation();
+        }
+        com.simibubi.create.content.trains.station.StationBlockEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(targetPos.offset(-16, -8, -16), targetPos.offset(16, 8, 16))) {
+            if (level.getBlockEntity(p)
+                    instanceof com.simibubi.create.content.trains.station.StationBlockEntity st) {
+                double d = p.distSqr(targetPos);
+                if (d < bestDist) { bestDist = d; best = st; }
+            }
+        }
+        return best == null ? null : best.getStation();
     }
 
     /** True when the box holds any package whose destination is not this box's own address. */
@@ -692,6 +826,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         tag.putString("PlacedBy", safe(placedBy));
         tag.putInt("TargetType", targetType);
         tag.putLong("TargetPos", targetPos.asLong());
+        var ported = new net.minecraft.nbt.ListTag();
+        for (String id : portedOutboundIds) ported.add(net.minecraft.nbt.StringTag.valueOf(id));
+        tag.put("PortedOutboundIds", ported);
     }
 
     @Override
@@ -712,5 +849,14 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         placedBy = tag.getString("PlacedBy");
         targetType = tag.getInt("TargetType");
         targetPos = BlockPos.of(tag.getLong("TargetPos"));
+        portedOutboundIds.clear();
+        var ported = tag.getList("PortedOutboundIds", net.minecraft.nbt.Tag.TAG_STRING);
+        for (int i = 0; i < ported.size(); i++) portedOutboundIds.add(ported.getString(i));
+    }
+
+    @Override
+    public void setRemoved() {
+        deregisterPort();
+        super.setRemoved();
     }
 }
