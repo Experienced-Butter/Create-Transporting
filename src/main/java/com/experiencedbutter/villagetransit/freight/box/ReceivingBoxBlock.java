@@ -110,6 +110,7 @@ public class ReceivingBoxBlock extends BaseEntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel
                 && level.getBlockEntity(pos) instanceof ReceivingBoxBlockEntity box) {
+            box.deregisterPortOnBreak();
             for (int i = 0; i < box.inventory.getSlots(); i++) {
                 ItemStack stack = box.inventory.getStackInSlot(i);
                 if (!stack.isEmpty()) {

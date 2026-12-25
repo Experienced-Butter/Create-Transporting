@@ -1290,7 +1290,11 @@ public final class FreightWorldData extends SavedData {
             if (p.state() != com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_BOX
                     && p.state() != com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_TRANSIT) continue;
             var linked = state.order(p.orderId()).orElse(null);
-            if (linked != null && linked.seller().filter(s -> sellerId.equals(s.id())).isPresent()) return false;
+            if (linked == null) continue;
+            if (linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                    || linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                    || linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) continue;
+            if (linked.seller().filter(s -> sellerId.equals(s.id())).isPresent()) return false;
         }
         String packageId = "pkg-v2v-" + java.util.UUID.randomUUID();
         var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(

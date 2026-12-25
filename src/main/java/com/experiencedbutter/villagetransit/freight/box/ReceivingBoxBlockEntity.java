@@ -857,9 +857,8 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         for (int i = 0; i < ported.size(); i++) portedOutboundIds.add(ported.getString(i));
     }
 
-    @Override
-    public void setRemoved() {
+    /** Called when the block is actually broken/replaced (not when the chunk merely unloads). */
+    public void deregisterPortOnBreak() {
         deregisterPort();
-        super.setRemoved();
     }
 }
