@@ -494,4 +494,11 @@ public final class MarketStationService {
         return StockDispatch.ok("已提交打包请求: 物品=" + contents + " 目标=" + address
                 + "（由 Create 物流仓储管理员打包发出）");
     }
+
+    /** Debug addon entry point: expose adjacent Stock Keeper dispatch result as text. */
+    public static String dispatchViaStockKeeperForDebug(ServerLevel level, BlockPos pos,
+                                                        com.experiencedbutter.villagetransit.freight.FreightOrder order) {
+        StockDispatch result = dispatchViaStockKeeper(level, pos, order);
+        return (result.success() ? "OK " : "FAIL ") + result.message();
+    }
 }

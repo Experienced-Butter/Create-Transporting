@@ -300,7 +300,16 @@ public class DebugAddon {
                                                 .executes(DebugAddon::orderForceExpire)))
                                 .then(Commands.literal("reset")
                                         .then(Commands.argument("orderRef", StringArgumentType.string())
-                                                .executes(DebugAddon::orderForceReset)))))
+                                                .executes(DebugAddon::orderForceReset))))
+                        .then(Commands.literal("dispatch")
+                                .then(Commands.argument("orderRef", StringArgumentType.string())
+                                        .executes(DebugAddon::orderDispatch))))
+                .then(Commands.literal("market")
+                        .then(Commands.literal("probe")
+                                .executes(context -> marketProbe(context, 16))
+                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64))
+                                        .executes(context -> marketProbe(context,
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "radius"))))))
                 .then(Commands.literal("package")
                         .then(Commands.literal("list")
                                 .executes(context -> packageList(context.getSource(), ""))
@@ -1287,6 +1296,102 @@ public class DebugAddon {
             fail(source, "pending flush failed: " + e);
             return 0;
         }
+    }
+
+    private static com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity findMarketStation(
+            CommandSourceStack source, int radius) {
+        var center = source.getPlayer() != null ? source.getPlayer().blockPosition() : source.getLevel().getSharedSpawnPos();
+        com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        var level = source.getLevel();
+        for (var p : net.minecraft.core.BlockPos.betweenClosed(center.offset(-radius, -8, -radius),
+                center.offset(radius, 8, radius))) {
+            if (level.getBlockEntity(p)
+                    instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity be) {
+                double d = p.distSqr(center);
+                if (d < bestDist) { bestDist = d; best = be; }
+            }
+        }
+        return best;
+    }
+
+    private static int marketProbe(CommandContext<CommandSourceStack> context, int radius) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        if (!(source.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) {
+            fail(source, "market probe needs a server level");
+            return 0;
+        }
+        var be = findMarketStation(source, radius);
+        if (be == null) {
+            fail(source, "No MarketStation found within " + radius + " blocks around "
+                    + (source.getPlayer() != null ? source.getPlayer().blockPosition() : source.getLevel().getSharedSpawnPos()));
+            return 0;
+        }
+        ok(source, "market station pos=" + be.getBlockPos().toShortString() + " market=" + be.marketName()
+                + "(" + be.marketId() + ") org=" + be.organizationId());
+        com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity ticker = null;
+        net.minecraft.core.Direction tickerDir = null;
+        for (var dir : net.minecraft.core.Direction.values()) {
+            if (level.getBlockEntity(be.getBlockPos().relative(dir))
+                    instanceof com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity t) {
+                ticker = t;
+                tickerDir = dir;
+                break;
+            }
+        }
+        if (ticker == null) {
+            fail(source, "No adjacent StockTickerBlockEntity (blaze stock keeper) found next to market station");
+            return 0;
+        }
+        var summary = ticker.getRecentSummary();
+        var bread = new ItemStack(Items.BREAD);
+        int breadCount = summary == null ? -1 : summary.getCountOf(bread);
+        ok(source, "stockkeeper=StockTicker pos=" + ticker.getBlockPos().toShortString() + " dir=" + tickerDir
+                + " summary=" + (summary == null ? "null" : "total=" + summary.getTotalCount()
+                + " links=" + summary.contributingLinks)
+                + " breadCount=" + breadCount);
+        if (summary != null) {
+            int shown = 0;
+            for (var big : summary.getStacks()) {
+                if (shown++ >= 12) break;
+                int slot = shown;
+                String name = big.stack.getHoverName().getString();
+                source.sendSuccess(() -> Component.literal("[cvdebug]   stock[" + slot + "] "
+                        + BuiltInRegistries.ITEM.getKey(big.stack.getItem()) + " (" + name + ") count="
+                        + big.count + " infinite=" + big.isInfinite()), false);
+            }
+        }
+        // Also report creative crates nearby the market/stock network for convenience.
+        int crates = 0;
+        for (var p : net.minecraft.core.BlockPos.betweenClosed(be.getBlockPos().offset(-10, -6, -10),
+                be.getBlockPos().offset(10, 6, 10))) {
+            if (level.getBlockEntity(p)
+                    instanceof com.simibubi.create.content.logistics.crate.CreativeCrateBlockEntity) {
+                crates++;
+                var pp = p.immutable();
+                source.sendSuccess(() -> Component.literal("[cvdebug]   creative crate at " + pp.toShortString()), false);
+            }
+        }
+        ok(source, "creative crates near market=" + crates);
+        return 1;
+    }
+
+    private static int orderDispatch(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        if (!(source.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) {
+            fail(source, "dispatch needs a server level");
+            return 0;
+        }
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        var be = findMarketStation(source, 16);
+        if (be == null) { fail(source, "No MarketStation within 16 blocks of you"); return 0; }
+        String result = com.experiencedbutter.villagetransit.freight.market.MarketStationService
+                .dispatchViaStockKeeperForDebug(level, be.getBlockPos(), order);
+        ok(source, "dispatch order=" + order.id() + " station=" + be.getBlockPos().toShortString() + " => " + result);
+        return 1;
     }
 
     // ------------------------------------------------------------------ integration food dump
