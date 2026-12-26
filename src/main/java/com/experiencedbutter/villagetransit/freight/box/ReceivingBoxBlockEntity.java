@@ -694,18 +694,31 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             setChanged();
             syncToClient();
         }
-        // 2) Mirror outbound FreightPackageItem copies into offlineBuffer for Create mail loading.
+        // 2) Mirror outbound package copies (custom FreightPackageItem + Create PackageItem) into
+        // offlineBuffer so Create's runMailTransfer can load them onto a train.
         java.util.Set<String> bufferIds = new java.util.HashSet<>();
         for (int i = 0; i < buffer.getSlots(); i++) {
             ItemStack st = buffer.getStackInSlot(i);
-            if (FreightPackageItem.isPackage(st)) bufferIds.add(FreightPackageItem.packageId(st));
+            String key = packageKey(st);
+            if (key != null) bufferIds.add(key);
         }
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
-            if (!FreightPackageItem.isPackage(stack)) continue;
-            String target = FreightPackageItem.targetAddress(stack);
+            if (!isAnyPackage(stack)) continue;
+            String target = packageTarget(stack);
             if (target == null || target.isBlank() || target.equals(fullAddress)) continue;
-            String pid = FreightPackageItem.packageId(stack);
+            String pid = packageKey(stack);
+            if (pid == null && stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem) {
+                pid = "cv-create-" + java.util.UUID.randomUUID();
+                String assigned = pid;
+                stack.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                        net.minecraft.world.item.component.CustomData.EMPTY,
+                        data -> data.update(tag -> tag.putString("cv_outbound_id", assigned)));
+                inventory.setStackInSlot(slot, stack);
+                setChanged();
+                syncToClient();
+            }
+            if (pid == null) continue;
             if (portedOutboundIds.contains(pid)) {
                 if (!bufferIds.contains(pid)) {
                     // Create mail transfer removed it from offlineBuffer -> loaded onto the train.
@@ -733,19 +746,45 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         java.util.Set<String> boxIds = new java.util.HashSet<>();
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             ItemStack st = inventory.getStackInSlot(slot);
-            if (FreightPackageItem.isPackage(st)) boxIds.add(FreightPackageItem.packageId(st));
+            String key = packageKey(st);
+            if (key != null) boxIds.add(key);
         }
         for (String pid : new java.util.ArrayList<>(portedOutboundIds)) {
             if (!boxIds.contains(pid)) {
                 for (int i = 0; i < buffer.getSlots(); i++) {
                     ItemStack st = buffer.getStackInSlot(i);
-                    if (FreightPackageItem.isPackage(st) && pid.equals(FreightPackageItem.packageId(st))) {
+                    if (pid.equals(packageKey(st))) {
                         buffer.setStackInSlot(i, ItemStack.EMPTY);
                     }
                 }
                 portedOutboundIds.remove(pid);
             }
         }
+    }
+
+    private static boolean isAnyPackage(ItemStack stack) {
+        return FreightPackageItem.isPackage(stack)
+                || stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem;
+    }
+
+    private static String packageTarget(ItemStack stack) {
+        if (FreightPackageItem.isPackage(stack)) return FreightPackageItem.targetAddress(stack);
+        if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem) {
+            return com.simibubi.create.content.logistics.box.PackageItem.getAddress(stack);
+        }
+        return null;
+    }
+
+    private static String packageKey(ItemStack stack) {
+        if (FreightPackageItem.isPackage(stack)) return FreightPackageItem.packageId(stack);
+        if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem) {
+            var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+            if (data != null) {
+                String id = data.copyTag().getString("cv_outbound_id");
+                if (!id.isBlank()) return id;
+            }
+        }
+        return null;
     }
 
     private void deregisterPort() {
