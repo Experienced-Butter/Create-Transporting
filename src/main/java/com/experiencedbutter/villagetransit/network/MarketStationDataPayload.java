@@ -17,7 +17,7 @@ import java.util.zip.GZIPOutputStream;
 public record MarketStationDataPayload(BlockPos pos, String marketId, String marketName,
                                        String orgId, String orgName,
                                        String marketsList, String orgsList, String ordersList,
-                                       String configsList)
+                                       String configsList, boolean refreshOnly)
         implements CustomPacketPayload {
 
     public static final Type<MarketStationDataPayload> TYPE =
@@ -34,9 +34,11 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
                 buf.writeUtf(p.orgsList(), 32767);
                 buf.writeUtf(p.ordersList(), 32767);
                 buf.writeUtf(p.configsList(), 32767);
+                buf.writeBoolean(p.refreshOnly());
             }, buf -> new MarketStationDataPayload(BlockPos.STREAM_CODEC.decode(buf),
                     buf.readUtf(256), buf.readUtf(256), buf.readUtf(256), buf.readUtf(256),
-                    buf.readUtf(32767), buf.readUtf(32767), buf.readUtf(32767), buf.readUtf(32767)));
+                    buf.readUtf(32767), buf.readUtf(32767), buf.readUtf(32767), buf.readUtf(32767),
+                    buf.readBoolean()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -70,7 +72,7 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
         String encoded = encodeOrders(plain);
         if (encoded != null && encoded.length() <= MAX_ORDERS_PAYLOAD) {
             return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
-                    marketsList, orgsList, encoded, configsList);
+                    marketsList, orgsList, encoded, configsList, refreshOnly);
         }
         String[] lines = plain.split("\\n", -1);
         int lo = 0;
@@ -92,7 +94,13 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
             }
         }
         return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
-                marketsList, orgsList, best == null ? "" : best, configsList);
+                marketsList, orgsList, best == null ? "" : best, configsList, refreshOnly);
+    }
+
+    /** Marks this payload as a live refresh: clients must only update an already-open screen. */
+    public MarketStationDataPayload withRefreshOnly() {
+        return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
+                marketsList, orgsList, ordersList, configsList, true);
     }
 
     private static String encodeOrders(String plain) {

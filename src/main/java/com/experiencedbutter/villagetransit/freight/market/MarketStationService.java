@@ -93,7 +93,7 @@ public final class MarketStationService {
         String orgName = wd.state().organization(be.organizationId()).map(o -> o.name()).orElse("");
         return new MarketStationDataPayload(be.getBlockPos(), be.marketId(), be.marketName(),
                 be.organizationId(), orgName, markets.toString(), orgs.toString(), orders.toString(),
-                configs.toString());
+                configs.toString(), false);
     }
 
     private static boolean isMember(com.experiencedbutter.villagetransit.freight.TradeOrganization org,
@@ -138,6 +138,16 @@ public final class MarketStationService {
         }
         FreightWorldData wd = FreightWorldData.get(level.getServer());
         PacketDistributor.sendToPlayer(player, buildData(be, wd, player).withCompressedOrders());
+    }
+
+    /** Live GUI refresh: updates an open trade station screen without reopening a closed one. */
+    public static void sendDataRefresh(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof MarketStationBlockEntity be)) {
+            return;
+        }
+        FreightWorldData wd = FreightWorldData.get(level.getServer());
+        PacketDistributor.sendToPlayer(player,
+                buildData(be, wd, player).withCompressedOrders().withRefreshOnly());
     }
 
     public static void handleAction(ServerPlayer player, BlockPos pos, String op, String value) {

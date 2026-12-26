@@ -165,7 +165,7 @@ public class MarketStationBlockEntity extends BlockEntity {
             // Keep open trade station screens in sync with order completions/cancellations.
             for (var player : level.players()) {
                 if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0 * 64.0) {
-                    MarketStationService.sendData(player, level, pos);
+                    MarketStationService.sendDataRefresh(player, level, pos);
                 }
             }
         }
@@ -254,7 +254,7 @@ public class MarketStationBlockEntity extends BlockEntity {
             for (var player : level.players()) {
                 if (player.distanceToSqr(be.getBlockPos().getX() + 0.5, be.getBlockPos().getY() + 0.5,
                         be.getBlockPos().getZ() + 0.5) <= 64.0 * 64.0) {
-                    MarketStationService.sendData(player, level, be.getBlockPos());
+                    MarketStationService.sendDataRefresh(player, level, be.getBlockPos());
                 }
             }
             break;
