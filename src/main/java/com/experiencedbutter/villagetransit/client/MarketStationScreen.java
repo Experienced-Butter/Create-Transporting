@@ -352,6 +352,8 @@ public class MarketStationScreen extends Screen {
                 // id|status|buyer|seller|items|goods|freight|markets|address|boxPos|
                 // buyerKind|buyerId|buyerLabel|sellerKind|sellerId|sellerLabel
                 if (parts.length < 16) continue;
+                if ("COMPLETED".equals(parts[1]) || "CANCELLED".equals(parts[1])
+                        || "EXPIRED".equals(parts[1])) continue;
                 String line1 = "下单方: " + parts[12] + " [" + parts[1] + "]";
                 String line2 = "物品: " + localizedItems(parts[4]);
                 String line3 = "货款" + formatCoins(Long.parseLong(parts[5]))

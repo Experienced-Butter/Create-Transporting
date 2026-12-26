@@ -1404,6 +1404,29 @@ public class DebugAddon {
             }
         }
         ok(source, "creative crates near market=" + crates);
+        if (source.getPlayer() != null) {
+            var payload = com.experiencedbutter.villagetransit.freight.market.MarketStationService
+                    .buildData(be, com.experiencedbutter.villagetransit.freight.service.FreightWorldData
+                            .get(source.getServer()), source.getPlayer());
+            String ot = payload.ordersText();
+            int completedRows = 0;
+            int totalRows = 0;
+            for (String line : ot.split("\\n")) {
+                if (line.isBlank()) continue;
+                totalRows++;
+                if (line.contains("|COMPLETED|")) completedRows++;
+            }
+            String payloadSummary = "payload rows=" + totalRows + " completedRows=" + completedRows
+                    + " containsOld=" + ot.contains("ord-my4t9gfp")
+                    + " containsNew=" + ot.contains("ord-my4v3ct2");
+            ok(source, payloadSummary);
+            for (String line : ot.split("\\n")) {
+                if (line.contains("ord-my4t9gfp") || line.contains("ord-my4v3ct2")) {
+                    String shown = line.length() > 180 ? line.substring(0, 180) : line;
+                    source.sendSuccess(() -> Component.literal("[cvdebug]   row=" + shown), false);
+                }
+            }
+        }
         return 1;
     }
 
