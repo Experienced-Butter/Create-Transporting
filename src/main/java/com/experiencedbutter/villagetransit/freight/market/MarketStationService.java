@@ -446,13 +446,7 @@ public final class MarketStationService {
         if (order.deliveryAddresses().isEmpty()) {
             return StockDispatch.fail("订单没有配送地址");
         }
-        StockTickerBlockEntity keeper = null;
-        for (Direction dir : Direction.values()) {
-            if (level.getBlockEntity(pos.relative(dir)) instanceof StockTickerBlockEntity ticker) {
-                keeper = ticker;
-                break;
-            }
-        }
+        StockTickerBlockEntity keeper = findStockKeeper(level, pos);
         if (keeper == null) {
             return StockDispatch.fail("没有可用的仓储管理员（请在交易站相邻位置放置仓储管理员）");
         }
@@ -493,6 +487,26 @@ public final class MarketStationService {
         }
         return StockDispatch.ok("已提交打包请求: 物品=" + contents + " 目标=" + address
                 + "（由 Create 物流仓储管理员打包发出）");
+    }
+
+    /**
+     * Finds the Stock Ticker / stock keeper block serving a market station. It may sit a
+     * couple of blocks away from the station when a Blaze Burner (the visual stock keeper)
+     * is placed between the station and the Stock Ticker block.
+     */
+    public static StockTickerBlockEntity findStockKeeper(ServerLevel level, BlockPos pos) {
+        StockTickerBlockEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-3, -2, -3), pos.offset(3, 2, 3))) {
+            if (level.getBlockEntity(p) instanceof StockTickerBlockEntity ticker) {
+                double d = p.distSqr(pos);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = ticker;
+                }
+            }
+        }
+        return best;
     }
 
     /** Debug addon entry point: expose adjacent Stock Keeper dispatch result as text. */

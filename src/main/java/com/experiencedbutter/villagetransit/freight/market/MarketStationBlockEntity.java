@@ -189,13 +189,7 @@ public class MarketStationBlockEntity extends BlockEntity {
             if (be.acceptAllStockedOrders) {
                 if (!keeperResolved) {
                     keeperResolved = true;
-                    for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
-                        if (level.getBlockEntity(be.getBlockPos().relative(dir))
-                                instanceof StockTickerBlockEntity ticker) {
-                            keeper = ticker;
-                            break;
-                        }
-                    }
+                    keeper = MarketStationService.findStockKeeper(level, be.getBlockPos());
                     summary = keeper == null ? null : keeper.getRecentSummary();
                 }
                 if (summary == null) continue;
