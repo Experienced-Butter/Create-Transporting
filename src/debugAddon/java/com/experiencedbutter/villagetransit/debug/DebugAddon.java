@@ -742,18 +742,18 @@ public class DebugAddon {
         ResourceLocation item = ResourceLocationArgument.getId(context, "item");
         if (!BuiltInRegistries.ITEM.containsKey(item)) { fail(source, "Unknown item: " + item); return 0; }
         int required = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "required");
-        String itemId = item.toString();
+        String itemId = canonicalItemId(item.toString());
         try {
-            List<com.experiencedbutter.villagetransit.freight.OrderLine> lines =
-                    new ArrayList<>(order.lines());
+            List<com.experiencedbutter.villagetransit.freight.OrderLine> lines = new ArrayList<>();
             boolean replaced = false;
-            for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).itemId().equals(itemId)) {
-                    int delivered = deliveredValue >= 0 ? deliveredValue : lines.get(i).delivered();
-                    lines.set(i, new com.experiencedbutter.villagetransit.freight.OrderLine(
-                            itemId, required, delivered));
+            for (var line : order.lines()) {
+                if (canonicalItemId(line.itemId()).equals(itemId)) {
+                    if (replaced) continue;
+                    int delivered = deliveredValue >= 0 ? deliveredValue : line.delivered();
+                    lines.add(new com.experiencedbutter.villagetransit.freight.OrderLine(itemId, required, delivered));
                     replaced = true;
-                    break;
+                } else {
+                    lines.add(line);
                 }
             }
             if (!replaced) {
@@ -769,6 +769,14 @@ public class DebugAddon {
             fail(source, "modify lines failed: " + e);
             return 0;
         }
+    }
+
+    private static String canonicalItemId(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        var rl = ResourceLocation.tryParse(s);
+        if (rl == null) rl = ResourceLocation.tryParse("minecraft:" + s);
+        return rl == null ? s : rl.toString();
     }
 
     private static int orderModifyAddress(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

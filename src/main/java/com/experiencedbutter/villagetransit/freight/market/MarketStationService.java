@@ -294,6 +294,9 @@ public final class MarketStationService {
                     if (itemId.isEmpty() || count <= 0 || address.isEmpty()) {
                         yield "请填写物品 ID、正数数量与配送地址";
                     }
+                    var itemRl = net.minecraft.resources.ResourceLocation.tryParse(itemId);
+                    if (itemRl == null) itemRl = net.minecraft.resources.ResourceLocation.tryParse("minecraft:" + itemId);
+                    if (itemRl != null) itemId = itemRl.toString();
                     var addressBinding = wd.state().addresses().findActive(address).orElse(null);
                     if (addressBinding == null && !be.marketName().isBlank()) {
                         // Allow typing just the suffix when the station is already bound to a market.
