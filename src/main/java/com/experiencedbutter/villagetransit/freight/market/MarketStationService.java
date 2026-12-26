@@ -135,7 +135,7 @@ public final class MarketStationService {
             return;
         }
         FreightWorldData wd = FreightWorldData.get(level.getServer());
-        PacketDistributor.sendToPlayer(player, buildData(be, wd, player));
+        PacketDistributor.sendToPlayer(player, buildData(be, wd, player).withCompressedOrders());
     }
 
     public static void handleAction(ServerPlayer player, BlockPos pos, String op, String value) {

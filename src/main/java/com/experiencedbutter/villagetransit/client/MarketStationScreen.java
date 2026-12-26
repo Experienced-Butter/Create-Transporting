@@ -335,7 +335,7 @@ public class MarketStationScreen extends Screen {
             case 1 -> data.marketsList();
             case 2 -> data.orgsList();
             case 4 -> data.configsList();
-            default -> data.ordersList();
+            default -> data.ordersText();
         };
         String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
         List<String[]> out = new ArrayList<>();
