@@ -232,11 +232,109 @@ public class DebugAddon {
                                         .executes(context -> villageInfo(context.getSource(),
                                                 StringArgumentType.getString(context, "filter")))))
                         .then(Commands.literal("pack")
-                                .then(Commands.argument("orderId", StringArgumentType.word())
+                                .then(Commands.argument("orderId", StringArgumentType.string())
                                         .executes(DebugAddon::villagePack)))
                         .then(Commands.literal("deliver")
-                                .then(Commands.argument("orderId", StringArgumentType.word())
+                                .then(Commands.argument("orderId", StringArgumentType.string())
                                         .executes(DebugAddon::villageDeliver))))
+                .then(Commands.literal("order")
+                        .then(Commands.literal("list")
+                                .executes(context -> orderList(context.getSource(), ""))
+                                .then(Commands.argument("filter", StringArgumentType.greedyString())
+                                        .executes(context -> orderList(context.getSource(),
+                                                StringArgumentType.getString(context, "filter")))))
+                        .then(Commands.literal("show")
+                                .then(Commands.argument("orderRef", StringArgumentType.string())
+                                        .executes(DebugAddon::orderShow)))
+                        .then(Commands.literal("modify")
+                                .then(Commands.literal("lines")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("item", ResourceLocationArgument.id())
+                                                        .then(Commands.argument("required", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0))
+                                                                .executes(context -> orderModifyLines(context, -1))
+                                                                .then(Commands.argument("delivered", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0))
+                                                                        .executes(context -> orderModifyLines(context,
+                                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "delivered"))))))))
+                                .then(Commands.literal("address")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("address", StringArgumentType.word())
+                                                        .executes(DebugAddon::orderModifyAddress))))
+                                .then(Commands.literal("money")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("goods", com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                                                        .then(Commands.argument("freight", com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                                                                .executes(DebugAddon::orderModifyMoney)))))
+                                .then(Commands.literal("status")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("status", StringArgumentType.word())
+                                                        .executes(DebugAddon::orderModifyStatus))))
+                                .then(Commands.literal("seller")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("kind", StringArgumentType.word())
+                                                        .then(Commands.argument("id", StringArgumentType.greedyString())
+                                                                .executes(DebugAddon::orderModifySeller)))))
+                                .then(Commands.literal("buyer")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("kind", StringArgumentType.word())
+                                                        .then(Commands.argument("id", StringArgumentType.greedyString())
+                                                                .executes(DebugAddon::orderModifyBuyer))))))
+                        .then(Commands.literal("force")
+                                .then(Commands.literal("accept")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("orgId", StringArgumentType.word())
+                                                        .executes(DebugAddon::orderForceAccept))))
+                                .then(Commands.literal("deliver")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .executes(context -> orderForceDeliver(context, "settle"))
+                                                .then(Commands.argument("mode", StringArgumentType.word())
+                                                        .executes(context -> orderForceDeliver(context,
+                                                                StringArgumentType.getString(context, "mode"))))))
+                                .then(Commands.literal("cancel")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .executes(context -> orderForceCancel(context, "settle"))
+                                                .then(Commands.argument("mode", StringArgumentType.word())
+                                                        .executes(context -> orderForceCancel(context,
+                                                                StringArgumentType.getString(context, "mode"))))))
+                                .then(Commands.literal("expire")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .executes(DebugAddon::orderForceExpire)))
+                                .then(Commands.literal("reset")
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .executes(DebugAddon::orderForceReset)))))
+                .then(Commands.literal("package")
+                        .then(Commands.literal("list")
+                                .executes(context -> packageList(context.getSource(), ""))
+                                .then(Commands.argument("filter", StringArgumentType.greedyString())
+                                        .executes(context -> packageList(context.getSource(),
+                                                StringArgumentType.getString(context, "filter")))))
+                        .then(Commands.literal("modify")
+                                .then(Commands.argument("packageRef", StringArgumentType.string())
+                                        .then(Commands.argument("state", StringArgumentType.word())
+                                                .executes(context -> packageModify(context, -1))
+                                                .then(Commands.argument("expires", com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                                                        .executes(context -> packageModify(context,
+                                                                com.mojang.brigadier.arguments.LongArgumentType.getLong(context, "expires"))))))))
+                .then(Commands.literal("mailbox")
+                        .then(Commands.literal("list").executes(context -> mailboxList(context.getSource())))
+                        .then(Commands.literal("show")
+                                .then(Commands.argument("address", StringArgumentType.string())
+                                        .executes(DebugAddon::mailboxShow)))
+                        .then(Commands.literal("clear")
+                                .then(Commands.argument("address", StringArgumentType.string())
+                                        .executes(DebugAddon::mailboxClear)))
+                        .then(Commands.literal("inject")
+                                .then(Commands.argument("address", StringArgumentType.string())
+                                        .then(Commands.argument("orderRef", StringArgumentType.string())
+                                                .then(Commands.argument("kind", StringArgumentType.word())
+                                                        .executes(context -> mailboxInject(context, null))
+                                                        .then(Commands.argument("target", StringArgumentType.word())
+                                                                .executes(context -> mailboxInject(context,
+                                                                        StringArgumentType.getString(context, "target")))))))))
+                .then(Commands.literal("pending")
+                        .then(Commands.literal("list").executes(context -> pendingList(context.getSource())))
+                        .then(Commands.literal("flush")
+                                .then(Commands.argument("address", StringArgumentType.string())
+                                        .executes(DebugAddon::pendingFlush))))
                 .then(Commands.literal("fooddump")
                         .executes(context -> dumpFoods(context.getSource(), ""))
                         .then(Commands.argument("filter", StringArgumentType.greedyString())
@@ -507,6 +605,680 @@ public class DebugAddon {
                 + " orderStatus=" + order.status();
         source.sendSuccess(() -> Component.literal(msg), false);
         return result.settled() ? 1 : 0;
+    }
+
+    // ------------------------------------------------------------------ order / mailbox / package debug tools
+
+    private static void ok(CommandSourceStack source, String msg) {
+        LOGGER.info("[cvdebug] {}", msg);
+        source.sendSuccess(() -> Component.literal("[cvdebug] " + msg), false);
+    }
+
+    private static void fail(CommandSourceStack source, String msg) {
+        LOGGER.info("[cvdebug] FAIL {}", msg);
+        source.sendFailure(Component.literal("[cvdebug] " + msg));
+    }
+
+    private static String cleanRef(String raw) {
+        String r = raw == null ? "" : raw.trim();
+        if (r.length() >= 2 && r.startsWith("\"") && r.endsWith("\"")) r = r.substring(1, r.length() - 1);
+        return r;
+    }
+
+    private static com.experiencedbutter.villagetransit.freight.FreightOrder resolveOrder(
+            com.experiencedbutter.villagetransit.freight.service.FreightWorldData wd, String raw) {
+        String ref = cleanRef(raw);
+        var exact = wd.state().order(ref);
+        if (exact.isPresent()) return exact.get();
+        if (ref.isEmpty()) return null;
+        var matches = wd.state().orders().values().stream()
+                .filter(o -> o.id().contains(ref)).toList();
+        return matches.size() == 1 ? matches.get(0) : null;
+    }
+
+    private static com.experiencedbutter.villagetransit.freight.FreightPackage resolvePackage(
+            com.experiencedbutter.villagetransit.freight.service.FreightWorldData wd, String raw) {
+        String ref = cleanRef(raw);
+        var exact = wd.state().packageById(ref);
+        if (exact.isPresent()) return exact.get();
+        if (ref.isEmpty()) return null;
+        var matches = wd.state().packages().values().stream()
+                .filter(p -> p.packageId().contains(ref)).toList();
+        return matches.size() == 1 ? matches.get(0) : null;
+    }
+
+    private static void setField(Object target, String name, Object value) throws Exception {
+        Class<?> type = target.getClass();
+        while (type != null) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                field.set(target, value);
+                return;
+            } catch (NoSuchFieldException ignored) {
+                type = type.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name);
+    }
+
+    private static int orderList(CommandSourceStack source, String filter) {
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String needle = filter == null ? "" : filter.trim().toLowerCase(Locale.ROOT);
+        int shown = 0;
+        for (var order : wd.state().orders().values()) {
+            boolean v2v = com.experiencedbutter.villagetransit.freight.state.FreightState.isVillageToVillage(order);
+            String hay = (order.id() + " " + order.status() + " " + order.buyer().kind() + " "
+                    + order.buyer().id() + " " + order.seller().map(s -> s.kind() + " " + s.id()).orElse("")
+                    + " " + order.deliveryAddresses() + " " + order.lines()).toLowerCase(Locale.ROOT);
+            if (!needle.isEmpty() && !isOrderFilter(order, hay, needle)) continue;
+            String line = "[cvdebug] order=" + order.id() + " status=" + order.status()
+                    + (v2v ? " v2v=yes" : " v2v=no")
+                    + " buyer=" + order.buyer().kind() + ":" + order.buyer().id()
+                    + " seller=" + order.seller().map(s -> s.kind() + ":" + s.id()).orElse("-")
+                    + " goods=" + order.goodsTotal() + " freight=" + order.freightFee()
+                    + " addr=" + order.deliveryAddresses() + " lines=" + order.lines();
+            source.sendSuccess(() -> Component.literal(line), false);
+            shown++;
+            if (shown >= 60) {
+                source.sendSuccess(() -> Component.literal("[cvdebug] ... more orders omitted; use a filter"), false);
+                break;
+            }
+        }
+        if (shown == 0) {
+            fail(source, "No orders match '" + needle + "'.");
+            return 0;
+        }
+        return shown;
+    }
+
+    private static boolean isOrderFilter(com.experiencedbutter.villagetransit.freight.FreightOrder order,
+                                         String hay, String needle) {
+        if (needle.equals("all")) return true;
+        if (needle.equals("v2v")) return com.experiencedbutter.villagetransit.freight.state.FreightState
+                .isVillageToVillage(order);
+        if (needle.startsWith("item:")) return hay.contains(needle.substring(5));
+        return hay.contains(needle);
+    }
+
+    private static int orderShow(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) {
+            fail(source, "Unknown/ambiguous order: " + ref + " (quote the full id if it contains spaces)");
+            return 0;
+        }
+        ok(source, "order=" + order.id() + " status=" + order.status()
+                + " buyer=" + order.buyer().kind() + ":" + order.buyer().id()
+                + " seller=" + order.seller().map(s -> s.kind() + ":" + s.id()).orElse("-")
+                + " payment=" + order.paymentMode()
+                + " goods=" + order.goodsTotal() + " freight=" + order.freightFee()
+                + " created=" + order.createdAtMillis()
+                + " lockedOrg=" + order.lockedOrganizationId().orElse("-")
+                + " addr=" + order.deliveryAddresses()
+                + " markets=" + order.tenderMarkets()
+                + " lines=" + order.lines());
+        order.seller().ifPresent(s -> source.sendSuccess(() -> Component.literal(
+                "[cvdebug]   direction=" + order.direction().map(Enum::name).orElse("-")
+                        + " policy=" + order.policy().map(Object::toString).orElse("-")), false));
+        for (var pkg : wd.state().packages().values()) {
+            if (!pkg.orderId().equals(order.id())) continue;
+            source.sendSuccess(() -> Component.literal("[cvdebug]   package=" + pkg.packageId()
+                    + " state=" + pkg.state() + " virtual=" + pkg.virtual()
+                    + " target=" + pkg.targetAddress() + " expiresAt=" + pkg.expiresAtMillis()
+                    + " contents=" + pkg.contents()), false);
+        }
+        return 1;
+    }
+
+    private static int orderModifyLines(CommandContext<CommandSourceStack> context, int deliveredValue) {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        ResourceLocation item = ResourceLocationArgument.getId(context, "item");
+        if (!BuiltInRegistries.ITEM.containsKey(item)) { fail(source, "Unknown item: " + item); return 0; }
+        int required = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "required");
+        String itemId = item.toString();
+        try {
+            List<com.experiencedbutter.villagetransit.freight.OrderLine> lines =
+                    new ArrayList<>(order.lines());
+            boolean replaced = false;
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i).itemId().equals(itemId)) {
+                    int delivered = deliveredValue >= 0 ? deliveredValue : lines.get(i).delivered();
+                    lines.set(i, new com.experiencedbutter.villagetransit.freight.OrderLine(
+                            itemId, required, delivered));
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced) {
+                lines.add(new com.experiencedbutter.villagetransit.freight.OrderLine(itemId, required,
+                        Math.max(0, deliveredValue)));
+            }
+            setField(order, "lines", lines);
+            wd.markDirty();
+            ok(source, "modified lines of " + order.id() + " item=" + itemId + " required=" + required
+                    + " delivered=" + (deliveredValue >= 0 ? deliveredValue : "unchanged") + " -> " + lines);
+            return 1;
+        } catch (Exception e) {
+            fail(source, "modify lines failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderModifyAddress(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        String address = StringArgumentType.getString(context, "address");
+        try {
+            java.util.Set<String> addresses = new java.util.LinkedHashSet<>();
+            addresses.add(address);
+            setField(order, "deliveryAddresses", java.util.Collections.unmodifiableSet(addresses));
+            wd.markDirty();
+            ok(source, "modified address of " + order.id() + " -> " + addresses);
+            return 1;
+        } catch (Exception e) {
+            fail(source, "modify address failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderModifyMoney(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        long goods = com.mojang.brigadier.arguments.LongArgumentType.getLong(context, "goods");
+        long freight = com.mojang.brigadier.arguments.LongArgumentType.getLong(context, "freight");
+        try {
+            setField(order, "goodsTotal", goods);
+            setField(order, "freightFee", freight);
+            wd.markDirty();
+            ok(source, "modified money of " + order.id() + " goods=" + goods + " freight=" + freight);
+            return 1;
+        } catch (Exception e) {
+            fail(source, "modify money failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderModifyStatus(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        String raw = StringArgumentType.getString(context, "status").toUpperCase(Locale.ROOT);
+        try {
+            var status = com.experiencedbutter.villagetransit.freight.OrderStatus.valueOf(raw);
+            setField(order, "status", status);
+            wd.markDirty();
+            ok(source, "modified status of " + order.id() + " -> " + status);
+            return 1;
+        } catch (Exception e) {
+            fail(source, "modify status failed (use OPEN/LOCKED/PARTIAL/COMPLETED/CANCELLED/EXPIRED): " + e.getMessage());
+            return 0;
+        }
+    }
+
+    private static int orderModifySeller(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        String kind = StringArgumentType.getString(context, "kind").toLowerCase(Locale.ROOT);
+        String id = StringArgumentType.getString(context, "id");
+        try {
+            com.experiencedbutter.villagetransit.freight.TradeEntityRef seller;
+            if (kind.equals("none")) {
+                seller = null;
+            } else if (kind.equals("village")) {
+                seller = com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(id);
+            } else if (kind.equals("organization")) {
+                seller = com.experiencedbutter.villagetransit.freight.TradeEntityRef.organization(id);
+            } else {
+                fail(source, "seller kind must be none|village|organization");
+                return 0;
+            }
+            setField(order, "seller", seller);
+            if (seller != null && seller.isOrganization()) {
+                setField(order, "lockedOrganizationId", seller.id());
+                setField(order, "weightSnapshotBasisPoints", Map.of(seller.id(), 10000));
+            } else {
+                setField(order, "lockedOrganizationId", null);
+                setField(order, "weightSnapshotBasisPoints", Map.of());
+            }
+            wd.markDirty();
+            ok(source, "modified seller of " + order.id() + " -> "
+                    + (seller == null ? "none" : seller.kind() + ":" + seller.id()));
+            return 1;
+        } catch (Exception e) {
+            fail(source, "modify seller failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderModifyBuyer(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        String kind = StringArgumentType.getString(context, "kind").toLowerCase(Locale.ROOT);
+        String id = StringArgumentType.getString(context, "id");
+        try {
+            com.experiencedbutter.villagetransit.freight.TradeEntityRef buyer;
+            if (kind.equals("village")) {
+                buyer = com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(id);
+            } else if (kind.equals("organization")) {
+                buyer = com.experiencedbutter.villagetransit.freight.TradeEntityRef.organization(id);
+            } else {
+                fail(source, "buyer kind must be village|organization");
+                return 0;
+            }
+            setField(order, "buyer", buyer);
+            wd.markDirty();
+            ok(source, "modified buyer of " + order.id() + " -> " + buyer.kind() + ":" + buyer.id());
+            return 1;
+        } catch (Exception e) {
+            fail(source, "modify buyer failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderForceAccept(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        String orgId = StringArgumentType.getString(context, "orgId");
+        try {
+            var seller = com.experiencedbutter.villagetransit.freight.TradeEntityRef.organization(orgId);
+            setField(order, "seller", seller);
+            setField(order, "lockedOrganizationId", orgId);
+            setField(order, "weightSnapshotBasisPoints", Map.of(orgId, 10000));
+            setField(order, "status", com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED);
+            setField(order, "shippedAtMillis", null);
+            List<com.experiencedbutter.villagetransit.freight.OrderLine> lines = new ArrayList<>();
+            for (var line : order.lines()) {
+                lines.add(new com.experiencedbutter.villagetransit.freight.OrderLine(line.itemId(), line.required(), 0));
+            }
+            setField(order, "lines", lines);
+            wd.markDirty();
+            ok(source, "force accepted " + order.id() + " org=" + orgId + " status=LOCKED seller=organization:" + orgId);
+            return 1;
+        } catch (Exception e) {
+            fail(source, "force accept failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderForceDeliver(CommandContext<CommandSourceStack> context, String mode) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        boolean settle = !"nosettle".equalsIgnoreCase(mode);
+        try {
+            if (!settle) {
+                List<com.experiencedbutter.villagetransit.freight.OrderLine> lines = new ArrayList<>();
+                for (var line : order.lines()) {
+                    lines.add(new com.experiencedbutter.villagetransit.freight.OrderLine(
+                            line.itemId(), line.required(), line.required()));
+                }
+                setField(order, "lines", lines);
+                setField(order, "status", com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED);
+                wd.markDirty();
+                ok(source, "force delivered (nosettle) " + order.id() + " status=COMPLETED lines=" + lines);
+                return 1;
+            }
+            java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
+            for (var line : order.lines()) {
+                if (line.remaining() > 0) contents.merge(line.itemId(), line.remaining(), Integer::sum);
+            }
+            if (contents.isEmpty()) { fail(source, "Order has no remaining goods: " + order.id()); return 0; }
+            if (order.deliveryAddresses().isEmpty()) { fail(source, "Order has no delivery address"); return 0; }
+            String target = order.deliveryAddresses().iterator().next();
+            String packageId = "dbg-" + System.nanoTime();
+            long now = System.currentTimeMillis();
+            var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                    packageId, order.id(), target, false, contents, now);
+            pkg.takeFromOrigin(com.experiencedbutter.villagetransit.freight.CarrierRef.manualPlayer("cvdebug"),
+                    now, wd.settings());
+            wd.state().putPackage(pkg);
+            var result = wd.settlePackage(packageId, order.id(), contents, false, target);
+            ok(source, "force deliver " + order.id() + " package=" + packageId + " settled=" + result.settled()
+                    + " completed=" + result.completed() + " reason=" + result.reason()
+                    + " status=" + order.status());
+            return result.settled() ? 1 : 0;
+        } catch (Exception e) {
+            fail(source, "force deliver failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderForceCancel(CommandContext<CommandSourceStack> context, String mode) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        boolean settle = !"nosettle".equalsIgnoreCase(mode);
+        try {
+            String extra = "";
+            if (settle && order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED
+                    || settle && order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.PARTIAL) {
+                boolean paid = wd.settleCancelledAcceptedOrder(order, true);
+                extra = " cancelledSettlement=" + paid;
+            }
+            setField(order, "status", com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED);
+            wd.markDirty();
+            ok(source, "force cancelled " + order.id() + " mode=" + mode + extra + " status=CANCELLED");
+            return 1;
+        } catch (Exception e) {
+            fail(source, "force cancel failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderForceExpire(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        try {
+            setField(order, "status", com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED);
+            wd.markDirty();
+            ok(source, "force expired " + order.id() + " status=EXPIRED");
+            return 1;
+        } catch (Exception e) {
+            fail(source, "force expire failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int orderForceReset(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        try {
+            List<com.experiencedbutter.villagetransit.freight.OrderLine> lines = new ArrayList<>();
+            for (var line : order.lines()) {
+                lines.add(new com.experiencedbutter.villagetransit.freight.OrderLine(line.itemId(), line.required(), 0));
+            }
+            setField(order, "lines", lines);
+            setField(order, "status", com.experiencedbutter.villagetransit.freight.OrderStatus.OPEN);
+            setField(order, "seller", null);
+            setField(order, "lockedOrganizationId", null);
+            setField(order, "weightSnapshotBasisPoints", Map.of());
+            setField(order, "shippedAtMillis", null);
+            wd.markDirty();
+            ok(source, "force reset " + order.id() + " status=OPEN lines=" + lines);
+            return 1;
+        } catch (Exception e) {
+            fail(source, "force reset failed: " + e);
+            return 0;
+        }
+    }
+
+    private static int packageList(CommandSourceStack source, String filter) {
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String needle = filter == null ? "" : filter.trim().toLowerCase(Locale.ROOT);
+        int shown = 0;
+        for (var pkg : wd.state().packages().values()) {
+            String hay = (pkg.packageId() + " " + pkg.orderId() + " " + pkg.state() + " "
+                    + pkg.targetAddress() + " " + pkg.virtual()).toLowerCase(Locale.ROOT);
+            if (!needle.isEmpty() && !hay.contains(needle)) continue;
+            String line = "[cvdebug] package=" + pkg.packageId() + " order=" + pkg.orderId()
+                    + " state=" + pkg.state() + " virtual=" + pkg.virtual()
+                    + " target=" + pkg.targetAddress() + " expiresAt=" + pkg.expiresAtMillis()
+                    + " contents=" + pkg.contents();
+            source.sendSuccess(() -> Component.literal(line), false);
+            shown++;
+            if (shown >= 60) break;
+        }
+        if (shown == 0) { fail(source, "No packages match '" + needle + "'."); return 0; }
+        return shown;
+    }
+
+    private static int packageModify(CommandContext<CommandSourceStack> context, long expires) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String ref = StringArgumentType.getString(context, "packageRef");
+        var pkg = resolvePackage(wd, ref);
+        if (pkg == null) { fail(source, "Unknown/ambiguous package: " + ref); return 0; }
+        String raw = StringArgumentType.getString(context, "state").toUpperCase(Locale.ROOT);
+        try {
+            if (raw.equals("ARRIVED") || raw.equals("NO_EXPIRE")) {
+                pkg.markArrivedAtDestination();
+            } else {
+                var state = com.experiencedbutter.villagetransit.freight.FreightPackage.State.valueOf(raw);
+                setField(pkg, "state", state);
+            }
+            if (expires >= 0) setField(pkg, "expiresAtMillis", expires);
+            wd.markDirty();
+            ok(source, "modified package " + pkg.packageId() + " state=" + pkg.state()
+                    + " expiresAt=" + pkg.expiresAtMillis());
+            return 1;
+        } catch (Exception e) {
+            fail(source, "package modify failed (states: IN_BOX/IN_TRANSIT/DELIVERED/EXPIRED/ARRIVED): " + e.getMessage());
+            return 0;
+        }
+    }
+
+    private static com.simibubi.create.content.trains.station.GlobalStation findStationForMailbox(
+            CommandSourceStack source, String address) {
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        var boxPos = wd.mailboxBox(address);
+        if (boxPos == null) return null;
+        for (var level : source.getServer().getAllLevels()) {
+            if (level.isLoaded(boxPos) && level.getBlockEntity(boxPos)
+                    instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity be
+                    && be.debugStation() != null) {
+                return be.debugStation();
+            }
+        }
+        for (var train : com.simibubi.create.Create.RAILWAYS.trains.values()) {
+            if (train.getCurrentStation() != null) {
+                var st = train.getCurrentStation();
+                var port = st.connectedPorts.get(boxPos);
+                if (port != null && address.equals(port.address)) return st;
+            }
+            if (train.navigation != null && train.navigation.destination != null) {
+                var st = train.navigation.destination;
+                var port = st.connectedPorts.get(boxPos);
+                if (port != null && address.equals(port.address)) return st;
+            }
+        }
+        return null;
+    }
+
+    private static com.simibubi.create.content.trains.station.GlobalPackagePort findPortForMailbox(
+            CommandSourceStack source, String address) {
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        var boxPos = wd.mailboxBox(address);
+        if (boxPos == null) return null;
+        for (var level : source.getServer().getAllLevels()) {
+            if (level.isLoaded(boxPos) && level.getBlockEntity(boxPos)
+                    instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity be
+                    && be.debugPort() != null) {
+                return be.debugPort();
+            }
+        }
+        var station = findStationForMailbox(source, address);
+        return station == null ? null : station.connectedPorts.get(boxPos);
+    }
+
+    private static int mailboxList(CommandSourceStack source) {
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        int shown = 0;
+        for (var binding : wd.state().addresses().snapshot()) {
+            if (binding.state() != com.experiencedbutter.villagetransit.freight.AddressRegistry.State.ACTIVE) continue;
+            String address = binding.fullAddress();
+            var port = findPortForMailbox(source, address);
+            String buffer = "no-port";
+            if (port != null && port.offlineBuffer != null) {
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < port.offlineBuffer.getSlots(); i++) {
+                    var st = port.offlineBuffer.getStackInSlot(i);
+                    if (st.isEmpty()) continue;
+                    b.append(i).append(':').append(BuiltInRegistries.ITEM.getKey(st.getItem()))
+                            .append('x').append(st.getCount()).append(' ');
+                }
+                buffer = b.length() == 0 ? "empty" : b.toString().trim();
+            }
+            String line = "[cvdebug] mailbox address=" + address + " boxPos=" + wd.mailboxBox(address)
+                    + " station=" + (findStationForMailbox(source, address) == null ? "-"
+                    : findStationForMailbox(source, address).blockEntityPos)
+                    + " mode=" + binding.mode() + " owner=" + binding.owner().kind() + ":" + binding.owner().id()
+                    + " buffer=[" + buffer + "]";
+            source.sendSuccess(() -> Component.literal(line), false);
+            shown++;
+        }
+        if (shown == 0) { fail(source, "No active address bindings."); return 0; }
+        return shown;
+    }
+
+    private static int mailboxShow(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        String address = StringArgumentType.getString(context, "address");
+        var port = findPortForMailbox(source, address);
+        if (port == null) { fail(source, "No port found for mailbox '" + address + "' (is it registered/station referenced by a train?)"); return 0; }
+        ok(source, "mailbox " + address + " port.address=" + port.address + " primed=" + port.primed
+                + " buffer=" + (port.offlineBuffer == null ? "null" : port.offlineBuffer.getSlots() + " slots"));
+        if (port.offlineBuffer != null) {
+            for (int i = 0; i < port.offlineBuffer.getSlots(); i++) {
+                var st = port.offlineBuffer.getStackInSlot(i);
+                if (st.isEmpty()) continue;
+                int slot = i;
+                source.sendSuccess(() -> Component.literal("[cvdebug]   slot " + slot + ": "
+                        + BuiltInRegistries.ITEM.getKey(st.getItem()) + " x" + st.getCount()
+                        + " addr=" + (com.simibubi.create.content.logistics.box.PackageItem.isPackage(st)
+                        ? com.simibubi.create.content.logistics.box.PackageItem.getAddress(st) : "-")), false);
+            }
+        }
+        return 1;
+    }
+
+    private static int mailboxClear(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        String address = StringArgumentType.getString(context, "address");
+        var port = findPortForMailbox(source, address);
+        if (port == null || port.offlineBuffer == null) { fail(source, "No port/buffer found for '" + address + "'"); return 0; }
+        int cleared = 0;
+        for (int i = 0; i < port.offlineBuffer.getSlots(); i++) {
+            if (!port.offlineBuffer.getStackInSlot(i).isEmpty()) cleared++;
+            port.offlineBuffer.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        ok(source, "cleared " + cleared + " stack(s) from mailbox buffer " + address);
+        return 1;
+    }
+
+    private static int mailboxInject(CommandContext<CommandSourceStack> context, String targetOverride) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        String address = StringArgumentType.getString(context, "address");
+        String ref = StringArgumentType.getString(context, "orderRef");
+        var order = resolveOrder(wd, ref);
+        if (order == null) { fail(source, "Unknown/ambiguous order: " + ref); return 0; }
+        String kind = StringArgumentType.getString(context, "kind").toLowerCase(Locale.ROOT);
+        if (!kind.equals("virtual") && !kind.equals("create") && !kind.equals("real")) {
+            fail(source, "kind must be virtual|create|real"); return 0;
+        }
+        String target = targetOverride == null || targetOverride.isBlank()
+                ? order.deliveryAddresses().stream().findFirst().orElse(null) : targetOverride;
+        if (target == null) { fail(source, "Order has no delivery address"); return 0; }
+        var port = findPortForMailbox(source, address);
+        if (port == null) {
+            fail(source, "No mailbox port found for '" + address + "' (need registered mailbox; station is found when train/box loaded)"); return 0;
+        }
+        if (port.offlineBuffer == null) {
+            port.offlineBuffer = new net.neoforged.neoforge.items.ItemStackHandler(18);
+        }
+        java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
+        for (var line : order.lines()) {
+            if (line.remaining() > 0) contents.merge(line.itemId(), line.remaining(), Integer::sum);
+        }
+        ItemStack stack;
+        long now = System.currentTimeMillis();
+        if (kind.equals("create")) {
+            List<ItemStack> goods = new ArrayList<>();
+            for (var e : contents.entrySet()) {
+                var rl = ResourceLocation.tryParse(e.getKey());
+                if (rl == null || !BuiltInRegistries.ITEM.containsKey(rl)) continue;
+                var item = BuiltInRegistries.ITEM.get(rl);
+                int left = e.getValue();
+                while (left > 0) {
+                    int n = Math.min(left, item.getDefaultMaxStackSize());
+                    goods.add(new ItemStack(item, n));
+                    left -= n;
+                }
+            }
+            stack = com.simibubi.create.content.logistics.box.PackageItem.containing(goods);
+            com.simibubi.create.content.logistics.box.PackageItem.addAddress(stack, target);
+        } else {
+            boolean virtual = kind.equals("virtual");
+            String packageId = "dbg-inject-" + System.nanoTime();
+            var pkg = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                    packageId, order.id(), target, virtual, virtual ? Map.of() : contents, now);
+            pkg.takeFromOrigin(com.experiencedbutter.villagetransit.freight.CarrierRef.manualPlayer("cvdebug"),
+                    now, wd.settings());
+            pkg.markArrivedAtDestination();
+            wd.state().putPackage(pkg);
+            stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
+                    packageId, order.id(), target, virtual, virtual ? Map.of() : contents);
+        }
+        int slot = -1;
+        for (int i = 0; i < port.offlineBuffer.getSlots(); i++) {
+            if (port.offlineBuffer.getStackInSlot(i).isEmpty()) { slot = i; break; }
+        }
+        if (slot < 0) { fail(source, "Mailbox buffer is full for '" + address + "'"); return 0; }
+        port.offlineBuffer.setStackInSlot(slot, stack);
+        wd.markDirty();
+        ok(source, "injected " + kind + " package for order " + order.id() + " into mailbox " + address
+                + " buffer slot " + slot + " target=" + target + " contents=" + contents);
+        return 1;
+    }
+
+    private static int pendingList(CommandSourceStack source) {
+        var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(source.getServer());
+        var pending = wd.pendingWaybills();
+        if (pending.isEmpty()) { ok(source, "pending waybills: none"); return 1; }
+        for (var w : pending) {
+            source.sendSuccess(() -> Component.literal("[cvdebug] pending package=" + w.packageId()
+                    + " order=" + w.orderId() + " seller=" + w.sellerAddress() + " target=" + w.targetAddress()), false);
+        }
+        return pending.size();
+    }
+
+    private static int pendingFlush(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        String address = StringArgumentType.getString(context, "address");
+        var station = findStationForMailbox(source, address);
+        if (station == null) { fail(source, "No station referenced for mailbox '" + address + "'"); return 0; }
+        try {
+            com.experiencedbutter.villagetransit.freight.service.VillageMailboxService.beforeMailTransfer(station);
+            ok(source, "flushed pending waybills for " + address + " at station " + station.blockEntityPos);
+            return 1;
+        } catch (Exception e) {
+            fail(source, "pending flush failed: " + e);
+            return 0;
+        }
     }
 
     // ------------------------------------------------------------------ integration food dump

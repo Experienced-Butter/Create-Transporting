@@ -755,6 +755,15 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         }
     }
 
+    /** Debug addon access to the currently linked Create mailbox port/station. */
+    public com.simibubi.create.content.trains.station.GlobalPackagePort debugPort() {
+        return linkedStation == null ? null : linkedStation.connectedPorts.get(worldPosition);
+    }
+
+    public com.simibubi.create.content.trains.station.GlobalStation debugStation() {
+        return linkedStation;
+    }
+
     private com.simibubi.create.content.trains.station.GlobalStation findBoundStation(ServerLevel level) {
         if (targetPos.equals(BlockPos.ZERO)) return null;
         if (level.getBlockEntity(targetPos)
