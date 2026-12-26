@@ -1340,6 +1340,37 @@ public class DebugAddon {
             }
         }
         if (ticker == null) {
+            // Probe a small radius for diagnostics (the real station checks direct adjacency).
+            double best = Double.MAX_VALUE;
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(be.getBlockPos().offset(-6, -4, -6),
+                    be.getBlockPos().offset(6, 4, 6))) {
+                if (level.getBlockEntity(p)
+                        instanceof com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity t) {
+                    double d = p.distSqr(be.getBlockPos());
+                    if (d < best) {
+                        best = d;
+                        ticker = t;
+                        tickerDir = null;
+                        double distSq = best;
+                        var tickerPos = p.immutable();
+                        source.sendSuccess(() -> Component.literal("[cvdebug]   nearby StockTicker at "
+                                + tickerPos.toShortString() + " distSq=" + distSq), false);
+                    }
+                }
+            }
+            int burners = 0;
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(be.getBlockPos().offset(-6, -4, -6),
+                    be.getBlockPos().offset(6, 4, 6))) {
+                if (level.getBlockEntity(p)
+                        instanceof com.simibubi.create.content.processing.burner.BlazeBurnerBlockEntity) {
+                    burners++;
+                    var pp = p.immutable();
+                    source.sendSuccess(() -> Component.literal("[cvdebug]   BlazeBurner at " + pp.toShortString()), false);
+                }
+            }
+            if (burners == 0) source.sendSuccess(() -> Component.literal("[cvdebug]   no BlazeBurner within 6 blocks"), false);
+        }
+        if (ticker == null) {
             fail(source, "No adjacent StockTickerBlockEntity (blaze stock keeper) found next to market station");
             return 0;
         }
