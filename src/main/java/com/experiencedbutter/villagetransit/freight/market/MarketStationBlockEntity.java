@@ -161,6 +161,14 @@ public class MarketStationBlockEntity extends BlockEntity {
                 && (!be.autoAcceptConfigs.isEmpty() || be.acceptAllStockedOrders)) {
             runAutoAccept(level, be);
         }
+        if (level.getGameTime() % 20L == 0L) {
+            // Keep open trade station screens in sync with order completions/cancellations.
+            for (var player : level.players()) {
+                if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0 * 64.0) {
+                    MarketStationService.sendData(player, level, pos);
+                }
+            }
+        }
     }
 
     private static void runAutoAccept(ServerLevel level, MarketStationBlockEntity be) {

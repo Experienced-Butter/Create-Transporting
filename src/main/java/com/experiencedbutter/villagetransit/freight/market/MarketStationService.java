@@ -38,7 +38,9 @@ public final class MarketStationService {
         String marketFilter = be.marketId();
         java.util.List<com.experiencedbutter.villagetransit.freight.FreightOrder> visible = new java.util.ArrayList<>();
         for (var o : wd.state().orders().values()) {
-            if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED) continue;
+            if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                    || o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                    || o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) continue;
             if (!marketFilter.isBlank() && !o.tenderMarkets().isEmpty()) {
                 boolean matches = false;
                 for (String tender : o.tenderMarkets()) {
