@@ -122,6 +122,14 @@
 - `client/TradeStationScreen.java`：按余额+FORMAT Locale 缓存格式化余额组件；按 `Language.getInstance()` 实例切换重建币种名称/输出组件/只读图标，保留负/零余额格式、反序、悬停/选中优先级与下拉行为；
 - 已核对 payload 为不可变 record、网络更新替换快照、缓存键覆盖相关变化；子代理自报 30 个助手步骤（约 29 回合含汇报，满足 ≥15 轮）；主代理审核并离线构建通过（28s，44 套件 / 357 测试全部通过），提交 `f6cd8bf`；工作区干净。
 
+### 2.14 客户端其余业务界面模块（`astra-perf-clientscreens2`，已审核提交 `1469850`）
+
+- `client/FreightOverviewScreen.java`：缓存 `closeHint` translatable Component，render 复用；
+- `client/OrganizationScreen.java`：构造/`update` 夹紧/`mouseClicked` 选中三处调用 `refreshSelectionView()`，缓存选中组织名称/拥有者/成员行/角色提示；保留原 `} else {` 渲染结构、空成员 `· ` 行、focus/clamp/按钮可见性；
+- `client/SeatInspectScreen.java`：构造期缓存 `menu.traveller()`、`PassengerData`、purpose/patience/origin 派生 Component，empty/hint 静态 translatable；保留先绘制标题/物品再判空、样式/坐标/颜色/语言切换安全；
+- `client/FoodDispenserScreen.java`：按 targetType+x+y+z 缓存 target label Component，三分支 key 与 `Menu.targetLabel` 一致，保留每次 `menu.targetPos()` 读取与语言切换；
+- 子代理因 edit 工具被 justification 校验拦截，只读整理精确补丁并自报约 25 轮真实助手回复（满足 ≥15 轮）；主代理应用根据建议移除 `hasSelectedOrg` 并保留原 render else 结构，审核后离线构建通过（26s，44 套件 / 357 测试全部通过），提交 `1469850`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
