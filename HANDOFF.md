@@ -1,7 +1,7 @@
 # 任务交接单（HANDOFF）
 
 > 更新时间：2026-12-27（Asia/Shanghai）
-> 新会话先读本文件，再读 `docs/astra/ASTRA-USAGE.md` 与 `docs/astra/SKILL.md`；以 `git status` / `git diff` 为最终事实，不依赖旧对话或压缩后的记忆。
+> **读者：本工程的主会话（DeepSeek / lead）及后续新开的 DeepSeek 主会话。** 新主会话先读本文件，再读 `docs/astra/ASTRA-USAGE.md` 与 `docs/astra/SKILL.md`；这两份 Astra 文档是**主会话编排/约束 Astra 子代理的规范**，不要直接作为 Astra 子代理的任务提示词（子代理只接收主会话按规范生成的任务 prompt）。以 `git status` / `git diff` 为最终事实，不依赖旧对话或压缩后的记忆。
 
 ## 1. 任务目标与验收口径
 
