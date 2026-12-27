@@ -80,6 +80,6 @@
 - 已修复且不能回退的 0.4.0 关键内容：未加载区块村间交易（`PendingWaybills`/`Mailboxes` + `GlobalStationMailMixin`）、组织交易自动接单双模式、3 格 StockTicker/创造板条箱、部分交付多包累计、原包 `cv_settled` 保留、错误包裹保留/红旗、交易站隐藏终态/`refreshOnly`/payload 压缩、压缩存档/终态历史 500/legacy DELIVERED 兼容；
 - 已排雷：`pwsh` 子代理调用不要传 `justification`（空字符串也会触发 `invalid escalation`），应省略该键或同时给 `sandbox_permissions`；优先 `read/glob/grep` 与 `mcdev_build`；
 - 模型选择配置：`D:\DSH\profiles\desktop\node_modules\dsh-minecraft-mod-dev\dsh.patch.yml` 的 `tool-subagent` 已设置 `modelSelection: true`、`modelDiscovery: true`（需 DSH 重启后在当前会话生效）；白名单在 `D:\DSH\profiles\desktop\cordis.patch.yml`；不要为验证模型再开探针子会话；
-- 压缩配置：同一 `dsh.patch.yml` 已将 `compaction-basic`、`command-compact`、`tool-result-pruner` 设为 `disabled: true`（符合 Astra 守则“不压缩上下文/不 `/compact`”；需 DSH 重启后对新会话生效，生效前按 78~80 轮阈值提前 HANDOFF）；
+- 压缩配置（用户确认）：**主会话保留压缩**；`dsh.patch.yml` 恢复主 `mcmod` preset 的 `compaction-basic` / `command-compact` / `tool-result-pruner` 启用；新增克隆 preset `mcmod-astra`（仅该 preset 将三项压缩插件设为 `disabled: true`），并在 `tool-subagent` 的 `allowedAgentPresets` 加入 `mcmod` 与 `mcmod-astra`。以后 pirten/Astra 子代理必须传 `provider: "pirten"`、`model: "gpt-6.3-astra"`、`agent_preset: "mcmod-astra"`（需 DSH 重启后生效）；其他会话/子代理保持原压缩行为；
 - 安全：本文件与提示词/日志中不得出现真实 API Key、Token、PEM、个人敏感信息或私有代码；提交前再次检查；
 - 代码/测试/工作区当前状态以 `git status`、`git diff` 和 `list_agents` 为准。

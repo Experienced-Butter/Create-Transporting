@@ -37,7 +37,11 @@
   - 接近 **78~80 轮**（或上下文估计接近 180K~200K tokens）前，指示子代理**安全收尾**：只改完当前单个文件，不开启新批次；
   - 更新项目根目录 `HANDOFF.md`（按第 3 节模板），确认不含敏感信息；
   - 提示用户开新会话，并发送：`请阅读项目根目录的 HANDOFF.md，核对当前代码与进度后继续未完成任务。`
-- 已调整 DSH `mcmod` preset（`D:\DSH\profiles\desktop\node_modules\dsh-minecraft-mod-dev\dsh.patch.yml`）：将 `compaction-basic`、`command-compact`（`/compact`）、`tool-result-pruner`（工具结果裁剪）标记 `disabled: true`，使自动压缩与手动压缩关闭（需要重启 DSH 后对新会话生效）；在生效前/任何情况下都应在触发 78~80 轮或上下文上限前用 `HANDOFF.md` 交接，不依赖压缩后的记忆。
+- **主会话保留压缩，只有 pirten Astra 会话不压缩**：
+  - 主会话的 `mcmod` preset 保持 `compaction-basic` / `command-compact` / `tool-result-pruner` 启用（不关闭主会话压缩）；
+  - 额外注册了不含压缩的专用 preset `mcmod-astra`（`D:\DSH\profiles\desktop\node_modules\dsh-minecraft-mod-dev\dsh.patch.yml`；克隆 mcmod 并将三项压缩插件设为 `disabled: true`）；
+  - `tool-subagent` 的 `allowedAgentPresets` 已加入 `mcmod` 与 `mcmod-astra`；创建 **pirten/Astra 子代理时必须传 `agent_preset: "mcmod-astra"`**（同时显式传 `provider: "pirten"`、`model: "gpt-6.3-astra"`）；其他非 Astra 子代理保持继承/`mcmod` 压缩行为；
+  - 上述配置需重启 DSH 后对新会话生效；生效前以及任何情况下，Astra 会话仍须在 78~80 轮/上下文上限前用 `HANDOFF.md` 交接，不依赖压缩后的记忆。
 - 本主会话已经历过 DSH 上下文压缩；**不要相信旧对话记忆**，以 `git diff`、`CHANGELOG.md`、`HANDOFF.md` 和本文件为准。
 
 ### 2.4 模型与参数
@@ -45,6 +49,7 @@
 - 仅在需要特定模型时显式指定，使用：
   - `provider`: `pirten`
   - `model`: `gpt-6.3-astra`
+  - `agent_preset`: `mcmod-astra`（无压缩专用 preset）
 - 模型选择能力已配置在 DSH：`D:\DSH\profiles\desktop\node_modules\dsh-minecraft-mod-dev\dsh.patch.yml` 的 `tool-subagent` 配置 `modelSelection: true`、`modelDiscovery: true`；白名单在 `D:\DSH\profiles\desktop\cordis.patch.yml`。
 - 不为了“确认模型”新建子会话；需要核对时读子会话日志里的 `model/selection` 即可。
 - DSH 中 `pirten` 路由使用 `openai-responses` API；保持官方/兼容客户端与用户审批策略，不使用自动审批模型。
@@ -99,6 +104,7 @@
 
 - 停止创建一切“模型验证/探测”短会话，后续只在主会话或已有子会话里核对日志与配置；
 - 停止把同一优化任务重发给多个 Astra 会话；正在进行的 `astra-perf-all` 是唯一一个全模组优化会话，后续收尾/续做都通过同一会话或 `HANDOFF.md` 的新会话完成；
+- 主会话保留 DSH 压缩；新增 `mcmod-astra` preset（关闭压缩插件），以后 pirten Astra 子代理通过 `agent_preset: "mcmod-astra"` 启动；
 - 子会话保持 `pirten / gpt-6.3-astra`，不中途切模型、不手动压缩；
 - 已检查 `astra-perf-all` 接近 78~80 轮阈值（约 68 步/96 次工具调用），已发送安全收尾指示；本文件与 `HANDOFF.md` 在其收尾期间落盘；
 - 新会话续做时按 `HANDOFF.md` 第 4 节执行，不再重复已审核通过的第一、二批优化。
