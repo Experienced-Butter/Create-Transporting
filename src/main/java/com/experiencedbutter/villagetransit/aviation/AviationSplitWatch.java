@@ -73,6 +73,12 @@ public final class AviationSplitWatch {
             return;
         }
 
+        // A stable fleet still needs fresh names and seat counts, but both ID differences are empty.
+        if (live.keySet().equals(known.keySet())) {
+            known = live;
+            return;
+        }
+
         Set<UUID> appeared = new HashSet<>(live.keySet());
         appeared.removeAll(known.keySet());
         Set<UUID> vanished = new HashSet<>(known.keySet());
