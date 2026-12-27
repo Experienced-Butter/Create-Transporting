@@ -59,6 +59,11 @@ public final class TrainTracker {
     /** Last observed carriage position per train while moving, used to accumulate route distance per seat. */
     private static final Map<UUID, Vec3> LAST_TICK_POS = new HashMap<>();
     private static final long BOARDING_ATTEMPT_INTERVAL = 100L;
+    private static final Comparator<TrainManifest.SeatKey> LAYOUT_ORDER =
+            Comparator.comparingInt(TrainManifest.SeatKey::carriage)
+                    .thenComparingInt(ref -> ref.local().getY())
+                    .thenComparingInt(ref -> ref.local().getX())
+                    .thenComparingInt(ref -> ref.local().getZ());
 
     private TrainTracker() {
     }
@@ -79,12 +84,12 @@ public final class TrainTracker {
     public static void tick(MinecraftServer server, VillageTransitData data) {
         VTConfig.Snapshot cfg = VTConfig.get();
         long now = server.overworld().getGameTime();
-        Set<UUID> seen = new HashSet<>();
         boolean firstTick = !primed;
         primed = true;
 
         List<Train> liveTrains = new ArrayList<>(Create.RAILWAYS.trains.values());
         TrainRecomposition.reconcile(data, liveTrains, firstTick);
+        Set<UUID> seen = HashSet.newHashSet(liveTrains.size());
         for (Train train : liveTrains) {
             seen.add(train.id);
             GlobalStation station = safeCurrentStation(train);
@@ -564,10 +569,7 @@ public final class TrainTracker {
                 }
             }
         }
-        seats.sort(Comparator.<TrainManifest.SeatKey>comparingInt(TrainManifest.SeatKey::carriage)
-                .thenComparingInt(ref -> ref.local().getY())
-                .thenComparingInt(ref -> ref.local().getX())
-                .thenComparingInt(ref -> ref.local().getZ()));
+        seats.sort(LAYOUT_ORDER);
         return seats;
     }
 
@@ -591,10 +593,7 @@ public final class TrainTracker {
                 }
             }
         }
-        shelves.sort(Comparator.<TrainManifest.SeatKey>comparingInt(TrainManifest.SeatKey::carriage)
-                .thenComparingInt(ref -> ref.local().getY())
-                .thenComparingInt(ref -> ref.local().getX())
-                .thenComparingInt(ref -> ref.local().getZ()));
+        shelves.sort(LAYOUT_ORDER);
         return shelves;
     }
     /** Combined item handler of all mounted item storages (item vaults) of the train, or null if none are loaded. */
