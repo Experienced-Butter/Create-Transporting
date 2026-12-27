@@ -265,6 +265,14 @@
 - `client/LampOutline.java`、`PackagedFoodDecorator.java` 经风险复核未改；
 - 子代理自报 20+ 轮真实复核，满足 ≥15 轮；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `2519c5b`；工作区干净。
 
+### 2.34 网络数据负载模块（`astra-perf-network`，已审核提交 `a4aa279`）
+
+- `network/StationDataPayload.java`：6 处非负 VarInt 写入（secondsToCensus/secondsToUpdate/capacity/hourlyCap/activeVillageOrders/pendingVillagePackages）抽为 `writeNonNegativeVarInt`（仍 Math.max(0,value)）；record 16 字段/decode 顺序/VarLong/STRING/OPTIONAL_LIST 不变；
+- `network/LampDataPayload.java`：四组 optional BlockPos 编解码抽为 `writeOptionalBlockPos`/`readOptionalBlockPos`，present=false 不读写、present=true 原 STREAM_CODEC（含 null 异常），12 字段/flag 顺序不变；
+- `network/ReceivingBoxDataPayload.java`：四个长度上限提取常量 32767/256/128/256，5 字段顺序/无 null 特判/无截断变化；
+- `network/MarketStationDataPayload.java`：`ordersText()` 新增独立 bounded LRU(8) 解压缓存（GZ 完整字符串为 key、仅缓存成功结果、异常仍空串不缓存；plain/null 分支不变）；`withCompressedOrders` 超长截断由 split+StringBuilder 改为 `lineEnds` 行尾索引 + `substring`（trailing-empty/换行语义等价）；28k/32k/GZ 前缀/缓存/字段不变；
+- 子代理自报 18 轮真实助手回复；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `a4aa279`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
