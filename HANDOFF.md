@@ -235,6 +235,14 @@
 - `village/VillageStationMenu.java`：移除 Vec3，使用 `distanceToSqr(x+0.5,y+0.5,z+0.5)` 与 `MAX_INTERACTION_DISTANCE_SQR` 常量（与 Vec3.atCenterOf 坐标/边界等价）；
 - 子代理自报 15 轮真实助手回复；主代理审核并离线构建通过（14s，44 套件 / 357 测试全部通过），提交 `5b277dd`；工作区干净。
 
+### 2.30 航空座位/停靠/分体监测模块（`astra-perf-aviation2`，已审核提交 `1b2c9ab`）
+
+- `aviation/AviationSeats.java`：releaseMissing 的类型判定 stream→早停循环；dropStaleSeats 的 stale 列表惰性创建（无 stale 不分配）；移除/dirty/logTransfers/顺序不变；
+- `aviation/AviationDocking.java`：poll 入口缓存一次 VTConfig.Snapshot，三处日志判断复用 config.logTransfers（仅影响日志，分支/状态不变）；
+- `aviation/AviationSplitWatch.java`：live HashMap 按 liveObjects.size() 预分配；poll 内只读一次 nowTick 复用于 clearExpiredInheritance/FIRST_SEEN；appeared/vanished 非空短路与日志后预取 seatsByStructure（纯 BY_STRUCTURE.getOrDefault），迁移循环复用同 live Set；集合/迁移顺序不变；
+- `aviation/AviationPassengerState.java` 复核未改；
+- 子代理自报 16 轮真实助手回复；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `1b2c9ab`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
