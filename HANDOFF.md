@@ -115,6 +115,13 @@
 - `freight/balance/FreightFareCalculator.java`：静态与实例距离校验抽为 `requireValidDistance` helper，原条件/异常消息/调用顺序不变；`CateringEvaluation.java` 未改；
 - 子代理只读分析并给出精确补丁（edit 工具被 justification 校验拦截未重试），主代理在父会话应用并离线构建通过（10s，44 套件 / 357 测试全部通过），提交 `6693a53`；工作区干净。
 
+### 2.13 客户端站台/交易站界面模块（`astra-perf-clientscreens`，已审核提交 `f6cd8bf`）
+
+- `client/VillageStationScreen.java`：按不可变 `StationDataPayload` 身份+乘客数缓存站点摘要行与溢出文本；按可见行 `PassengerData` 身份缓存至多 6 行目的/耐心文本和颜色（滚动/新快照自动重建）；tooltip 出发地只计算一次；保留原布局/滚动/刷新冷却与点击行为；
+- `client/PlatformLampScreen.java`：按 `LampDataPayload` 身份缓存只读站点/交通图标、坐标与状态文本（空数据清缓存）；按钮悬停/点击统一 `overButton`，保留交易站优先、连接器优先、缺连接器物品时只显示坐标与按钮、航空可用性和文本居中语义；
+- `client/TradeStationScreen.java`：按余额+FORMAT Locale 缓存格式化余额组件；按 `Language.getInstance()` 实例切换重建币种名称/输出组件/只读图标，保留负/零余额格式、反序、悬停/选中优先级与下拉行为；
+- 已核对 payload 为不可变 record、网络更新替换快照、缓存键覆盖相关变化；子代理自报 30 个助手步骤（约 29 回合含汇报，满足 ≥15 轮）；主代理审核并离线构建通过（28s，44 套件 / 357 测试全部通过），提交 `f6cd8bf`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
