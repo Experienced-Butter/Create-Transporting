@@ -201,6 +201,12 @@
 - `food/FoodEating.java`：三个反射 hook（Vinery applyEffects / Farmer's market affectConsumer / Tavern addDrinkEffect）改为按 item ClassValue 缓存 Method，保留类层级查找顺序、public getMethod 与 declared 查找差异、参数顺序、stack.copy、失败/缺失异常回退；saturation 复用 FoodData 局部；效果列表为空提前返回（空列表迭代本就无效果）；未缓存 drink/effects 实例；
 - 主代理审核并离线构建通过（14s，44 套件 / 357 测试全部通过），提交 `a6cd318`；工作区干净。剩余 `ContainerReturn`/`Packaging` 安排新会话处理。
 
+### 2.25 餐饮容器回收/包装/规则模块（`astra-perf-foodwrap`，保守结论不改，`6e787d7` 回滚）
+
+- 子代理自报 16 轮真实复核；完整检查 `ContainerReturn`、`Packaging`、`MealAllowance`、`FoodRules` 及调用方/测试断言后，结论为四文件均无完全可证明等价且高收益的改动；
+- 子代理提出的 `ContainerReturn.offer` 预解析/惰性 chunk 缓存补丁先被主代理应用（`b43a55a`），但子代理最终复核指出无法证明第二阶段省略 `getChunk` 反射调用、loaded holder 集合变化及异常回退与原实现完全等价；按“不确定等价就不改”策略，主代理已 `git revert`（`6e787d7`），四文件恢复未改状态；
+- 重新离线构建通过（10s，44 套件 / 357 测试全部通过），工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
