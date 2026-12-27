@@ -1,8 +1,11 @@
 package com.experiencedbutter.villagetransit.food;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Pure balance rules for the catering system: per-meal value (fill + effects, scaled by recipe complexity and
@@ -69,6 +72,20 @@ public final class CateringBalance {
             Map.entry("minecraft:darkness", -0.5)
     );
 
+    // The config passes the full base list back through parseOverrides for each meal. Only the exact
+    // built-in entries can reuse this table; edited configs still go through the normal parser.
+    private static final Map<String, Double> SORTED_DEFAULT_WEIGHTS;
+    private static final List<String> DEFAULT_WEIGHT_ENTRIES;
+
+    static {
+        Map<String, Double> sorted = new TreeMap<>(DEFAULT_EFFECT_WEIGHTS);
+        sorted.putAll(INSTANT_EFFECT_WEIGHTS);
+        SORTED_DEFAULT_WEIGHTS = Collections.unmodifiableMap(sorted);
+        List<String> entries = new ArrayList<>(sorted.size());
+        sorted.forEach((id, weight) -> entries.add(id + "=" + weight));
+        DEFAULT_WEIGHT_ENTRIES = List.copyOf(entries);
+    }
+
     private CateringBalance() {
     }
 
@@ -81,8 +98,9 @@ public final class CateringBalance {
         double fillValue = Math.min(cfg.fillCap(), fill * cfg.fillUnit());
 
         double effectSum = 0.0;
-        if (input.effects() != null) {
-            for (FoodEffect effect : input.effects()) {
+        List<FoodEffect> effects = input.effects();
+        if (effects != null && !effects.isEmpty()) {
+            for (FoodEffect effect : effects) {
                 effectSum += effectValue(effect, cfg, overrides);
             }
         }
@@ -136,26 +154,17 @@ public final class CateringBalance {
     public static int pickRider(int[] seatCarriages, int[] timesServed, boolean[] servedThisRound,
                                 int shelfCarriage) {
         int best = -1;
+        boolean bestSameCarriage = false;
         for (int i = 0; i < seatCarriages.length; i++) {
             if (servedThisRound[i]) {
                 continue;
             }
-            if (best == -1) {
+            boolean sameCarriage = shelfCarriage >= 0 && seatCarriages[i] == shelfCarriage;
+            // Strictly fewer servings within a carriage priority keeps the first seat on ties.
+            if (best == -1 || (sameCarriage && !bestSameCarriage)
+                    || (sameCarriage == bestSameCarriage && timesServed[i] < timesServed[best])) {
                 best = i;
-                continue;
-            }
-            boolean sameA = shelfCarriage >= 0 && seatCarriages[i] == shelfCarriage;
-            boolean sameB = shelfCarriage >= 0 && seatCarriages[best] == shelfCarriage;
-            if (sameA != sameB) {
-                if (sameA) {
-                    best = i;
-                }
-                continue;
-            }
-            if (timesServed[i] != timesServed[best]) {
-                if (timesServed[i] < timesServed[best]) {
-                    best = i;
-                }
+                bestSameCarriage = sameCarriage;
             }
         }
         return best;
@@ -166,16 +175,15 @@ public final class CateringBalance {
     }
 
     /** Default effect weights as config list entries ("id=weight"), covering instant and timed effects. */
-    public static java.util.List<String> defaultEffectWeightEntries() {
-        java.util.TreeMap<String, Double> all = new java.util.TreeMap<>();
-        all.putAll(DEFAULT_EFFECT_WEIGHTS);
-        all.putAll(INSTANT_EFFECT_WEIGHTS);
-        java.util.List<String> entries = new java.util.ArrayList<>();
-        all.forEach((id, weight) -> entries.add(id + "=" + weight));
-        return entries;
+    public static List<String> defaultEffectWeightEntries() {
+        return new ArrayList<>(DEFAULT_WEIGHT_ENTRIES);
     }
 
     public static Map<String, Double> parseOverrides(List<String> entries) {
+        if (entries != null && entries.size() == DEFAULT_WEIGHT_ENTRIES.size()
+                && DEFAULT_WEIGHT_ENTRIES.equals(entries)) {
+            return new HashMap<>(SORTED_DEFAULT_WEIGHTS);
+        }
         Map<String, Double> map = new HashMap<>();
         if (entries == null) {
             return map;
