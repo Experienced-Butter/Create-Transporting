@@ -243,6 +243,13 @@
 - `aviation/AviationPassengerState.java` 复核未改；
 - 子代理自报 16 轮真实助手回复；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `1b2c9ab`；工作区干净。
 
+### 2.31 航空反射桥/子层级/兼容/轨道判定模块（`astra-perf-aviation3`，已审核提交 `0c62401`）
+
+- `aviation/SableBridge.java`：新增 `containerType`/`containerGetAll` 按具体实现类同步缓存（resolveContainerGetAll）；新增 `plotType`/`plotContainsChunk` 按 plot 类缓存（resolvePlotContainsChunk）；Pose 方法改单个 volatile 不可变 `PoseAccess(type, position, orientation, rotationPoint, scale)` 原子发布，resolve 全部 getMethod 成功后才替换，toWorld 只读一次 holder、失配同步重读后统一使用同一方法集，外层 Throwable 回退不变；worldNearPlayers 玩家列表为空早退 mapped；反射缺失/异常行为不变；
+- `aviation/SubLevelIndex.java`：snapshot 快路径保留，miss 走 `CACHE.compute(dimension, ...)` per-key 原子构建（同 tick 并发只枚举一次，List/Map.copyOf、UUID 过滤、clear/API 不变）；
+- `aviation/AviationCompat.java`、`aviation/AviationTrack.java` 复核后未改（初始化时序/诊断与边界/并发语义风险）；
+- 子代理自报 17 轮真实助手回复，满足 ≥15 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `0c62401`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
