@@ -19,9 +19,12 @@ import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.UUID;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Visual passengers: each traveller in a seat gets an inert villager riding the same seat so
@@ -61,9 +64,10 @@ public final class SeatNpcs {
                 continue;
             }
 
+            List<Entity> passengers = entity.getPassengers();
             List<Entity> stale = new ArrayList<>();
             boolean noTravellers = manifest.seats().isEmpty();
-            for (Entity passenger : entity.getPassengers()) {
+            for (Entity passenger : passengers) {
                 if (!isNpc(passenger)) {
                     continue;
                 }
@@ -78,22 +82,35 @@ public final class SeatNpcs {
                 }
             }
             stale.forEach(Entity::discard);
+            if (noTravellers) {
+                continue;
+            }
+            Set<String> occupiedPassengerSeats = new HashSet<>();
+            for (Entity passenger : entity.getPassengers()) {
+                occupiedPassengerSeats.add(passenger.getPersistentData().getString(SEAT));
+            }
+            Set<Integer> riddenSeatIndexes = new HashSet<>(contraption.getSeatMapping().values());
+            Map<BlockPos, Integer> seatIndexes = new HashMap<>();
+            List<BlockPos> seats = contraption.getSeats();
+            for (int i = 0; i < seats.size(); i++) {
+                seatIndexes.putIfAbsent(seats.get(i), i);
+            }
 
             for (Map.Entry<TrainManifest.SeatKey, ItemStack> entry : manifest.seats().entrySet()) {
                 TrainManifest.SeatKey key = entry.getKey();
                 if (key.carriage() != carriageIndex || Travellers.isMarker(entry.getValue())) {
                     continue;
                 }
-                int index = contraption.getSeats().indexOf(key.local());
-                if (index < 0) {
+                Integer seatIndex = seatIndexes.get(key.local());
+                if (seatIndex == null) {
                     continue;
                 }
+                int index = seatIndex;
                 String seat = carriageIndex + ":" + index;
-                boolean present = entity.getPassengers().stream()
-                        .anyMatch(p -> p.getPersistentData().getString(SEAT).equals(seat));
+                boolean present = occupiedPassengerSeats.contains(seat);
                 // Never spawn onto a seat that already has a rider (a player may have taken it);
                 // addSittingPassenger would eject them.
-                boolean ridden = contraption.getSeatMapping().containsValue(index);
+                boolean ridden = riddenSeatIndexes.contains(index);
                 if (!present && !ridden) {
                     spawn(level, entity, index, seat, Travellers.data(entry.getValue()), train.id);
                 }
