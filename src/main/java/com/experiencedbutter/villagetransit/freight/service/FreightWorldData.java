@@ -127,6 +127,7 @@ public final class FreightWorldData extends SavedData {
 
     private final Map<String, PendingWaybill> pendingWaybills = new java.util.LinkedHashMap<>();
     private final Map<String, net.minecraft.core.BlockPos> mailboxBoxes = new java.util.LinkedHashMap<>();
+    private final Map<String, Map<String, Long>> mailboxOverflow = new java.util.LinkedHashMap<>();
 
     public void registerMailbox(String address, net.minecraft.core.BlockPos boxPos) {
         if (address == null || address.isBlank() || boxPos == null) return;
@@ -170,6 +171,39 @@ public final class FreightWorldData extends SavedData {
             pkg.markArrivedAtDestination();
             markDirty();
         }
+    }
+
+    /** Persistent withdrawable goods from settled packages at organization receiving boxes. */
+    public void addOverflow(String address, Map<String, Integer> contents) {
+        if (address == null || address.isBlank() || contents == null || contents.isEmpty()) return;
+        var map = mailboxOverflow.computeIfAbsent(address, k -> new java.util.LinkedHashMap<>());
+        boolean changed = false;
+        for (var e : contents.entrySet()) {
+            if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null || e.getValue() <= 0) continue;
+            map.merge(e.getKey(), e.getValue().longValue(), Long::sum);
+            changed = true;
+        }
+        if (changed) markDirty();
+    }
+
+    public Map<String, Long> overflowFor(String address) {
+        if (address == null) return Map.of();
+        var map = mailboxOverflow.get(address);
+        return map == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(map));
+    }
+
+    public int withdrawOverflow(String address, String itemId, int maxCount) {
+        if (address == null || itemId == null || maxCount <= 0) return 0;
+        var map = mailboxOverflow.get(address);
+        if (map == null) return 0;
+        long have = map.getOrDefault(itemId, 0L);
+        int taken = (int) Math.min(have, (long) maxCount);
+        if (taken <= 0) return 0;
+        long left = have - taken;
+        if (left <= 0) map.remove(itemId); else map.put(itemId, left);
+        if (map.isEmpty()) mailboxOverflow.remove(address);
+        markDirty();
+        return taken;
     }
     private boolean clockBackwardsWarned;
     /** Server the data was last obtained/ticked for; used to align the engine clock before submissions. */
@@ -950,6 +984,17 @@ public final class FreightWorldData extends SavedData {
             waybillList.add(t);
         }
         tag.put("PendingWaybills", waybillList);
+        net.minecraft.nbt.ListTag overflowList = new net.minecraft.nbt.ListTag();
+        for (var e : mailboxOverflow.entrySet()) {
+            for (var item : e.getValue().entrySet()) {
+                CompoundTag t = new CompoundTag();
+                t.putString("Address", e.getKey());
+                t.putString("Item", item.getKey());
+                t.putLong("Count", item.getValue());
+                overflowList.add(t);
+            }
+        }
+        tag.put("MailboxOverflow", overflowList);
         tag.put("PendingActions", encodePendingActions());
         return tag;
     }
@@ -1019,6 +1064,18 @@ public final class FreightWorldData extends SavedData {
             if (!packageId.isBlank()) {
                 data.pendingWaybills.put(packageId, new PendingWaybill(packageId, t.getString("OrderId"),
                         t.getString("SellerAddress"), t.getString("TargetAddress")));
+            }
+        }
+        data.mailboxOverflow.clear();
+        var overflowList = tag.getList("MailboxOverflow", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < overflowList.size(); i++) {
+            CompoundTag t = overflowList.getCompound(i);
+            String address = t.getString("Address");
+            String item = t.getString("Item");
+            long count = t.getLong("Count");
+            if (!address.isBlank() && !item.isBlank() && count > 0) {
+                data.mailboxOverflow.computeIfAbsent(address, k -> new java.util.LinkedHashMap<>())
+                        .merge(item, count, Long::sum);
             }
         }
         data.restorePendingActions(tag.getList("PendingActions", net.minecraft.nbt.Tag.TAG_COMPOUND));

@@ -18,7 +18,9 @@ public final class ReceivingBoxService {
         StringBuilder markets = new StringBuilder();
         wd.state().markets().values().forEach(m -> markets.append(m.id()).append('|').append(m.name()).append('\n'));
         String currentMarket = be.selectedMarketName().isBlank() ? be.marketName() : be.selectedMarketName();
+        StringBuilder overflow = new StringBuilder();
+        wd.overflowFor(be.fullAddress()).forEach((itemId, count) -> overflow.append(itemId).append('|').append(count).append('\n'));
         PacketDistributor.sendToPlayer(player, new ReceivingBoxDataPayload(pos, markets.toString(),
-                currentMarket, be.suffix(), be.fullAddress()));
+                currentMarket, be.suffix(), be.fullAddress(), overflow.toString()));
     }
 }

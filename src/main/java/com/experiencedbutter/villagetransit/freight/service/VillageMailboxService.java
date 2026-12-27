@@ -67,6 +67,20 @@ public final class VillageMailboxService {
         return anyNeeded;
     }
 
+    /** Organization receiving boxes keep physical goods of settled packages for withdrawal. */
+    public static void recordSettledGoods(FreightWorldData wd, String address, Map<String, Integer> contents) {
+        if (wd == null || address == null || address.isBlank() || contents == null || contents.isEmpty()) return;
+        boolean orgBox = wd.state().addresses().findActive(address)
+                .map(b -> b.mode() == com.experiencedbutter.villagetransit.freight.AddressRegistry.Mode.ORGANIZATION)
+                .orElse(false);
+        if (orgBox) {
+            wd.addOverflow(address, contents);
+            int total = contents.values().stream().mapToInt(Integer::intValue).sum();
+            CreateVillageTransit.LOGGER.info("[freight] mailbox {} recorded {} settled item(s) into withdrawable overflow: {}",
+                    address, total, contents);
+        }
+    }
+
     public static void beforeMailTransfer(GlobalStation station) {
         try {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
@@ -137,6 +151,9 @@ public final class VillageMailboxService {
                                 FreightPackageItem.firstCarrier(stack).orElse(null));
                         if (result.settled()) {
                             buffer.setStackInSlot(i, ItemStack.EMPTY);
+                            if (!virtual) {
+                                wd.state().packageById(packageId).ifPresent(p -> recordSettledGoods(wd, port.address, p.contents()));
+                            }
                             CreateVillageTransit.LOGGER.info(
                                     "[freight] mailbox {} received package {} for order {}: settled completed={}",
                                     port.address, packageId, orderId, result.completed());
@@ -183,6 +200,7 @@ public final class VillageMailboxService {
                         var result = wd.settlePackage(pkg);
                         if (result.settled()) {
                             buffer.setStackInSlot(i, ItemStack.EMPTY);
+                            recordSettledGoods(wd, port.address, contents);
                             CreateVillageTransit.LOGGER.info(
                                     "[freight] mailbox {} received Create package for order {}: settled completed={}",
                                     port.address, order.id(), result.completed());

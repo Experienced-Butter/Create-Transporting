@@ -308,6 +308,27 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
                         box.targetPos().getZ()).getString();
                 graphics.drawString(this.font, target, 68, line, box.targetType() == 0 ? WARN : TEXT, false);
             }
+            if (data != null && data.overflowList() != null && !data.overflowList().isBlank()) {
+                int oy = 62;
+                graphics.drawString(this.font, "待领取物品（点击取出）", 68, oy, GOOD, false);
+                oy += 12;
+                int shown = 0;
+                for (String row : data.overflowList().split("\\n")) {
+                    if (row.isBlank() || shown >= 6) continue;
+                    String[] p = row.split("\\|");
+                    if (p.length < 2) continue;
+                    String name = p[0];
+                    var rl = net.minecraft.resources.ResourceLocation.tryParse(p[0]);
+                    if (rl != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(rl)) {
+                        name = new net.minecraft.world.item.ItemStack(
+                                net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl))
+                                .getHoverName().getString();
+                    }
+                    graphics.drawString(this.font, name + " x" + p[1], 68, oy, TEXT, false);
+                    oy += 12;
+                    shown++;
+                }
+            }
         } else {
             int line = 24;
             for (String key : GUIDE_KEYS) {
@@ -338,6 +359,19 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
                 selectedMarketId = list.get(idx)[0];
                 selectedMarketName = list.get(idx)[1];
                 PacketDistributor.sendToServer(new ReceivingBoxActionPayload(menu.pos(), selectedMarketName, "", "SELECT_MARKET"));
+                return true;
+            }
+        }
+        if (button == 0 && tab == 2 && data != null && data.overflowList() != null
+                && localX >= 68 && localX <= 240 && localY >= 74) {
+            int idx = (int) ((localY - 74) / 12);
+            List<String> rows = new ArrayList<>();
+            for (String row : data.overflowList().split("\\n")) {
+                if (!row.isBlank() && row.contains("|")) rows.add(row);
+            }
+            if (idx >= 0 && idx < rows.size() && idx < 6) {
+                String itemId = rows.get(idx).split("\\|")[0];
+                PacketDistributor.sendToServer(new ReceivingBoxActionPayload(menu.pos(), itemId, "", "WITHDRAW_OVERFLOW"));
                 return true;
             }
         }
