@@ -373,3 +373,9 @@
 
 - 	rain/TrainTracker.java：tick 中 seen 集合改为在 liveTrains 构建/reconcile 后用 HashSet.newHashSet(liveTrains.size()) 预分配（只 add/contains，无迭代顺序依赖；拆车顺序仍由 LAST_STATION.keySet 决定，HashMap/Set 遍历语义不变）；两处相同座位/食物架布局排序链提为静态无状态 LAYOUT_ORDER（carriage→Y→X→Z，与原先完全一致）；挂载食物架独立仅 Y 稳定排序未动；扫描/处理顺序、时间判定、状态机、日志、Create/Sable、API/NBT 不变；
 - 子代理自报 18 个助手步骤；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 8b5e829；工作区干净。
+
+### 2.45 注册表模块（stra-perf-registry，已审核提交 ec90c6d）
+
+- egistry/ModCreativeTabs.java：passengerSeats()/licensePlates()/receivingBoxes() 的 EnumMap 展示由 entrySet().forEach((color,item)->...) 改为 values().forEach(item->...)；同 EnumMap 枚举顺序/数量/物品/标签顺序/图标/金币/示例乘客/隐藏标记全部不变，仅跳过未使用的颜色键遍历；未改注册 ID/顺序、DeferredHolder、Supplier、初始化时机、属性、组件、菜单、数据或网络；
+- 其余 7 个 registry 文件（ModBlocks/ModItems/ModBlockEntities/ModMenus/ModDataComponents/ModMountedStorageTypes/ModScheduleInstructions）逐类审阅后保持不改（声明式注册代码，无安全等价高收益改动）；
+- 子代理自报约 17 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 ec90c6d；工作区干净。
