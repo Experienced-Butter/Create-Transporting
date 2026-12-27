@@ -21,6 +21,11 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStackHandler>
         implements SyncedMountedStorage {
 
+    private static final int SLOT = 0;
+    private static final int SLOT_COUNT = 1;
+    private static final Runnable NO_OP_CHANGE_LISTENER = () -> {
+    };
+
     public static final MapCodec<FoodShelfMountedStorage> CODEC =
             ItemStack.OPTIONAL_CODEC.xmap(FoodShelfMountedStorage::new, FoodShelfMountedStorage::getItem)
                     .fieldOf("value");
@@ -37,15 +42,16 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
     }
 
     public static FoodShelfMountedStorage fromShelf(FoodShelfBlockEntity shelf) {
-        return new FoodShelfMountedStorage(shelf.held().copy());
+        // Handler normalises and copies the stack; avoid copying it once before construction.
+        return new FoodShelfMountedStorage(shelf.held());
     }
 
     public ItemStack getItem() {
-        return getStackInSlot(0);
+        return getStackInSlot(SLOT);
     }
 
     public void setItem(ItemStack stack) {
-        setStackInSlot(0, stack == null ? ItemStack.EMPTY : stack.copyWithCount(stack.isEmpty() ? 0 : 1));
+        setStackInSlot(SLOT, singleStack(stack));
     }
 
     @Override
@@ -75,12 +81,11 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
 
     /** Single-slot handler: supported, non-packaged food only, stack size one. */
     private static final class Handler extends ItemStackHandler {
-        private Runnable onChange = () -> {
-        };
+        private Runnable onChange = NO_OP_CHANGE_LISTENER;
 
         private Handler(ItemStack initial) {
-            super(1);
-            setStackInSlot(0, initial == null ? ItemStack.EMPTY : initial.copyWithCount(initial.isEmpty() ? 0 : 1));
+            super(SLOT_COUNT);
+            setStackInSlot(SLOT, singleStack(initial));
         }
 
         @Override
@@ -95,7 +100,11 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
 
         @Override
         public int getSlotLimit(int slot) {
-            return 1;
+            return SLOT_COUNT;
         }
+    }
+
+    private static ItemStack singleStack(ItemStack stack) {
+        return stack == null ? ItemStack.EMPTY : stack.copyWithCount(stack.isEmpty() ? 0 : 1);
     }
 }
