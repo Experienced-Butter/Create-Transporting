@@ -109,6 +109,12 @@
 - `freight/village/FreightCatalog.java`：`spec` 增加 canonical 键直查快路径（null→empty，direct hit→返回，isBlank→empty，否则原 trim+lowerCase 回退），保持 null/blank/大小写/首尾空白/未知物品语义；
 - 子代理因 delegated 会话 edit 工具同样被 justification 校验拦截，由主代理按设计精确应用补丁并审核；子代理只读核对实际 diff 一致，自报约 25 轮真实助手回复（满足 ≥15 轮）；主代理离线构建通过（14s，44 套件 / 357 测试全部通过），提交 `a47b3c7`，工作区干净。
 
+### 2.12 货运计价与餐饮评级模块（`astra-perf-balance`，已审核提交 `6693a53`）
+
+- `freight/balance/CateringServiceEvaluator.java`：新增 `TICKS_PER_SECOND` / `EXPECTED_MEALS_EPSILON` 常量；varargs `evaluate` 改为一次循环计数后直接 `evaluateByCounts`（去掉 `List.of(meals)` 分配与二次遍历，保持 null 元素先于距离校验的异常顺序）；四个覆盖率/比例改走 `ratioOrZero` helper（分母 <=0 返回 0，clamp01 相同）；
+- `freight/balance/FreightFareCalculator.java`：静态与实例距离校验抽为 `requireValidDistance` helper，原条件/异常消息/调用顺序不变；`CateringEvaluation.java` 未改；
+- 子代理只读分析并给出精确补丁（edit 工具被 justification 校验拦截未重试），主代理在父会话应用并离线构建通过（10s，44 套件 / 357 测试全部通过），提交 `6693a53`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
