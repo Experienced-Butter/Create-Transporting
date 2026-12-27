@@ -368,3 +368,8 @@
 
 - client/MarketStationScreen.java：配置操作标签/宽度提为静态常量 CONFIG_ACTION_LABELS/CONFIG_ACTION_WIDTHS（文本、顺序、x 累加、y/hover 区间/坐标不变，仅消除每帧数组创建）；新增实例级 cachedConfigStacks HashMap，uncachedConfigStack（实际名 cachedConfigStack）对 null/blank 仍返回 EMPTY，其它 id 经原 stackFromId 缓存，invalidateRowsCache() 清空覆盖构造后所有 update(newData) payload 更新路径；仅替换 drawConfigRows 一处调用，其他 stackFromId 路径/排序/本地化/输入/网络/公开 API 不变；静态复核确认渲染仅 enderItem/赋给 configHoverStack，不改写缓存栈，每帧仍先重置 configHoverStack/tradeHoverStack，tooltip 逻辑未变；
 - 子代理自报 17 轮真实只读复核；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交  ca6c09；工作区干净。
+
+### 2.44 列车追踪核心模块（stra-perf-traintracker，已审核提交 8b5e829）
+
+- 	rain/TrainTracker.java：tick 中 seen 集合改为在 liveTrains 构建/reconcile 后用 HashSet.newHashSet(liveTrains.size()) 预分配（只 add/contains，无迭代顺序依赖；拆车顺序仍由 LAST_STATION.keySet 决定，HashMap/Set 遍历语义不变）；两处相同座位/食物架布局排序链提为静态无状态 LAYOUT_ORDER（carriage→Y→X→Z，与原先完全一致）；挂载食物架独立仅 Y 稳定排序未动；扫描/处理顺序、时间判定、状态机、日志、Create/Sable、API/NBT 不变；
+- 子代理自报 18 个助手步骤；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 8b5e829；工作区干净。
