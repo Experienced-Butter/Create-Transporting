@@ -61,6 +61,12 @@
 - 子代理 `astra-perf-state` 报告 delegated 会话的 `pwsh` 包装器强制注入 `justification` 且不允许传 `sandbox_permissions`，导致其无法自行跑构建；已由主代理在父会话运行相同离线构建命令验证通过（39s，44 套件 / 357 测试，产物 `build/libs/create_village_transit-0.4.0.jar` 1,210,388 字节 / 2026-12-27 19:14:01 / SHA-256 `69B60A51B9BA76823D432EAB24DE38963F58297C8B516689867DFA7E85CCB554`）；
 - 后续若子代理再次因 pwsh 包装器被拒，可直接由主代理执行构建/测试验证，不必让它反复重试该工具。
 
+### 2.5 交易站市场服务模块（`astra-perf-market`，已审核提交 `f10ba0f`）
+
+- `src/main/java/com/experiencedbutter/villagetransit/freight/market/MarketStationService.java`：单次 `buildData` 内按原始投标文本缓存 `marketByName` 查询（命中/未命中均缓存），保持 ID 匹配与名称匹配分离；订单行直接追加买家/卖家/物品列，消除多物品 `reduce` 拷贝，保持 16 列顺序、逗号/换行/`<open>`/`-` 占位不变；
+- `src/main/java/com/experiencedbutter/villagetransit/freight/market/OrganizationService.java`：非创建且聚焦非空白 ID 时直接按键查组织（保留原精确 ID 比较），共用 `appendIfMember` helper，保持成员/领导/解散过滤与原顺序；
+- 主代理已审核 diff 并在父会话执行 `gradlew.bat build --offline --no-watch-fs --console=plain` → BUILD SUCCESSFUL in 29s，44 套件 / 357 测试全部通过；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
