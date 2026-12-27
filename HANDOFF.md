@@ -173,6 +173,13 @@
 - `passenger/SeatBlockEntity.java`：每次成功结构解析仅调用一次 `SableBridge.uniqueId`；懒缓存不可变位置 `SeatKey` 并在位置变化时重建（不缓存旅客/账本）；结构清理防历史位置残留；NBT Outfit/Structure、更新包、注册/API 不变；
 - 子代理自报约 26 步/回合（满足 ≥15 轮）；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `f9db3f0`；工作区干净。
 
+### 2.21 村庄站台灯与人口普查模块（`astra-perf-villagecore`，已审核提交 `d5e4000`）
+
+- `village/PlatformLampBlockEntity.java`：`isLit` 局部复用 `tradeStationPos`/`trainStationPos`；`triggerRedstoneDisembark` 缓存 `server`，以 `DockBridge.isLocked(be)` 替代重复 `isConnector` 检查（isLocked 内部先判 connector）；
+- `village/VillageCensus.java`：`inStructure = start != null`（findVillageStart 只返回非 null 且 valid）；先判断 `candidates.isEmpty()` 再取结构 registry，并把 registry 传入私有 `matchesVillage`（无候选时不触碰 registryAccess）；提取 `isCountedVillager` 方法引用，过滤条件原样；
+- `village/LampBinding.java`：slot 0 交易站分支复用已取得的 `lamp`；slot 1 删除未使用的重复 `getBlockEntity` 查询；可选 status 缓存未采纳；
+- 子代理最终只读核对通过，自报超过 15 轮（含最终复核）；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `d5e4000`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
