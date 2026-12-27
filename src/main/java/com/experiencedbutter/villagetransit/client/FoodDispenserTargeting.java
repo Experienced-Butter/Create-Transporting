@@ -5,9 +5,7 @@ import com.experiencedbutter.villagetransit.food.DispenserTargets;
 import com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity;
 import com.experiencedbutter.villagetransit.food.FoodDispenserItem;
 import com.experiencedbutter.villagetransit.network.DispenserTargetApplyPayload;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.logistics.packagePort.PackagePortTargetSelectionHandler;
-import com.simibubi.create.foundation.utility.CreateLang;
 import net.createmod.catnip.outliner.Outliner;
 import net.createmod.catnip.theme.Color;
 import net.minecraft.client.Minecraft;
@@ -33,6 +31,9 @@ public final class FoodDispenserTargeting {
     private static final String KEY_VALID = "message.create_village_transit.dispenser_target_valid";
     private static final String KEY_TOO_FAR = "message.create_village_transit.dispenser_target_too_far";
     private static final String KEY_INVALID_TARGET = "message.create_village_transit.dispenser_target_invalid";
+    // The flat footprint is identical at every block; only its translation changes each tick.
+    private static final AABB PLACEMENT_OUTLINE = new AABB(BlockPos.ZERO)
+            .contract(0.0D, 1.0D, 0.0D).deflate(0.125D, 0.0D, 0.125D);
     private static final String KEY_NO_TARGET = "message.create_village_transit.dispenser_target_none";
     private static final String KEY_CANCELLED = "message.create_village_transit.dispenser_placement_cancelled";
     private static final int COLOR_CANCELLED = 0xFF5555;
@@ -171,7 +172,7 @@ public final class FoodDispenserTargeting {
         }
         Outliner.getInstance()
                 .chaseAABB("cvtransit_dispenser_placement",
-                        new AABB(placementPos).contract(0.0D, 1.0D, 0.0D).deflate(0.125D, 0.0D, 0.125D))
+                        PLACEMENT_OUTLINE.move(placementPos))
                 .colored(color).lineWidth(0.0625F).disableLineNormals();
         PackagePortTargetSelectionHandler.animateConnection(minecraft, Vec3.atBottomCenterOf(placementPos),
                 exactPositionOfTarget, color);

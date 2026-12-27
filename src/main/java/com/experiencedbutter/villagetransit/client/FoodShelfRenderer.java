@@ -38,14 +38,13 @@ public class FoodShelfRenderer implements BlockEntityRenderer<FoodShelfBlockEnti
         // Only genuine 3D models may use Create's upright rendering; 2D sprites always lie flat.
         boolean upright = isGui3d && com.simibubi.create.content.kinetics.belt.BeltHelper.isItemUpright(stack);
         int count = Mth.log2(stack.getCount()) / 2;
-        // Keep the exact block-center coordinates without allocating a center/difference Vec3 pair per frame.
-        double centerX = shelf.getBlockPos().getX() + 0.5D;
-        double centerZ = shelf.getBlockPos().getZ() + 0.5D;
 
         pose.pushPose();
         pose.translate(0.5D, 0.9375D, 0.5D);
-        pose.mulPose(Axis.YP.rotationDegrees(0.0F));
         if (upright) {
+            var pos = shelf.getBlockPos();
+            double centerX = pos.getX() + 0.5D;
+            double centerZ = pos.getZ() + 0.5D;
             Vec3 cameraPos = minecraft.gameRenderer.getMainCamera().getPosition();
             float facing = (float) (Mth.atan2(centerX - cameraPos.x, centerZ - cameraPos.z) + Math.PI);
             pose.mulPose(Axis.YP.rotation(facing));
@@ -55,12 +54,16 @@ public class FoodShelfRenderer implements BlockEntityRenderer<FoodShelfBlockEnti
             pose.pushPose();
             // Shelf always holds a single portion (count == 0), so no per-copy random offset is needed.
             pose.scale(0.5F, 0.5F, 0.5F);
-            if (!isGui3d && !upright) {
+            if (!isGui3d) {
                 pose.translate(0.0D, -0.1875D, 0.0D);
                 pose.mulPose(Axis.XP.rotationDegrees(90.0F));
             }
             itemRenderer.render(stack, ItemDisplayContext.FIXED, false, pose, buffers, packedLight, packedOverlay, model);
             pose.popPose();
+            // No next copy to position on a normal single-portion shelf or after the final copy.
+            if (i == count) {
+                break;
+            }
             if (!upright) {
                 if (!isGui3d) {
                     pose.mulPose(Axis.YP.rotationDegrees(10.0F));

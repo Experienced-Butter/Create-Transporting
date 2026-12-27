@@ -8,12 +8,17 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.List;
-
 /** Freight console: read-only overview plus market/organization operations (permission level 2). */
 public class FreightOverviewScreen extends Screen {
 
-    private final List<String> lines;
+    private static final String[] NO_LINES = {};
+    // Each operation is also its button's translation suffix. Order defines the four-column layout.
+    private static final String[] OPERATIONS = {
+            "market_create", "market_delete", "org_create", "refresh",
+            "order_accept", "order_cancel", "order_pack", "package_settle",
+            "order_create"
+    };
+    private final String[] lines;
     private final Component closeHint = Component.translatable(
             "gui.create_village_transit.freight_overview.close_hint");
     private EditBox aBox;
@@ -21,7 +26,7 @@ public class FreightOverviewScreen extends Screen {
 
     public FreightOverviewScreen(String text) {
         super(Component.translatable("gui.create_village_transit.freight_overview.title"));
-        this.lines = text == null || text.isBlank() ? List.of() : List.of(text.split("\\n"));
+        this.lines = text == null || text.isBlank() ? NO_LINES : text.split("\n");
     }
 
     @Override
@@ -38,23 +43,12 @@ public class FreightOverviewScreen extends Screen {
         bBox.setMaxLength(64);
         bBox.setHint(Component.translatable("gui.create_village_transit.freight_overview.b_hint"));
         addRenderableWidget(bBox);
-        String[][] buttons = {
-                {"market_create", "market_create"},
-                {"market_delete", "market_delete"},
-                {"org_create", "org_create"},
-                {"refresh", "refresh"},
-                {"order_accept", "order_accept"},
-                {"order_cancel", "order_cancel"},
-                {"order_pack", "order_pack"},
-                {"package_settle", "package_settle"},
-                {"order_create", "order_create"}
-        };
-        for (int i = 0; i < buttons.length; i++) {
-            final String op = buttons[i][1];
+        for (int i = 0; i < OPERATIONS.length; i++) {
+            final String op = OPERATIONS[i];
             int row = i / 4;
             int col = i % 4;
             addRenderableWidget(Button.builder(
-                            Component.translatable("gui.create_village_transit.freight_overview." + buttons[i][0]),
+                            Component.translatable("gui.create_village_transit.freight_overview." + op),
                             b -> sendAction(op))
                     .bounds(24 + col * 110, baseY + 22 + row * 20, 104, 16).build());
         }
