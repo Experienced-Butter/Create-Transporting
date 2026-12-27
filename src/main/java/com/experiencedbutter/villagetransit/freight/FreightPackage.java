@@ -107,8 +107,16 @@ public final class FreightPackage {
                             "IN_BOX package must not have transit, expiry or carrier data");
                 }
             }
-            case IN_TRANSIT, DELIVERED, EXPIRED -> requireTransitData(state, inTransitAtMillis, expiresAtMillis,
+            case IN_TRANSIT, EXPIRED -> requireTransitData(state, inTransitAtMillis, expiresAtMillis,
                     firstCarrier);
+            case DELIVERED -> {
+                // Legacy reconciliation may mark a package DELIVERED when its order completed while
+                // the package record was still IN_BOX (no transit metadata). Accept that legacy shape;
+                // packages that do carry any transit metadata must still be fully valid.
+                if (hasTransit || expiresAtMillis != 0L || firstCarrier != null) {
+                    requireTransitData(state, inTransitAtMillis, expiresAtMillis, firstCarrier);
+                }
+            }
             case DESTROYED -> {
                 if (hasTransit) {
                     requireTransitData(state, inTransitAtMillis, expiresAtMillis, firstCarrier);
@@ -165,7 +173,15 @@ public final class FreightPackage {
 
     /** Legacy/reconciliation: a package belonging to a COMPLETED order is delivered even if it was still IN_BOX. */
     public boolean markDeliveredForCompletedOrder(long nowMillis) {
-        if (state == State.IN_TRANSIT || state == State.IN_BOX) {
+        if (state == State.IN_TRANSIT) {
+            this.state = State.DELIVERED;
+            return true;
+        }
+        if (state == State.IN_BOX) {
+            // Keep persisted transit invariants valid for legacy IN_BOX -> DELIVERED reconciliation.
+            this.inTransitAtMillis = nowMillis;
+            this.expiresAtMillis = Long.MAX_VALUE;
+            if (this.firstCarrier == null) this.firstCarrier = CarrierRef.manualPlayer("legacy_reconcile");
             this.state = State.DELIVERED;
             return true;
         }
