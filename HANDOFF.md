@@ -5,6 +5,7 @@
 
 ## 1. 任务目标与验收口径
 
+- **用户明确决定（2026-12-27，晚）**：`astra-perf` **不合并到 `main`**；必须把**全模组全部代码**优化完成，并经过**大规模测试确认无误**后再讨论合并，且**合并时机由用户拍板**。主会话已创建持久目标 `goal-115caf50-bfb1-421e-ad3d-d84a241f6644`（maxGoalRounds=200）推进本任务。
 - 目标：在 `D:\DSH\workspace\Create-Transporting` 的 **`astra-perf`** 分支上，由单个 Astra 子代理（`pirten / gpt-6.3-astra`，`astra-perf-all`）对 **Create: Village Transit 全模组所有部分** 做性能、代码效率、可维护性与可理解性优化；主代理全程指导、逐文件审核并独立构建/测试。
 - 基线：`main` / `v0.4.0` 合并提交 `fbc3882`；`astra-perf` 从该提交创建，远端 `origin/astra-perf` 同步于 `fbc3882`。
 - 验收标准：
@@ -89,6 +90,8 @@
    - 不建探针/短会话；不重复派发；不中途换模型；不 `/compact`；不调用 WSL；`pwsh` 参数绝不带 `justification`；统一用 `gradlew.bat build --offline --no-watch-fs --console=plain`；若 delegated 会话的 pwsh 包装器仍强制注入 justification 导致无法执行，按 `astra-perf-state` 的先例停止重试，由主代理在父会话运行验证；
    - 接近 78~80 轮/180K~200K tokens 前（且为防 400 中断，建议更早）按本文件模板再次更新 `HANDOFF.md` 并提示用户开新会话。
 4. 如需将 `astra-perf` 本轮提交合并回 `main`，先得到用户明确确认；本轮不 push、不自动合并。
+
+**当前执行方针（覆盖上一条的旧措辞）**：不合并、不推送；按小模块持续推进全部代码优化，最后做全模组覆盖核对与大规模回归测试（离线完整构建、357+ 测试、debugAddon 编译、服务端/客户端实机冒烟）；全部通过后只向用户汇报，由用户决定是否/何时合并 `main`。
 
 ## 5. 关键约束与已排雷事项
 
