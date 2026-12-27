@@ -52,17 +52,20 @@ public final class FreightCarrierCapture {
     /** Stamps a train owner's packages in the train storage (called on arrival). */
     public static int stampTrainPackages(ServerLevel level, List<IItemHandler> storages, UUID trainOwner) {
         if (trainOwner == null || storages == null || storages.isEmpty()) return 0;
-        CarrierRef carrier = CarrierRef.train(trainOwner.toString());
+        CarrierRef carrier = null;
         FreightWorldData wd = FreightWorldData.get(level.getServer());
         int stamped = 0;
         for (IItemHandler handler : storages) {
             if (handler == null) continue;
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack stack = handler.getStackInSlot(slot);
-                if (!FreightPackageItem.isPackage(stack)) continue;
-                if (FreightPackageItem.firstCarrier(stack).isPresent()) continue;
+                // Same guard as isPackage, but keep the id: setFirstCarrier merges only carrier fields.
+                if (!(stack.getItem() instanceof FreightPackageItem)) continue;
+                String packageId = FreightPackageItem.packageId(stack);
+                if (packageId.isBlank() || FreightPackageItem.firstCarrier(stack).isPresent()) continue;
+                if (carrier == null) carrier = CarrierRef.train(trainOwner.toString());
                 FreightPackageItem.setFirstCarrier(stack, carrier);
-                wd.takePackageFromOrigin(FreightPackageItem.packageId(stack), carrier);
+                wd.takePackageFromOrigin(packageId, carrier);
                 stamped++;
             }
         }

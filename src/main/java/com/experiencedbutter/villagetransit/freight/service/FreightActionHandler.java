@@ -164,13 +164,15 @@ public final class FreightActionHandler implements ActionHandler {
         if (order == null) {
             return ApplyResult.failed(REASON_INVALID_ACTION_PAYLOAD);
         }
-        if (state.order(order.id()).isPresent()) {
-            return ApplyResult.failed(REASON_DUPLICATE_ORDER);
-        }
-        if (order.buyer().isVillage()
-                && state.activeOrderCountForVillage(order.buyer().id())
-                >= FreightWorldData.MAX_ACTIVE_VILLAGE_ORDERS) {
-            return ApplyResult.failed("village_order_limit");
+        var buyer = order.buyer();
+        if (buyer.isVillage()) {
+            // Duplicates take precedence over the village cap. Other buyers need only putOrder's putIfAbsent.
+            if (state.order(order.id()).isPresent()) {
+                return ApplyResult.failed(REASON_DUPLICATE_ORDER);
+            }
+            if (state.activeOrderCountForVillage(buyer.id()) >= FreightWorldData.MAX_ACTIVE_VILLAGE_ORDERS) {
+                return ApplyResult.failed("village_order_limit");
+            }
         }
         if (!state.putOrder(order)) {
             return ApplyResult.failed(REASON_DUPLICATE_ORDER);
@@ -187,13 +189,8 @@ public final class FreightActionHandler implements ActionHandler {
         if (order == null) {
             return ApplyResult.failed(REASON_ORDER_NOT_FOUND);
         }
-        if (order.lockedOrganizationId().isPresent()
-                || (order.status() != OrderStatus.OPEN && order.buyer().isOrganization())) {
-            return ApplyResult.failed(REASON_ALREADY_LOCKED);
-        }
-        if (order.status() != OrderStatus.OPEN) {
-            return ApplyResult.failed(REASON_ORDER_NOT_OPEN);
-        }
+        // lockOrganization rejects closed or locked orders before validating weights.
+        // Only a rejected lock needs the more detailed receipt classification below.
         final boolean locked;
         try {
             locked = order.lockOrganization(accept.organizationId(), accept.organizationWeightsBasisPoints());
