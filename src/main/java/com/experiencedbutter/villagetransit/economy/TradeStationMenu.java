@@ -1,18 +1,18 @@
 package com.experiencedbutter.villagetransit.economy;
 
+import com.experiencedbutter.villagetransit.data.VillageTransitData;
 import com.experiencedbutter.villagetransit.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
@@ -72,38 +72,37 @@ public class TradeStationMenu extends AbstractContainerMenu {
 
     /** Index into Coins.ALL of the coin type minted in withdraw mode. */
     public int outputCoin() {
-        return Math.max(0, Math.min(Coins.ALL.size() - 1, data.get(3)));
+        return TradeStationBlockEntity.clampOutputCoin(data.get(3));
     }
 
     @Override
     public void broadcastChanges() {
         if (station != null && station.getLevel() instanceof ServerLevel level) {
-            long balance = com.experiencedbutter.villagetransit.data.VillageTransitData
-                    .get(level.getServer()).balance(station.owner);
+            long balance = VillageTransitData.get(level.getServer()).balance(station.owner);
             data.set(0, (int) balance);
             data.set(1, (int) (balance >>> 32));
             int flags = (station.withdrawMode ? 1 : 0) | (station.isPowered(level) ? 2 : 0);
             data.set(2, flags);
-            data.set(3, Math.max(0, Math.min(Coins.ALL.size() - 1, station.outputCoin)));
+            data.set(3, TradeStationBlockEntity.clampOutputCoin(station.outputCoin));
         }
         super.broadcastChanges();
     }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (station == null || !(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) {
+        if (station == null || !(player instanceof ServerPlayer serverPlayer)) {
             return false;
         }
         if (id == BUTTON_TOGGLE_MODE) {
             station.toggleMode();
             // Apply the new mode immediately when the station is powered.
-            var data = com.experiencedbutter.villagetransit.data.VillageTransitData
-                    .get(serverPlayer.serverLevel().getServer());
-            if (station.isPowered(serverPlayer.serverLevel())) {
+            ServerLevel level = serverPlayer.serverLevel();
+            if (station.isPowered(level)) {
+                VillageTransitData wallets = VillageTransitData.get(level.getServer());
                 if (station.withdrawMode) {
-                    station.refill(data);
+                    station.refill(wallets);
                 } else {
-                    station.deposit(data);
+                    station.deposit(wallets);
                 }
             }
             return true;
@@ -111,10 +110,9 @@ public class TradeStationMenu extends AbstractContainerMenu {
         if (id >= BUTTON_SELECT_COIN_BASE && id < BUTTON_SELECT_COIN_BASE + Coins.ALL.size()) {
             station.outputCoin = id - BUTTON_SELECT_COIN_BASE;
             station.setChanged();
-            var data = com.experiencedbutter.villagetransit.data.VillageTransitData
-                    .get(serverPlayer.serverLevel().getServer());
-            if (station.withdrawMode && station.isPowered(serverPlayer.serverLevel())) {
-                station.refill(data);
+            ServerLevel level = serverPlayer.serverLevel();
+            if (station.withdrawMode && station.isPowered(level)) {
+                station.refill(VillageTransitData.get(level.getServer()));
             }
             return true;
         }
@@ -123,10 +121,10 @@ public class TradeStationMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (player.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0 * 64.0) {
+        if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 64.0 * 64.0) {
             return false;
         }
-        return player.level().getBlockState(pos).is(com.experiencedbutter.villagetransit.registry.ModBlocks.TRADE_STATION.get());
+        return TradeStationBlock.isTradeStation(player.level().getBlockState(pos));
     }
 
     @Override
@@ -136,15 +134,14 @@ public class TradeStationMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
-        ItemStack copy = stack.copy();
-        boolean moved;
-        if (index < COIN_SLOTS) {
-            moved = this.moveItemStackTo(stack, COIN_SLOTS, this.slots.size(), true);
-        } else if (stack.getItem() instanceof CoinItem) {
-            moved = this.moveItemStackTo(stack, 0, COIN_SLOTS, false);
-        } else {
+        boolean fromStation = index < COIN_SLOTS;
+        if (!fromStation && !(stack.getItem() instanceof CoinItem)) {
             return ItemStack.EMPTY;
         }
+        ItemStack copy = stack.copy();
+        boolean moved = fromStation
+                ? this.moveItemStackTo(stack, COIN_SLOTS, this.slots.size(), true)
+                : this.moveItemStackTo(stack, 0, COIN_SLOTS, false);
         if (!moved) {
             return ItemStack.EMPTY;
         }
@@ -158,10 +155,5 @@ public class TradeStationMenu extends AbstractContainerMenu {
     /** Exposed so the screen can draw the same coin handler the server uses. */
     public IItemHandler coins() {
         return coinHandler;
-    }
-
-    @SuppressWarnings("unused")
-    private static boolean isModifiable(IItemHandler handler) {
-        return handler instanceof IItemHandlerModifiable;
     }
 }
