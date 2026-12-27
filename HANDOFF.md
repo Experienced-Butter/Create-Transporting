@@ -51,6 +51,15 @@
 - `astra-perf-freight` 子代理（会话前缀 `a027cd47`，preset `mcmod-astra`，模型 `pirten/gpt-6.3-astra`）在完成上述 2 个文件后被提供商返回 `INVALID_REQUEST; HTTP 400` 中断、未留 closing message；主代理接管审核、清理多余空行并独立验证通过；
 - **reminder**：该子代理会话中 31 条工具错误大多因重复传入 `justification`（空字符串）触发 sandbox 校验，另有 1 条 WSL 不可用与 `mcdev_build` 未带 `--offline` 卡网络（已由主代理终止 Gradle 进程）；后续子代理提示词需重点强调：pwsh 参数的 JSON **完全不要出现 justification 键**，统一使用 `gradlew.bat build --offline --no-watch-fs --console=plain`，不要用 `mcdev_build`/WSL。
 
+### 2.4 货运状态模块（`astra-perf-state`，已审核提交 `52e1778`）
+
+- `src/main/java/com/experiencedbutter/villagetransit/freight/state/FreightState.java`：
+  - `activeOrderCountForVillage` / `activeV2vOrderCountForVillage` 改用 `FreightOrder.isActive()`（`OrderStatus` 恰为 6 个枚举值，`OPEN/LOCKED/PARTIAL` 与原排除三个终态等价）；
+  - `syncMarketMembershipsFromAddresses` 使用 `Set.of()` 表示无期望成员，仅在 `containsAll(existing)` 判定存在过期成员时才复制 `memberOrganizationIds()` / `joinedVillageIds()` 后移除；保留顺序与并发修改安全性；
+- `FreightStatePersistence.java` 按风险指导未改动；
+- 子代理 `astra-perf-state` 报告 delegated 会话的 `pwsh` 包装器强制注入 `justification` 且不允许传 `sandbox_permissions`，导致其无法自行跑构建；已由主代理在父会话运行相同离线构建命令验证通过（39s，44 套件 / 357 测试，产物 `build/libs/create_village_transit-0.4.0.jar` 1,210,388 字节 / 2026-12-27 19:14:01 / SHA-256 `69B60A51B9BA76823D432EAB24DE38963F58297C8B516689867DFA7E85CCB554`）；
+- 后续若子代理再次因 pwsh 包装器被拒，可直接由主代理执行构建/测试验证，不必让它反复重试该工具。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
@@ -66,17 +75,18 @@
 - `astra-perf-all` 会话（32 位 ID 前缀 `68d6d533`）在 2026-12-27 约 68+ step 后因上下文/调用上限自动结束且未留 closing message；工作区改动已由主代理全部审核、补齐收尾并提交 `c0b9b94`（未 push）；
 - 最新独立验证：`gradlew.bat build --offline --no-watch-fs --console=plain` → **BUILD SUCCESSFUL**；44 个测试套件、**357 个测试全部通过**；产物 `build/libs/create_village_transit-0.4.0.jar`（1,210,354 字节，2026-12-27 18:40:30）；
 - `astra-perf-freight` 的 2 文件改动已由主代理审核并提交 `5b9ad8b`，独立 `gradlew.bat build --offline --no-watch-fs --console=plain` 通过（44 套件 / 357 测试，产物 `build/libs/create_village_transit-0.4.0.jar`）；工作区干净；
+- `astra-perf-state` 的 `FreightState.java` 改动已由主代理审核并提交 `52e1778`；父会话离线构建通过（39s，44 套件 / 357 测试）；工作区干净；
 - 全模组优化工作尚未全部完成：已完成模块见 2.2/2.3（`VillageTransitService`、`VillageMailboxService`、`ReceivingBoxBlockEntity`、`FoodFeeding`、`FoodRegistry`、`TrainTracker`、client 若干文件、`ModNetwork`、`FreightOrder`、`FreightWorldData` 部分）；若继续剩余模块，必须按 Astra 守则**新开一个会话**（不要在旧会话重试，也不要重复已完成的模块与文件），并继续使用 `agent_preset: "mcmod-astra"`（无压缩） + `provider: "pirten"` + `model: "gpt-6.3-astra"`。
 
 ## 4. 下一步立刻执行
 
-1. 已提交的优化：`c0b9b94`（跨模块 12 文件）与 `5b9ad8b`（货运 2 文件）均通过 357 测试；**不要重复这些文件/模块的优化**；
+1. 已提交的优化：`c0b9b94`（跨模块 12 文件）、`5b9ad8b`（货运 2 文件）、`52e1778`（`FreightState`）均通过 357 测试；**不要重复这些文件/模块的优化**；
 2. DSH 已重启并验证 `mcmod-astra` 生效（新子会话元数据 `agentPreset: mcmod-astra`）；继续时开**新会话**并发送：
    `请阅读项目根目录的 HANDOFF.md，核对当前代码与进度后继续未完成任务。`
 3. 新会话继续全模组优化时，按 Astra 守则：
-   - 新会话只做一个**小范围**独立完整模块（经验：上一会话因大量工具错误 + 长上下文在完成 2 文件后被 400 中断；建议控制在 40~50 轮内、完成 1~3 个高价值文件即安全收尾/交接），不与已完成部分（tick/邮箱快照/食物档案/FoodRegistry/列车食物架/客户端提示与交易站收货箱缓存/网络配置快照/FreightOrder.applyDelivery/FreightWorldData 自动订单生成）重叠；
+   - 新会话只做一个**小范围**独立完整模块（经验：上一会话因大量工具错误 + 长上下文在完成 2 文件后被 400 中断；建议控制在 40~50 轮内、完成 1~3 个高价值文件即安全收尾/交接），不与已完成部分（tick/邮箱快照/食物档案/FoodRegistry/列车食物架/客户端提示与交易站收货箱缓存/网络配置快照/FreightOrder.applyDelivery/FreightWorldData 自动订单生成/FreightState 活跃计数与市场成员同步）重叠；
    - 显式 `provider=pirten`, `model=gpt-6.3-astra`, `agent_preset=mcmod-astra`；
-   - 不建探针/短会话；不重复派发；不中途换模型；不 `/compact`；不调用 WSL；`pwsh` 参数绝不带 `justification`；统一用 `gradlew.bat build --offline --no-watch-fs --console=plain`；
+   - 不建探针/短会话；不重复派发；不中途换模型；不 `/compact`；不调用 WSL；`pwsh` 参数绝不带 `justification`；统一用 `gradlew.bat build --offline --no-watch-fs --console=plain`；若 delegated 会话的 pwsh 包装器仍强制注入 justification 导致无法执行，按 `astra-perf-state` 的先例停止重试，由主代理在父会话运行验证；
    - 接近 78~80 轮/180K~200K tokens 前（且为防 400 中断，建议更早）按本文件模板再次更新 `HANDOFF.md` 并提示用户开新会话。
 4. 如需将 `astra-perf` 本轮提交合并回 `main`，先得到用户明确确认；本轮不 push、不自动合并。
 
