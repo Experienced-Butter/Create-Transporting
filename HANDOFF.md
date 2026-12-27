@@ -165,6 +165,14 @@
 - `economy/Coins.java`、`economy/RewardMath.java` 经测试断言/边界复核未改（DeferredItem 生命周期、largest 越界；NaN/零 k/负 cap/浮点舍入风险）；
 - 子代理自报 15 轮（含汇总第 16 轮），满足 ≥15 轮；主代理审核并离线构建通过（16s，44 套件 / 357 测试全部通过），提交 `2a5ce3e`；工作区干净。
 
+### 2.20 旅客与座垫方块模块（`astra-perf-passenger`，已审核提交 `f9db3f0`）
+
+- `passenger/Travellers.java`：`ageWaiting`/`ageOnBoard` 合并到私有 `age(stack, waiting)`；一次查询 PASSENGER 组件，候车 ultra 保留原栈、无组件/空数据原栈、车上照扣、归零 null、存活 copyWithCount(1) 语义保持；
+- `passenger/TravellerInfo.java`：借用 `SeatNpcs.NPC_STRUCTURE/NPC_LOCAL` 常量；缺 manifest 时不再解包 local；车厢座签改用区间 `parseInt` 避免 `split` 数组，保留尾随冒号空字段忽略、内部多段拒绝、数字与越界校验；
+- `passenger/PassengerSeatBlock.java`：抽取 `findOccupant` 占座查询，同一坐标不再重复建 SeatKey/查表，不同坐标仍按点击位置→实体位置回退；20 tick、提示/染色/含水/Create 委托不变；
+- `passenger/SeatBlockEntity.java`：每次成功结构解析仅调用一次 `SableBridge.uniqueId`；懒缓存不可变位置 `SeatKey` 并在位置变化时重建（不缓存旅客/账本）；结构清理防历史位置残留；NBT Outfit/Structure、更新包、注册/API 不变；
+- 子代理自报约 26 步/回合（满足 ≥15 轮）；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `f9db3f0`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
