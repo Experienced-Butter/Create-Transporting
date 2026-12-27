@@ -23,7 +23,7 @@
 - 远端分支 `v0.4.x`、`Astra-work` 已删除；当前远端只保留 `main` 与 `astra-perf`；
 - 测试服务端 r83 与客户端已关闭（RCON 停止、客户端窗口退出、数据已保存）。
 
-### 2.2 `astra-perf` 工作区未提交改动（`astra-perf-all` 产出，待最终审核/提交）
+### 2.2 `astra-perf` 已提交优化（`astra-perf-all` 产出，主代理审核后提交 `c0b9b94`）
 
 第一批（主代理已审通过）：
 - `src/main/java/com/experiencedbutter/villagetransit/service/VillageTransitService.java`：去掉每 tick `new ArrayList<>(entries())`，live entrySet 上只原地改 record，broken key 循环后移除；
@@ -39,9 +39,10 @@
 - `client/ReceivingBoxScreen.java`：市场行解析与过滤视图缓存（按 `marketsList + filter`）；
 - `network/ModNetwork.java`：`sendData` 单次捕获 `gameTime` 与 `VTConfig` 快照，去掉重复 import。
 
-第三批/收尾中（出现于最近 `git status`，主代理尚未审核）：
-- `src/main/java/com/experiencedbutter/villagetransit/food/FoodRegistry.java`（请按当前 `git diff` 核对）；
-- 可能还有子代理安全收尾产生的后续 hunk；**以当前 `git diff` 为准**。
+第三批/收尾（主代理已审核并随 `c0b9b94` 提交）：
+- `src/main/java/com/experiencedbutter/villagetransit/food/FoodRegistry.java`：缓存 Kaleidoscope Tavern 饮品类的继承链检测结果（`Item` 类不可变，`ConcurrentHashMap` 缓存）；
+- 主代理落实两处收尾：`TrainTracker.trainShelfStorages` 改为单次遍历只收集食物架条目后按 Y 稳定排序（避免全量复制/排序 vault）；`FoodDispenserTargeting` / `ReceivingBoxTargeting` 的 20 tick 节流增加 `now >= lastStatusTick` 保护并在 `clear()` 清零 `lastStatusColor`；
+- 合并后工作区干净；**`astra-perf-all` 在达到上下文/调用上限前未能提交最终汇报，已由主代理接管收尾**。
 
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
@@ -55,22 +56,21 @@
   - 第一批 `mcdev_build` exitCode=0，BUILD SUCCESSFUL；
   - 第二批 `mcdev_build` exitCode=0，BUILD SUCCESSFUL，`compileJava`/`compileTestJava`/`test` 执行，仅既有弃用警告；
 - 主代理**尚未**在第三批/FoodRegistry 改动后独立重跑最终构建/测试；
-- `astra-perf-all` 会话（32 位 ID 前缀 `68d6d533`）在 2026-12-27 约 68 个 step / 96 次工具调用，已发送“按 Astra 守则安全收尾（78~80 轮前交接）”指示；当前未 commit/push；运行中状态请用 `list_agents` 与 `git status` 核实。
+- `astra-perf-all` 会话（32 位 ID 前缀 `68d6d533`）在 2026-12-27 约 68+ step 后因上下文/调用上限自动结束且未留 closing message；工作区改动已由主代理全部审核、补齐收尾并提交 `c0b9b94`（未 push）；
+- 最新独立验证：`gradlew.bat build --offline --no-watch-fs --console=plain` → **BUILD SUCCESSFUL**；44 个测试套件、**357 个测试全部通过**；产物 `build/libs/create_village_transit-0.4.0.jar`（1,210,354 字节，2026-12-27 18:40:30）；
+- 全模组优化工作尚未全部完成：本轮只覆盖列出的 12 个文件；若继续剩余模块，必须按 Astra 守则**新开一个会话**（不要在旧会话重试，也不要重复已完成的模块），并在 **DSH 重启后**使用 `agent_preset: "mcmod-astra"`（无压缩） + `provider: "pirten"` + `model: "gpt-6.3-astra"`。
 
 ## 4. 下一步立刻执行
 
-1. 确认 `astra-perf-all` 已停止/收尾完成（`list_agents`；如仍在运行，可等待或让它只完成当前单个文件并汇报，不再开新批次）；
-2. 审核 `git diff`（12+ 文件，务必包含 `FoodRegistry.java` 及任何新 hunk），逐项确认：
-   - 行为/NBT/网络/注册/配置/Mixin/测试不变；
-   - 落实两处收尾：`TrainTracker` 单次遍历只收集食物架条目；两个 Targeting 的节流 `now >= lastStatusTick` 且 `clear()` 清 `lastStatusColor`；
-   - 无遗漏的未审核改动/非预期文件；
-3. 独立运行 `gradlew.bat build --offline --no-watch-fs --console=plain`（必要时 `test --rerun-tasks`），确认 357 测试通过并核对 jar；
-4. 在 `astra-perf` 上提交审核通过的优化（不 push）；更新必要说明后向用户汇报；
-5. 按用户决定合并/推送；若继续更多全模组优化，按 Astra 守则：
-   - 新会话只做一个独立完整模块，不与已完成部分重叠；
-   - 显式 `provider=pirten`, `model=gpt-6.3-astra`；
+1. 本轮 12 个文件优化已审核/提交并通过 357 测试（`c0b9b94`）；**不要重复这些文件/模块的优化**；
+2. 用户需重启 DSH 使新增的 `mcmod-astra` 无压缩 preset 与 `allowedAgentPresets` 生效；随后开**新会话**并发送：
+   `请阅读项目根目录的 HANDOFF.md，核对当前代码与进度后继续未完成任务。`
+3. 新会话继续全模组优化时，按 Astra 守则：
+   - 新会话只做一个独立完整模块，不与已完成部分（tick/邮箱快照/食物档案/FoodRegistry/列车食物架/客户端提示与交易站收货箱缓存/网络配置快照）重叠；
+   - 显式 `provider=pirten`, `model=gpt-6.3-astra`, `agent_preset=mcmod-astra`；
    - 不建探针/短会话；不重复派发；不中途换模型；不 `/compact`；
    - 接近 78~80 轮/180K~200K tokens 前按本文件模板再次更新 `HANDOFF.md` 并提示用户开新会话。
+4. 如需将 `astra-perf` 本轮提交合并回 `main`，先得到用户明确确认；本轮不 push、不自动合并。
 
 ## 5. 关键约束与已排雷事项
 
