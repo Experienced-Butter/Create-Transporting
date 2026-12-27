@@ -1,4 +1,4 @@
-# 任务交接单（HANDOFF）
+﻿# 任务交接单（HANDOFF）
 
 > 更新时间：2026-12-27（Asia/Shanghai）
 > **读者：本工程的主会话（DeepSeek / lead）及后续新开的 DeepSeek 主会话。** 新主会话先读本文件，再读 `docs/astra/ASTRA-USAGE.md` 与 `docs/astra/SKILL.md`；这两份 Astra 文档是**主会话编排/约束 Astra 子代理的规范**，不要直接作为 Astra 子代理的任务提示词（子代理只接收主会话按规范生成的任务 prompt）。以 `git status` / `git diff` 为最终事实，不依赖旧对话或压缩后的记忆。
@@ -363,3 +363,8 @@
 - 压缩配置（用户确认）：**主会话保留压缩**；`dsh.patch.yml` 恢复主 `mcmod` preset 的 `compaction-basic` / `command-compact` / `tool-result-pruner` 启用；新增克隆 preset `mcmod-astra`（仅该 preset 将三项压缩插件设为 `disabled: true`），并在 `tool-subagent` 的 `allowedAgentPresets` 加入 `mcmod` 与 `mcmod-astra`。以后 pirten/Astra 子代理必须传 `provider: "pirten"`、`model: "gpt-6.3-astra"`、`agent_preset: "mcmod-astra"`（需 DSH 重启后生效）；其他会话/子代理保持原压缩行为；
 - 安全：本文件与提示词/日志中不得出现真实 API Key、Token、PEM、个人敏感信息或私有代码；提交前再次检查；
 - 代码/测试/工作区当前状态以 `git status`、`git diff` 和 `list_agents` 为准。
+
+### 2.43 交易站市场客户端界面模块（stra-perf-marketscreen，已审核提交  ca6c09）
+
+- client/MarketStationScreen.java：配置操作标签/宽度提为静态常量 CONFIG_ACTION_LABELS/CONFIG_ACTION_WIDTHS（文本、顺序、x 累加、y/hover 区间/坐标不变，仅消除每帧数组创建）；新增实例级 cachedConfigStacks HashMap，uncachedConfigStack（实际名 cachedConfigStack）对 null/blank 仍返回 EMPTY，其它 id 经原 stackFromId 缓存，invalidateRowsCache() 清空覆盖构造后所有 update(newData) payload 更新路径；仅替换 drawConfigRows 一处调用，其他 stackFromId 路径/排序/本地化/输入/网络/公开 API 不变；静态复核确认渲染仅 enderItem/赋给 configHoverStack，不改写缓存栈，每帧仍先重置 configHoverStack/tradeHoverStack，tooltip 逻辑未变；
+- 子代理自报 17 轮真实只读复核；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交  ca6c09；工作区干净。
