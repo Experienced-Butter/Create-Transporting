@@ -148,7 +148,7 @@
 ### 2.17 餐饮复杂度与质量模块（`astra-perf-foodcore`，已审核提交 `da142ad`）
 
 - `food/FoodComplexity.java`：静态缓存 `SERVING_METHODS` 反射方法名数组；`Index` 新增 `stepWeights` Map 并在 `scoreRecipe` 用 `computeIfAbsent` 缓存 `stepWeight(typeId, settings)`（Index 按 RecipeManager+Settings 重建，调用在 index 监视器内）；`FoodDispensing.java` 复核后无安全高收益热点，未改；
-- `food/FoodQuality.java`：缓存不可变默认 `DEFAULT_ALCOHOL_WORDS` / `DEFAULT_KALEIDOSCOPE_TIERS`；`alcoholWords()` 增加按配置源列表快照（可含 null 的 unmodifiableList）比较的 volatile 缓存，归一化结果用 `List.copyOf`，保留忽略 null/空白与非空配置时用配置的行为；
+- `food/FoodQuality.java`：缓存不可变默认 `DEFAULT_ALCOHOL_WORDS` / `DEFAULT_KALEIDOSCOPE_TIERS`；`alcoholWords()` 增加按配置源列表快照（可含 null 的 unmodifiableList）比较的缓存，归一化结果用 `List.copyOf`，保留忽略 null/空白与非空配置时用配置的行为；初版两个独立 volatile 字段存在新 source+旧 words 混合可见窗口，已改为单个 volatile 不可变 `AlcoholWordsCache(source, words)` holder 一次发布消除该竞态；
 - 子代理因 edit 工具被 justification 校验拦截，提供精确补丁；主代理应用后离线构建通过（13s/11s，44 套件 / 357 测试全部通过），提交 `da142ad`；工作区干净。
 
 主代理已新增文档：

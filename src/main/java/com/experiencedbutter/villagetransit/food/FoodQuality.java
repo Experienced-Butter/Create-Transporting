@@ -24,8 +24,8 @@ public final class FoodQuality {
             "champagne", "moonshine", "sake", "liquor"
     };
     private static final java.util.List<String> DEFAULT_ALCOHOL_WORDS = java.util.List.of(ALCOHOL_WORDS);
-    private static volatile java.util.List<String> cachedAlcoholWordsSource;
-    private static volatile java.util.List<String> cachedAlcoholWords;
+    private record AlcoholWordsCache(java.util.List<String> source, java.util.List<String> words) {}
+    private static volatile AlcoholWordsCache cachedAlcoholWords;
     private static final java.util.Map<String, Integer> DEFAULT_KALEIDOSCOPE_TIERS = java.util.Map.of(
             "SUPERB", 4, "EXCELLENT", 3, "STANDARD", 2, "POOR", 1);
 
@@ -83,10 +83,9 @@ public final class FoodQuality {
         try {
             java.util.List<? extends String> configured = com.experiencedbutter.villagetransit.config.VTConfig.alcoholWords();
             if (configured != null && !configured.isEmpty()) {
-                java.util.List<String> cached = cachedAlcoholWords;
-                java.util.List<String> source = cachedAlcoholWordsSource;
-                if (cached != null && configured.equals(source)) {
-                    return cached;
+                AlcoholWordsCache cache = cachedAlcoholWords;
+                if (cache != null && configured.equals(cache.source())) {
+                    return cache.words();
                 }
                 java.util.List<String> words = new java.util.ArrayList<>();
                 for (Object o : configured) {
@@ -96,9 +95,9 @@ public final class FoodQuality {
                 }
                 if (!words.isEmpty()) {
                     java.util.List<String> normalized = java.util.List.copyOf(words);
-                    cachedAlcoholWordsSource = java.util.Collections.unmodifiableList(
-                            new java.util.ArrayList<>(configured));
-                    cachedAlcoholWords = normalized;
+                    cachedAlcoholWords = new AlcoholWordsCache(
+                            java.util.Collections.unmodifiableList(new java.util.ArrayList<>(configured)),
+                            normalized);
                     return normalized;
                 }
             }
