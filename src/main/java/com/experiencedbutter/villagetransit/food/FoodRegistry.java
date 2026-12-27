@@ -36,6 +36,8 @@ public final class FoodRegistry {
             TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("cvtransit", "food_blacklist"));
 
     private static final Map<Item, Optional<FoodProfile>> CACHE = new ConcurrentHashMap<>();
+    /** Item classes are immutable; avoid walking the superclass chain for every shelf probe. */
+    private static final Map<Item, Boolean> TAVERN_DRINK_CLASS_CACHE = new ConcurrentHashMap<>();
 
     private FoodRegistry() {
     }
@@ -193,6 +195,10 @@ public final class FoodRegistry {
         if (item == null) {
             return false;
         }
+        return TAVERN_DRINK_CLASS_CACHE.computeIfAbsent(item, FoodRegistry::detectKaleidoscopeTavernDrink);
+    }
+
+    private static boolean detectKaleidoscopeTavernDrink(Item item) {
         for (Class<?> type = item.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
             String name = type.getName();
             if (name.equals("com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem")

@@ -40,6 +40,9 @@ public final class FoodDispenserTargeting {
     private static int activeType = FoodDispenserBlockEntity.TARGET_NONE;
     private static BlockPos activeTargetPos;
     private static Vec3 exactPositionOfTarget = Vec3.ZERO;
+    private static long lastStatusTick = Long.MIN_VALUE;
+    private static String lastStatusKey;
+    private static int lastStatusColor;
 
     private FoodDispenserTargeting() {
     }
@@ -67,6 +70,9 @@ public final class FoodDispenserTargeting {
         activeType = FoodDispenserBlockEntity.TARGET_NONE;
         activeTargetPos = null;
         exactPositionOfTarget = Vec3.ZERO;
+        lastStatusTick = Long.MIN_VALUE;
+        lastStatusKey = null;
+        lastStatusColor = 0;
     }
 
     /** Same placement position rule as Create's postbox targeting tick. */
@@ -109,10 +115,22 @@ public final class FoodDispenserTargeting {
         if (player == null) {
             return;
         }
+        long now = minecraft.level == null ? Long.MIN_VALUE : minecraft.level.getGameTime();
+        // The action-bar overlay expires after several ticks. Refresh a stable hint once per
+        // second instead of allocating a translated Component on every client tick.
+        if (lastStatusTick != Long.MIN_VALUE && now != Long.MIN_VALUE
+                && key.equals(lastStatusKey) && color == lastStatusColor
+                && now >= lastStatusTick
+                && now - lastStatusTick < 20L) {
+            return;
+        }
         // CreateLang.translate() prefixes keys with "create."; use our own full translation key directly
         // (same action-bar status style and colour as Create's postbox hints).
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable(key)
                 .withStyle(style -> style.withColor(net.minecraft.network.chat.TextColor.fromRgb(color))), true);
+        lastStatusTick = now;
+        lastStatusKey = key;
+        lastStatusColor = color;
     }
 
     /** Per-frame rendering + hint, mirroring PackagePortTargetSelectionHandler.tick(). */
@@ -147,7 +165,8 @@ public final class FoodDispenserTargeting {
                 .chaseAABB("cvtransit_dispenser_target", new AABB(exactPositionOfTarget, exactPositionOfTarget))
                 .colored(color).lineWidth(0.2F).disableLineNormals();
 
-        if (!minecraft.level.getBlockState(placementPos).canBeReplaced()) {
+        var placementState = minecraft.level.getBlockState(placementPos);
+        if (!placementState.canBeReplaced()) {
             return;
         }
         Outliner.getInstance()

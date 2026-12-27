@@ -14,6 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -104,5 +105,12 @@ public final class ClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         FoodDispenserTargeting.tick();
         com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.tick();
+    }
+
+    /** Drop position-keyed snapshots when leaving a world so another server cannot inherit stale data. */
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientStationCache.clear();
+        ClientLampCache.clear();
     }
 }

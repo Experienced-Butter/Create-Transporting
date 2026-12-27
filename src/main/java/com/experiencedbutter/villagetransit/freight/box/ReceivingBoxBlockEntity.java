@@ -456,6 +456,10 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         }
         PackageSettlement callback = wd.settlementCallbackFor(fullAddress);
         int processed = 0;
+        // FreightState.orders() returns a defensive snapshot. Plain Create packages may
+        // inspect it for several inventory slots, so lazily take one snapshot per processing
+        // pass instead of copying the complete order map once per slot.
+        java.util.Map<String, com.experiencedbutter.villagetransit.freight.FreightOrder> orderSnapshot = null;
         for (int i = 0; i < inventory.getSlots(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
             if (FreightPackageItem.isPackage(stack) && FreightPackageItem.virtual(stack)) {
@@ -488,7 +492,10 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                         contents.merge(id, part.getCount(), Integer::sum);
                     }
                     if (!contents.isEmpty()) {
-                        var order = wd.state().orders().values().stream()
+                        if (orderSnapshot == null) {
+                            orderSnapshot = wd.state().orders();
+                        }
+                        var order = orderSnapshot.values().stream()
                                 .filter(o -> o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
                                         && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
                                         && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED

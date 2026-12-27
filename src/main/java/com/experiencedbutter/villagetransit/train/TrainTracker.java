@@ -632,14 +632,19 @@ public final class TrainTracker {
             if (storage == null) {
                 continue;
             }
-            storage.getAllItemStorages().entrySet().stream()
-                    .sorted(java.util.Comparator.comparingInt(entry -> entry.getKey().getY()))
-                    .forEach(entry -> {
-                        if (entry.getValue()
-                                instanceof com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage shelf) {
-                            shelves.add(shelf);
-                        }
-                    });
+            // Only shelves need ordering. Collect just the shelf entries in one pass, then
+            // perform the same stable Y-order sort without copying or comparing vaults.
+            var shelfEntries = new java.util.ArrayList<java.util.Map.Entry<
+                    net.minecraft.core.BlockPos, ?>>();
+            for (var entry : storage.getAllItemStorages().entrySet()) {
+                if (entry.getValue() instanceof com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage) {
+                    shelfEntries.add(entry);
+                }
+            }
+            shelfEntries.sort(java.util.Comparator.comparingInt(entry -> entry.getKey().getY()));
+            for (var entry : shelfEntries) {
+                shelves.add((com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage) entry.getValue());
+            }
         }
         return shelves;
     }

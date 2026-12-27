@@ -78,6 +78,14 @@ public final class FoodFeeding {
         if (profile == null) {
             return 0;
         }
+        return scoreFood(food, profile, server);
+    }
+
+    /** Scores a portion with a profile already resolved by the caller. */
+    private static int scoreFood(ItemStack food, FoodProfile profile, MinecraftServer server) {
+        if (food == null || food.isEmpty() || profile == null || server == null) {
+            return 0;
+        }
         double complexity = FoodComplexity.complexityOf(food, server);
         boolean alcohol = FoodQuality.isAlcohol(food);
         int tier = alcohol ? FoodQuality.qualityTier(food) : 1;
@@ -112,7 +120,8 @@ public final class FoodFeeding {
             if (food.isEmpty()) {
                 continue;
             }
-            if (FoodRegistry.profile(food) == null) {
+            FoodProfile profile = FoodRegistry.profile(food);
+            if (profile == null) {
                 // Defensive: a returned empty container or other non-food item must never stay on a food shelf.
                 shelf.setItem(ItemStack.EMPTY);
                 manifest.pendingContainers().add(food.copyWithCount(1));
@@ -124,9 +133,9 @@ public final class FoodFeeding {
             if (rider == null) {
                 break;
             }
-            round.commit(rider, food, scoreFood(food, server));
+            round.commit(rider, food, scoreFood(food, profile, server));
             shelf.setItem(ItemStack.EMPTY);
-            addContainer(manifest, FoodRegistry.profile(food));
+            addContainer(manifest, profile);
             served++;
         }
         return served;
@@ -144,7 +153,8 @@ public final class FoodFeeding {
             if (food == null || food.isEmpty()) {
                 continue;
             }
-            if (FoodRegistry.profile(food) == null) {
+            FoodProfile profile = FoodRegistry.profile(food);
+            if (profile == null) {
                 manifest.shelves().remove(shelfKey);
                 manifest.pendingContainers().add(food.copyWithCount(1));
                 com.experiencedbutter.villagetransit.util.CateringLog.conversion(
@@ -155,9 +165,9 @@ public final class FoodFeeding {
             if (rider == null) {
                 break;
             }
-            round.commit(rider, food, scoreFood(food, server));
+            round.commit(rider, food, scoreFood(food, profile, server));
             manifest.shelves().remove(shelfKey);
-            addContainer(manifest, FoodRegistry.profile(food));
+            addContainer(manifest, profile);
             served++;
         }
         return served;
@@ -217,7 +227,7 @@ public final class FoodFeeding {
                 if (rider == null) {
                     break;
                 }
-                round.commit(rider, shelf.held(), scoreFood(shelf.held(), server));
+                round.commit(rider, shelf.held(), scoreFood(shelf.held(), profile, server));
                 shelf.setHeld(ItemStack.EMPTY);
                 addContainer(manifest, profile);
                 served++;

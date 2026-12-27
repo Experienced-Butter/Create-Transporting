@@ -67,6 +67,11 @@ public class MarketStationScreen extends Screen {
     private String cachedRowsSource = "";
     private String cachedRowsFilter = "";
     private List<String[]> cachedRows = List.of();
+    // Config rows are rendered every frame while the Auto tab is open. Cache the parsed
+    // five-column form separately from the compact rows() representation used by other tabs.
+    private String cachedAutoRowsSource = "";
+    private String cachedAutoRowsFilter = "";
+    private List<String[]> cachedAutoRows = List.of();
 
     public MarketStationScreen(MarketStationDataPayload data) {
         super(Component.translatable("block.create_village_transit.market_station"));
@@ -395,6 +400,9 @@ public class MarketStationScreen extends Screen {
         cachedRowsSource = "";
         cachedRowsFilter = "";
         cachedRows = List.of();
+        cachedAutoRowsSource = "";
+        cachedAutoRowsFilter = "";
+        cachedAutoRows = List.of();
     }
 
     private String currentBinding() {
@@ -587,9 +595,13 @@ public class MarketStationScreen extends Screen {
     }
 
     private List<String[]> autoRows() {
+        String source = data.configsList();
         String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        if (filter.equals(cachedAutoRowsFilter) && source.equals(cachedAutoRowsSource)) {
+            return cachedAutoRows;
+        }
         List<String[]> out = new ArrayList<>();
-        for (String line : data.configsList().split("\\n")) {
+        for (String line : source.split("\\n")) {
             if (line.isBlank()) continue;
             String[] p = line.split("\\|", -1);
             if (p.length < 5) continue;
@@ -598,7 +610,10 @@ public class MarketStationScreen extends Screen {
             if (!filter.isEmpty() && !(label + " " + p[0]).toLowerCase(Locale.ROOT).contains(filter)) continue;
             out.add(p);
         }
-        return out;
+        cachedAutoRowsSource = source;
+        cachedAutoRowsFilter = filter;
+        cachedAutoRows = List.copyOf(out);
+        return cachedAutoRows;
     }
 
     private static final java.util.Map<String, String> ENGLISH_ITEM_NAMES = new java.util.HashMap<>();

@@ -15,7 +15,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-import net.neoforged.fml.loading.FMLEnvironment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -83,7 +82,9 @@ public final class ModNetwork {
     }
 
     public static void sendData(ServerPlayer player, ServerLevel level, StationRecord record, GlobalPos key) {
-        int seconds = (int) Math.max(0L, (record.nextCensusTick - level.getGameTime()) / 20L);
+        long gameTime = level.getGameTime();
+        var config = com.experiencedbutter.villagetransit.config.VTConfig.get();
+        int seconds = (int) Math.max(0L, (record.nextCensusTick - gameTime) / 20L);
         List<ItemStack> copy = new ArrayList<>(record.passengers.size());
         for (ItemStack stack : record.passengers) {
             copy.add(stack.copy());
@@ -99,16 +100,16 @@ public final class ModNetwork {
                 record.workstations,
                 record.beds,
                 seconds,
-                (int) Math.max(0, (record.nextUpdateTick - level.getGameTime()) / 20L),
+                (int) Math.max(0, (record.nextUpdateTick - gameTime) / 20L),
                 record.refreshInFlight,
-                com.experiencedbutter.villagetransit.config.VTConfig.get().passengerCapacity,
+                config.passengerCapacity,
                 record.lastReason == null ? "" : record.lastReason,
                 record.payoutWindowSum,
-                com.experiencedbutter.villagetransit.config.VTConfig.get().hourlyCapPerStation,
+                config.hourlyCapPerStation,
                 freightData.activeOrderCountForVillage(villageId),
                 freightData.pendingPackageCountForVillage(villageId),
                 copy));
-        if (com.experiencedbutter.villagetransit.config.VTConfig.get().logCensus) {
+        if (config.logCensus) {
             CreateVillageTransit.LOGGER.info("[sync] sent station data for {}", key.pos());
         }
     }

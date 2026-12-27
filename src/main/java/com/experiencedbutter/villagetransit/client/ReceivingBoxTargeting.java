@@ -35,6 +35,9 @@ public final class ReceivingBoxTargeting {
     private static int activeType = FoodDispenserBlockEntity.TARGET_NONE;
     private static BlockPos activeTargetPos;
     private static Vec3 exactPositionOfTarget = Vec3.ZERO;
+    private static long lastStatusTick = Long.MIN_VALUE;
+    private static String lastStatusKey;
+    private static int lastStatusColor;
 
     private ReceivingBoxTargeting() {
     }
@@ -53,6 +56,9 @@ public final class ReceivingBoxTargeting {
         activeType = FoodDispenserBlockEntity.TARGET_NONE;
         activeTargetPos = null;
         exactPositionOfTarget = Vec3.ZERO;
+        lastStatusTick = Long.MIN_VALUE;
+        lastStatusKey = null;
+        lastStatusColor = 0;
     }
 
     public static BlockPos placementPosFor(Level level, BlockHitResult hit) {
@@ -92,8 +98,20 @@ public final class ReceivingBoxTargeting {
         if (player == null) {
             return;
         }
+        long now = minecraft.level == null ? Long.MIN_VALUE : minecraft.level.getGameTime();
+        // Keep a stable action-bar hint visible while avoiding a new translated Component on
+        // every client tick; one refresh per second is well within the overlay lifetime.
+        if (lastStatusTick != Long.MIN_VALUE && now != Long.MIN_VALUE
+                && key.equals(lastStatusKey) && color == lastStatusColor
+                && now >= lastStatusTick
+                && now - lastStatusTick < 20L) {
+            return;
+        }
         player.displayClientMessage(Component.translatable(key)
                 .withStyle(style -> style.withColor(TextColor.fromRgb(color))), true);
+        lastStatusTick = now;
+        lastStatusKey = key;
+        lastStatusColor = color;
     }
 
     public static void tick() {
@@ -125,7 +143,8 @@ public final class ReceivingBoxTargeting {
         Outliner.getInstance()
                 .chaseAABB("cvtransit_receiving_box_target", new AABB(exactPositionOfTarget, exactPositionOfTarget))
                 .colored(color).lineWidth(0.2F).disableLineNormals();
-        if (!minecraft.level.getBlockState(placementPos).canBeReplaced()) {
+        var placementState = minecraft.level.getBlockState(placementPos);
+        if (!placementState.canBeReplaced()) {
             return;
         }
         Outliner.getInstance()

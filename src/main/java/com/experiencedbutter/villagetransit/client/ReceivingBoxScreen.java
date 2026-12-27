@@ -64,6 +64,13 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     private Button renameButton;
     private Button unbindButton;
     private Button overviewButton;
+    // Market rows are reused by both the selector and every render frame. Cache the parsed
+    // server payload and the filtered view instead of splitting the same text repeatedly.
+    private String cachedMarketsSource = "";
+    private List<String[]> cachedMarkets = List.of();
+    private String cachedFilteredMarketsSource = "";
+    private String cachedFilteredMarketsFilter = "";
+    private List<String[]> cachedFilteredMarkets = List.of();
 
     public ReceivingBoxScreen(ReceivingBoxMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -100,18 +107,30 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     }
 
     private List<String[]> markets() {
+        if (data == null) return List.of();
+        String source = data.marketsList();
+        if (source.equals(cachedMarketsSource)) {
+            return cachedMarkets;
+        }
         List<String[]> out = new ArrayList<>();
-        if (data == null) return out;
-        for (String line : data.marketsList().split("\n")) {
+        for (String line : source.split("\n")) {
             if (line.isBlank()) continue;
             String[] p = line.split("\\|", -1);
             if (p.length >= 2) out.add(new String[]{p[0], p[1]});
         }
-        return out;
+        cachedMarketsSource = source;
+        cachedMarkets = List.copyOf(out);
+        cachedFilteredMarketsSource = "";
+        cachedFilteredMarkets = List.of();
+        return cachedMarkets;
     }
 
     private List<String[]> filteredMarkets() {
         String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        String source = data == null ? "" : data.marketsList();
+        if (source.equals(cachedFilteredMarketsSource) && filter.equals(cachedFilteredMarketsFilter)) {
+            return cachedFilteredMarkets;
+        }
         List<String[]> out = new ArrayList<>();
         for (String[] m : markets()) {
             if (filter.isEmpty() || m[1].toLowerCase(Locale.ROOT).contains(filter)
@@ -119,7 +138,10 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
                 out.add(m);
             }
         }
-        return out;
+        cachedFilteredMarketsSource = source;
+        cachedFilteredMarketsFilter = filter;
+        cachedFilteredMarkets = List.copyOf(out);
+        return cachedFilteredMarkets;
     }
 
     @Override

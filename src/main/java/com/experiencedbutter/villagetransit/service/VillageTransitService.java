@@ -53,7 +53,10 @@ public final class VillageTransitService {
         boolean dirty = false;
         List<GlobalPos> broken = null;
 
-        for (var entry : new ArrayList<>(data.entries())) {
+        // entries() is a live map view, but station records are only mutated in place during
+        // this pass and broken keys are removed after the loop. Avoid copying every station
+        // into a temporary ArrayList on every server tick.
+        for (var entry : data.entries()) {
             GlobalPos key = entry.getKey();
             StationRecord record = entry.getValue();
             ServerLevel level = server.getLevel(key.dimension());

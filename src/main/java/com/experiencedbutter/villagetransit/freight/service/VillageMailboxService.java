@@ -132,6 +132,10 @@ public final class VillageMailboxService {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             if (server == null || station == null) return;
             FreightWorldData wd = FreightWorldData.get(server);
+            // Keep one immutable map snapshot for the whole mail-transfer hook. The state map
+            // accessor intentionally returns a defensive copy; taking that copy once avoids a
+            // full orders-map allocation for every connected mailbox port.
+            var orders = wd.state().orders();
             for (Map.Entry<BlockPos, GlobalPackagePort> entry : station.connectedPorts.entrySet()) {
                 GlobalPackagePort port = entry.getValue();
                 if (port == null || port.offlineBuffer == null) continue;
@@ -176,7 +180,7 @@ public final class VillageMailboxService {
                             String id = BuiltInRegistries.ITEM.getKey(part.getItem()).toString();
                             contents.merge(id, part.getCount(), Integer::sum);
                         }
-                        var order = wd.state().orders().values().stream()
+                        var order = orders.values().stream()
                                 .filter(o -> (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED
                                         || o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.PARTIAL)
                                         && o.deliveryAddresses().contains(port.address))
