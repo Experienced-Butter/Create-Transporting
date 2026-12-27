@@ -213,6 +213,13 @@
 - `data/VillageTransitData.java`：`getOrCreate`/`getOrCreateLamp` 复用一次 `pos.immutable()`；`registerRouteArrival` 新 key 原 put、已有 key 原地更新 `state[0]`（全项目 grep 确认 `routeFatigue` 私有且无数组外泄，LinkedHashMap 顺序/dirty/save/load/prune 语义不变）；
 - 子代理自报 23 轮真实助手回复，满足 ≥15 轮；主代理审核并离线构建通过（16s，44 套件 / 357 测试全部通过），提交 `c3498de`；工作区干净。
 
+### 2.27 列车到站结算与座垫 NPC 模块（`astra-perf-trainarrival`，已审核提交 `0fe39f0` + `f8a94d0`）
+
+- `train/ArrivalSettlement.java`：settle 循环外缓存 `mealCount/mealBonus/mealValues/seatTravelDistance` 四个 manifest map 与循环内 `SeatKey seat`；无乘客/forceAll/正常下车三处统一 `clearSeatData`（remove 顺序仍 mealCount→mealBonus→mealValues→seatTravelDistance，均在 iterator.remove 前）；路径距离/餐份查询复用 map；金额/奖励/日志/origins/alighted/stayed 顺序不变；
+- `train/SeatNpcs.java`：stale 扫描复用一次 `entity.getPassengers()`，stale discard 后 `noTravellers` 立即 continue；按清理后的 passengers 构建 `occupiedPassengerSeats` 字符串集合、`riddenSeatIndexes`（getSeatMapping values）、`seatIndexes`（putIfAbsent 保持 indexOf 首索引）；present/ridden/index 改 O(1) 查询；子代理复核发现 spawn 会改变 passengers/mapping，已在每次 spawn 后完整 clear+重建这两个快照集合，严格复现原动态查询、create 失败不误占位（修复提交 `f8a94d0`）；
+- `train/TrainDisembark.java` 复核后未改；
+- 子代理自报约 23 轮真实助手回复，满足 ≥15 轮；主代理审核并离线构建通过（14s，44 套件 / 357 测试全部通过），工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
