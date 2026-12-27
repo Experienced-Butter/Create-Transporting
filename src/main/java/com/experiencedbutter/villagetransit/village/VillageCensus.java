@@ -53,7 +53,7 @@ public final class VillageCensus {
         }
 
         net.minecraft.world.level.levelgen.structure.StructureStart start = findVillageStart(level, center, cfg);
-        boolean inStructure = start != null && start.isValid();
+        boolean inStructure = start != null;
         String villageId = "";
         if (inStructure) {
             net.minecraft.world.level.ChunkPos chunkPos = start.getChunkPos();
@@ -89,8 +89,7 @@ public final class VillageCensus {
         AABB box = new AABB(center).inflate(radius);
         int villagers = 0;
         int employed = 0;
-        for (Villager villager : level.getEntitiesOfClass(Villager.class, box, v -> v.isAlive() && !v.isBaby()
-                && !v.getPersistentData().getBoolean(com.experiencedbutter.villagetransit.train.SeatNpcs.TAG))) {
+        for (Villager villager : level.getEntitiesOfClass(Villager.class, box, VillageCensus::isCountedVillager)) {
             villagers++;
             VillagerProfession profession = villager.getVillagerData().getProfession();
             if (profession != VillagerProfession.NONE && profession != VillagerProfession.NITWIT) {
@@ -99,6 +98,12 @@ public final class VillageCensus {
         }
 
         return new Result(true, villagers, employed, workstations, beds, !fullyLoaded, "", villageId);
+    }
+
+    private static boolean isCountedVillager(Villager villager) {
+        return villager.isAlive() && !villager.isBaby()
+                && !villager.getPersistentData().getBoolean(
+                com.experiencedbutter.villagetransit.train.SeatNpcs.TAG);
     }
 
     /** Cheap chunk-state check; never forces a chunk to load. */
@@ -123,8 +128,12 @@ public final class VillageCensus {
     private static net.minecraft.world.level.levelgen.structure.StructureStart findVillageStart(
             ServerLevel level, BlockPos center, VTConfig.Snapshot cfg) {
         var candidates = level.structureManager().getAllStructuresAt(center);
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
         for (var structure : candidates.keySet()) {
-            if (!matchesVillage(level, structure, cfg)) {
+            if (!matchesVillage(structure, cfg, registry)) {
                 continue;
             }
             var start = level.structureManager().getStructureAt(center, structure);
@@ -135,9 +144,9 @@ public final class VillageCensus {
         return null;
     }
 
-    private static boolean matchesVillage(ServerLevel level, net.minecraft.world.level.levelgen.structure.Structure structure,
-                                          VTConfig.Snapshot cfg) {
-        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+    private static boolean matchesVillage(net.minecraft.world.level.levelgen.structure.Structure structure,
+                                          VTConfig.Snapshot cfg,
+                                          net.minecraft.core.Registry<net.minecraft.world.level.levelgen.structure.Structure> registry) {
         var key = registry.getResourceKey(structure).orElse(null);
         if (key == null) {
             return false;

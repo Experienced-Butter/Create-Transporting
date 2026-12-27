@@ -59,8 +59,7 @@ public final class LampBinding {
                 if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
                     return Result.fail("message.create_village_transit.target_too_far");
                 }
-                LampRecord tradeLamp = data.getOrCreateLamp(level.dimension(), lampPos);
-                tradeLamp.bindTradeStation(GlobalPos.of(level.dimension(), target));
+                lamp.bindTradeStation(GlobalPos.of(level.dimension(), target));
                 data.setDirty();
                 return Result.ok();
             }
@@ -86,7 +85,6 @@ public final class LampBinding {
             if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
                 return Result.fail("message.create_village_transit.target_too_far");
             }
-            BlockEntity connectorBe = level.getBlockEntity(target);
             BlockEntity be = level.getBlockEntity(target);
             if (be != null && com.experiencedbutter.villagetransit.aviation.DockBridge.isConnector(be)) {
                 if (!cfg.allowSharedLinks && isConnectorLinkedElsewhere(data, lampPos, target)) {

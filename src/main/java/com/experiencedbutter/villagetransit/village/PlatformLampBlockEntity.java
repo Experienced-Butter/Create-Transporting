@@ -58,9 +58,10 @@ public class PlatformLampBlockEntity extends BlockEntity {
         }
         VTConfig.Snapshot cfg = VTConfig.get();
         if (record.hasTradeStation()) {
-            if (record.tradeStationPos.dimension().equals(level.dimension())
-                    && level.isLoaded(record.tradeStationPos.pos())
-                    && !(level.getBlockEntity(record.tradeStationPos.pos())
+            GlobalPos tradeStationPos = record.tradeStationPos;
+            if (tradeStationPos.dimension().equals(level.dimension())
+                    && level.isLoaded(tradeStationPos.pos())
+                    && !(level.getBlockEntity(tradeStationPos.pos())
                     instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity)) {
                 return false;
             }
@@ -73,8 +74,9 @@ public class PlatformLampBlockEntity extends BlockEntity {
                 return false;
             }
         }
-        if (level.isLoaded(record.trainStationPos.pos())) {
-            BlockEntity be = level.getBlockEntity(record.trainStationPos.pos());
+        GlobalPos trainStationPos = record.trainStationPos;
+        if (level.isLoaded(trainStationPos.pos())) {
+            BlockEntity be = level.getBlockEntity(trainStationPos.pos());
             return be instanceof com.simibubi.create.content.trains.station.StationBlockEntity;
         }
         // Unloaded station blocks are trusted; the link is revalidated whenever they load.
@@ -83,19 +85,19 @@ public class PlatformLampBlockEntity extends BlockEntity {
 
     private static void triggerRedstoneDisembark(ServerLevel lampLevel, BlockPos lampPos) {
         try {
-            VillageTransitData data = VillageTransitData.get(lampLevel.getServer());
+            var server = lampLevel.getServer();
+            VillageTransitData data = VillageTransitData.get(server);
             LampRecord record = data.getLamp(GlobalPos.of(lampLevel.dimension(), lampPos));
             if (record == null || !record.hasConnector()
                     || (!record.hasVillage() && !record.hasTradeStation())) {
                 return;
             }
-            ServerLevel connLevel = lampLevel.getServer().getLevel(record.connectorPos.dimension());
+            ServerLevel connLevel = server.getLevel(record.connectorPos.dimension());
             if (connLevel == null || !connLevel.isLoaded(record.connectorPos.pos())) {
                 return;
             }
             BlockEntity be = connLevel.getBlockEntity(record.connectorPos.pos());
-            if (!com.experiencedbutter.villagetransit.aviation.DockBridge.isConnector(be)
-                    || !com.experiencedbutter.villagetransit.aviation.DockBridge.isLocked(be)) {
+            if (!com.experiencedbutter.villagetransit.aviation.DockBridge.isLocked(be)) {
                 return;
             }
             java.util.UUID structureId = com.experiencedbutter.villagetransit.aviation.DockBridge
@@ -111,7 +113,7 @@ public class PlatformLampBlockEntity extends BlockEntity {
             if (live == null) {
                 return;
             }
-            long now = lampLevel.getServer().overworld().getGameTime();
+            long now = server.overworld().getGameTime();
             int removed = com.experiencedbutter.villagetransit.aviation.AviationArrival.disembarkAll(connLevel, data,
                     record, structureId, live, now);
             if (VTConfig.get().logTransfers) {
