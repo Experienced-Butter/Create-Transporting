@@ -300,6 +300,11 @@
 - `food/DispenserTargets.java`、`food/FoodDispenserItem.java`、`food/FoodDebug.java` 复核后未改；
 - 子代理自报 16 轮真实助手回复；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `736ca24`；工作区干净。
 
+### 2.39 食品分配核心逻辑模块（`astra-perf-fooddispensing`，已审核提交 `7650d2d`）
+
+- `food/FoodDispensing.java`：连接器/车站/供给循环改用 `FoodDispenserBlockEntity.isEmpty()`（内部首非空即退，空时一次扫描）替代 `filledSlots()==0` 或重复遍历；物理结构每次调用按原始实体顺序一次分类 shelves/vaults 候选列表（不缓存可变状态，占用/controller 仍每次移动实时检查），替代每份食品重复遍历全部 BE；抽取 `isVaultBlock`/`controllerInventory` helper 统一控制器库存读取；`unsealPortion`：Packaging.unseal 返回新副本且 count==1 时直接使用（未打包原样返回/其他计数仍复制，避免共享）；`placeFood` 对 FoodShelfMountedStorage 精确类依赖其标准 setItem 复制一份（子类保留防御复制）；`extractPackagedFromVault` helper 复用；合并仓库堆叠复用一次 maxStackSize；保持货架优先/仓库次之、顺序、模拟/真实插入、失败回填、消耗/打包/日志、pendingContainers、公共 API/NBT/网络语义不变；
+- 子代理自报 20 轮/19 工具调用；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `7650d2d`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
