@@ -7,9 +7,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -24,7 +22,6 @@ public final class ContainerReturn {
     private static Method getLoadedChunks;
     private static Method getChunk;
     private static Method isController;
-    private static final String ITEM_VAULT_BLOCK_ENTITY_SUFFIX = "ItemVaultBlockEntity";
 
     private ContainerReturn() {
     }
@@ -46,26 +43,22 @@ public final class ContainerReturn {
             Object plot = getPlot.invoke(sub);
             Collection<?> holders = (Collection<?>) getLoadedChunks.invoke(plot);
             ItemStack remaining = container.copy();
-            List<LevelChunk> resolvedChunks = new ArrayList<>();
             for (Object holder : holders) {
                 Object chunkObject = getChunk.invoke(holder);
-                LevelChunk chunk = chunkObject instanceof LevelChunk levelChunk ? levelChunk : null;
-                resolvedChunks.add(chunk);
-                if (chunk == null) {
+                if (!(chunkObject instanceof LevelChunk chunk)) {
                     continue;
                 }
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (be.getClass().getName().endsWith(ITEM_VAULT_BLOCK_ENTITY_SUFFIX) && isVaultController(be)) {
+                    if (be.getClass().getName().endsWith("ItemVaultBlockEntity") && isVaultController(be)) {
                         if (insertIntoVault(be, remaining)) {
                             return true;
                         }
                     }
                 }
             }
-            int cachedChunkIndex = 0;
             for (Object holder : holders) {
-                LevelChunk chunk = resolvedChunks.get(cachedChunkIndex++);
-                if (chunk == null) {
+                Object chunkObject = getChunk.invoke(holder);
+                if (!(chunkObject instanceof LevelChunk chunk)) {
                     continue;
                 }
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
