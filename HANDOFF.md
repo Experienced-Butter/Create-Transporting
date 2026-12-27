@@ -220,6 +220,13 @@
 - `train/TrainDisembark.java` 复核后未改；
 - 子代理自报约 23 轮真实助手回复，满足 ≥15 轮；主代理审核并离线构建通过（14s，44 套件 / 357 测试全部通过），工作区干净。
 
+### 2.28 航空到达/经济/规则模块（`astra-perf-aviation`，已审核提交 `fb85994`）
+
+- `aviation/AviationArrival.java`：entry 循环缓存 `SeatKey key`；两处 passenger==null 与两处正常移除统一 `removeSeatData(manifest,key)`（先取 mealValues 返回 portions，再清 count/bonus/travel）；两处 settle 后统一 `pruneOrphanSeatData(manifest)`；事件顺序/日志/dirty/NBT/API 不变；
+- `aviation/AviationEconomy.java`：`structureId` 后一次解析 `seats`（null -> Set.of()），`ridersOn(server, id, seats)` 复用并删除内部重复 uniqueId/seatsOf；日志 `seats.size()`；gross<=0 早退、owners/split/hourly cap/奖励不变；`ridersOn` 私有仅一处调用；
+- `aviation/AviationRules.java` 经边界/浮点/舍入测试复核未改；
+- 子代理自报 22 轮真实助手回复，满足 ≥15 轮；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `fb85994`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
