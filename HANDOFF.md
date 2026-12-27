@@ -250,6 +250,14 @@
 - `aviation/AviationCompat.java`、`aviation/AviationTrack.java` 复核后未改（初始化时序/诊断与边界/并发语义风险）；
 - 子代理自报 17 轮真实助手回复，满足 ≥15 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `0c62401`；工作区干净。
 
+### 2.32 列车重组/到站管线/登车/座位标记模块（`astra-perf-trainrecompose`，已审核提交 `0b4b7bb`）
+
+- `train/TrainRecomposition.java`：`carriageIds` 稳态复用上次 LAYOUT 列表，仅车厢数/顺序/ID 变化时新建（不修改旧列表）；`current.equals(LAYOUT)` 等价替代 layoutChanged；新增 `Successor` owners 按 current 列车顺序/首拥有者建立，`containerTarget` 复用旧车头优先/次选最早 current 列车顺序（不再嵌套扫描/不再复制 LAYOUT keySet）；保留首次初始化/弱引用清理/拆毁惩罚/提取合并顺序；
+- `train/SeatBoarding.java`：按原座位顺序从候车列表读取，成功后先写 manifest.seats/seatTravelDistance，循环结束或异常 finally 中一次 remove(0)/subList.clear() 清理已消费前缀；保留单人快速路径、跳过占座/玩家座、他人登车 FIFO 与异常时已消费清理；
+- `train/SeatMarkers.java`：occupied 为空时直接 removeIf 标记；非空用 occupied.containsKey 并复用 manifest.seats() 引用，不覆盖已有乘客/标记，玩家名解析不变；
+- `train/ArrivalPipeline.java`：提取 `PAYOUT_WINDOW_TICKS=72_000L` 常量、复用 alighted/stayed 局部值、补注册路线注释；结算顺序/规则/事件不变；
+- 子代理自报 21 个助手工作轮次，满足 ≥15 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `0b4b7bb`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
