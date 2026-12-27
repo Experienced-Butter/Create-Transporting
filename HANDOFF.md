@@ -379,3 +379,9 @@
 - egistry/ModCreativeTabs.java：passengerSeats()/licensePlates()/receivingBoxes() 的 EnumMap 展示由 entrySet().forEach((color,item)->...) 改为 values().forEach(item->...)；同 EnumMap 枚举顺序/数量/物品/标签顺序/图标/金币/示例乘客/隐藏标记全部不变，仅跳过未使用的颜色键遍历；未改注册 ID/顺序、DeferredHolder、Supplier、初始化时机、属性、组件、菜单、数据或网络；
 - 其余 7 个 registry 文件（ModBlocks/ModItems/ModBlockEntities/ModMenus/ModDataComponents/ModMountedStorageTypes/ModScheduleInstructions）逐类审阅后保持不改（声明式注册代码，无安全等价高收益改动）；
 - 子代理自报约 17 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 ec90c6d；工作区干净。
+
+### 2.46 Mixin 模块（stra-perf-mixin，审阅后不改，无代码提交）
+
+- 逐一通读 mixin 包全部 9 类并交叉核对：9 个 @Mixin、11 个 @Inject（6 HEAD、4 RETURN、1 TAIL，8 个 cancellable；无 @Redirect/@ModifyReturnValue/显式 priority/remap）；
+- 4 个 extractItem 的空值/空栈守卫及 unseal(result, !simulate) 各自保护不同入口；unmount 每次写槽后重新取 getSlots，不能证明固定槽数；3 个掉落路径均先重入原方法再 cancel；站点邮件 HEAD/TAIL 分别委托；车厢交互路径重复方块读取无显著收益证据，SeatKey/位置快照/getStorage/held.isEmpty 跨调用不能证明省去/延后等价；保留菜单编码/栈拷贝/补货/标脏顺序；
+- 结论：0 文件改动、0 补丁，全部签名/调用顺序/首尾注入/返回/取消/NBT/组件/API 原样；子代理自报 17 轮，满足 ≥15 轮；工作区基于上一提交保持干净，未合并 main、未 push。
