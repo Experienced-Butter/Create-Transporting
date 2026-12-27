@@ -29,6 +29,26 @@ public final class VillageMailboxService {
     private VillageMailboxService() {
     }
 
+    private static final Map<String, java.util.Set<String>> KEPT_REPORTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String packageLogKey(ItemStack stack) {
+        if (FreightPackageItem.isPackage(stack)) return "f:" + FreightPackageItem.packageId(stack);
+        if (stack.getItem() instanceof PackageItem) {
+            var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+            if (data != null) {
+                String id = data.copyTag().getString("cv_outbound_id");
+                if (!id.isBlank()) return "c:" + id;
+            }
+            return "c:" + PackageItem.getAddress(stack) + ":" + PackageItem.getOrderId(stack)
+                    + ":" + PackageItem.getIndex(stack) + ":" + stack.getCount();
+        }
+        return "x:" + BuiltInRegistries.ITEM.getKey(stack.getItem()) + ":" + stack.getCount();
+    }
+
+    private static boolean firstKeptReport(java.util.Set<String> reported, String key) {
+        return reported.add(key);
+    }
+
     public static void beforeMailTransfer(GlobalStation station) {
         try {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
@@ -82,6 +102,9 @@ public final class VillageMailboxService {
                 if (port == null || port.offlineBuffer == null) continue;
                 if (!wd.isMailboxPort(entry.getKey(), port.address)) continue;
                 ItemStackHandler buffer = port.offlineBuffer;
+                java.util.Set<String> reported = KEPT_REPORTED.computeIfAbsent(port.address,
+                        k -> new java.util.HashSet<>());
+                java.util.Set<String> keptNow = new java.util.HashSet<>();
                 for (int i = 0; i < buffer.getSlots(); i++) {
                     ItemStack stack = buffer.getStackInSlot(i);
                     if (stack.isEmpty()) continue;
@@ -100,9 +123,13 @@ public final class VillageMailboxService {
                                     "[freight] mailbox {} received package {} for order {}: settled completed={}",
                                     port.address, packageId, orderId, result.completed());
                         } else {
-                            CreateVillageTransit.LOGGER.info(
-                                    "[freight] mailbox {} kept package {} for order {}: not settled reason={}",
-                                    port.address, packageId, orderId, result.reason());
+                            String key = "f:" + packageId;
+                            keptNow.add(key);
+                            if (firstKeptReport(reported, key)) {
+                                CreateVillageTransit.LOGGER.info(
+                                        "[freight] mailbox {} kept package {} for order {}: not settled reason={}",
+                                        port.address, packageId, orderId, result.reason());
+                            }
                         }
                     } else if (stack.getItem() instanceof PackageItem && PackageItem.matchAddress(stack, port.address)) {
                         Map<String, Integer> contents = new LinkedHashMap<>();
@@ -121,9 +148,13 @@ public final class VillageMailboxService {
                                         || contents.getOrDefault(line.itemId(), 0) >= line.remaining()))
                                 .findFirst().orElse(null);
                         if (order == null) {
-                            CreateVillageTransit.LOGGER.info(
-                                    "[freight] mailbox {} kept Create package for {}: no matching accepted order",
-                                    port.address, PackageItem.getAddress(stack));
+                            String key = packageLogKey(stack);
+                            keptNow.add(key);
+                            if (firstKeptReport(reported, key)) {
+                                CreateVillageTransit.LOGGER.info(
+                                        "[freight] mailbox {} kept Create package for {}: no matching accepted order",
+                                        port.address, PackageItem.getAddress(stack));
+                            }
                             continue;
                         }
                         long now = System.currentTimeMillis();
@@ -139,12 +170,17 @@ public final class VillageMailboxService {
                                     "[freight] mailbox {} received Create package for order {}: settled completed={}",
                                     port.address, order.id(), result.completed());
                         } else {
-                            CreateVillageTransit.LOGGER.info(
-                                    "[freight] mailbox {} kept Create package for order {}: not settled reason={}",
-                                    port.address, order.id(), result.reason());
+                            String key = packageLogKey(stack);
+                            keptNow.add(key);
+                            if (firstKeptReport(reported, key)) {
+                                CreateVillageTransit.LOGGER.info(
+                                        "[freight] mailbox {} kept Create package for order {}: not settled reason={}",
+                                        port.address, order.id(), result.reason());
+                            }
                         }
                     }
                 }
+                reported.retainAll(keptNow);
             }
             wd.markDirty();
         } catch (RuntimeException e) {
