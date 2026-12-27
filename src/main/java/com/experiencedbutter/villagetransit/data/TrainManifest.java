@@ -33,9 +33,9 @@ public final class TrainManifest {
 
     private final Map<SeatKey, ItemStack> seats = new LinkedHashMap<>();
     /** Seat layout captured when the carriages were loaded; unchanged until the train is dismantled. */
-    private final java.util.List<SeatKey> layout = new java.util.ArrayList<>();
+    private final java.util.ArrayList<SeatKey> layout = new java.util.ArrayList<>();
     /** Food shelf positions captured from the loaded carriages (same key shape as seats). */
-    private final java.util.List<SeatKey> shelfLayout = new java.util.ArrayList<>();
+    private final java.util.ArrayList<SeatKey> shelfLayout = new java.util.ArrayList<>();
     /** Food portions currently resting on shelf positions (manifest-backed; synced with block entities). */
     private final Map<SeatKey, ItemStack> shelves = new LinkedHashMap<>();
 
@@ -110,15 +110,7 @@ public final class TrainManifest {
             list.add(entry);
         });
         tag.put("Seats", list);
-        ListTag layoutTag = new ListTag();
-        layout.forEach(key -> {
-            CompoundTag entry = new CompoundTag();
-            entry.putInt("Carriage", key.carriage());
-            entry.putInt("Kind", key.kind());
-            entry.putLong("Seat", key.local().asLong());
-            layoutTag.add(entry);
-        });
-        tag.put("Layout", layoutTag);
+        tag.put("Layout", SeatKeyList.save(layout));
         tag.put("ShelfLayout", SeatKeyList.save(shelfLayout));
         ListTag shelfTag = new ListTag();
         shelves.forEach((key, stack) -> {
@@ -208,12 +200,9 @@ public final class TrainManifest {
             manifest.seats.put(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
                     entry.getInt("Kind")), stack);
         }
-        ListTag layoutTag = tag.getList("Layout", Tag.TAG_COMPOUND);
-        for (int i = 0; i < layoutTag.size(); i++) {
-            CompoundTag entry = layoutTag.getCompound(i);
-            manifest.layout.add(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat"))));
-        }
-        manifest.shelfLayout.addAll(SeatKeyList.load(tag.getList("ShelfLayout", Tag.TAG_COMPOUND)));
+        // Layout historically loads as train seats even if Kind is present; ShelfLayout preserves Kind.
+        SeatKeyList.loadInto(tag.getList("Layout", Tag.TAG_COMPOUND), manifest.layout, false);
+        SeatKeyList.loadInto(tag.getList("ShelfLayout", Tag.TAG_COMPOUND), manifest.shelfLayout, true);
         ListTag shelfTag = tag.getList("Shelves", Tag.TAG_COMPOUND);
         for (int i = 0; i < shelfTag.size(); i++) {
             CompoundTag entry = shelfTag.getCompound(i);
@@ -284,13 +273,14 @@ public final class TrainManifest {
             return list;
         }
 
-        static java.util.List<SeatKey> load(ListTag list) {
-            java.util.List<SeatKey> keys = new java.util.ArrayList<>(list.size());
-            for (int i = 0; i < list.size(); i++) {
+        static void loadInto(ListTag list, java.util.ArrayList<SeatKey> keys, boolean readKind) {
+            int size = list.size();
+            keys.ensureCapacity(size);
+            for (int i = 0; i < size; i++) {
                 CompoundTag entry = list.getCompound(i);
-                keys.add(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")), entry.getInt("Kind")));
+                keys.add(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")),
+                        readKind ? entry.getInt("Kind") : SeatKey.KIND_TRAIN));
             }
-            return keys;
         }
     }
 }

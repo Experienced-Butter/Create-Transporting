@@ -43,9 +43,23 @@ public final class VillageTransitData extends SavedData {
     private final Map<UUID, Long> wallets = new LinkedHashMap<>();
     /** Structures whose boarding/alighting is paused (passenger-mode tool); persisted so a restart keeps it. */
     private final java.util.Set<UUID> pausedStructures = new java.util.LinkedHashSet<>();
-    /** Key: "dim|posA|posB" with the two village positions sorted, unordered pair. */
-    private final Map<String, double[]> routeFatigue = new LinkedHashMap<>();
-    private final Map<String, Long> routeFatigueTick = new LinkedHashMap<>();
+    /** Key: sorted pair of dimension@position strings. Fatigue and tick share one lookup. */
+    private final Map<String, RouteState> routeFatigue = new LinkedHashMap<>();
+
+    private static final class RouteState {
+        private double fatigue;
+        private long tick;
+
+        private RouteState(double fatigue, long tick) {
+            this.fatigue = fatigue;
+            this.tick = tick;
+        }
+
+        private double decayed(long now, VTConfig.Snapshot cfg) {
+            // Only pruning clamps negative elapsed time; settlement uses the signed delta.
+            return fatigue * Math.pow(0.5, (now - tick) / (cfg.routeFatigueHalfLifeSeconds * 20.0));
+        }
+    }
 
     public static VillageTransitData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
@@ -182,14 +196,11 @@ public final class VillageTransitData extends SavedData {
         if (!cfg.routeFatigueEnabled || a.equals(b)) {
             return 1.0;
         }
-        String key = routeKey(a, b);
-        double[] state = routeFatigue.get(key);
+        RouteState state = routeFatigue.get(routeKey(a, b));
         if (state == null) {
             return 1.0;
         }
-        long last = routeFatigueTick.getOrDefault(key, now);
-        double fatigue = state[0] * Math.pow(0.5, (now - last) / (cfg.routeFatigueHalfLifeSeconds * 20.0));
-        return com.experiencedbutter.villagetransit.economy.Rewards.routeFactor(fatigue, cfg);
+        return com.experiencedbutter.villagetransit.economy.Rewards.routeFactor(state.decayed(now, cfg), cfg);
     }
 
     public void registerRouteArrival(GlobalPos a, GlobalPos b, long now, VTConfig.Snapshot cfg) {
@@ -197,16 +208,13 @@ public final class VillageTransitData extends SavedData {
             return;
         }
         String key = routeKey(a, b);
-        double[] state = routeFatigue.get(key);
-        long last = routeFatigueTick.getOrDefault(key, now);
-        double fatigue = state == null ? 0.0
-                : state[0] * Math.pow(0.5, (now - last) / (cfg.routeFatigueHalfLifeSeconds * 20.0));
+        RouteState state = routeFatigue.get(key);
         if (state == null) {
-            routeFatigue.put(key, new double[] {fatigue + 1.0});
+            routeFatigue.put(key, new RouteState(1.0, now));
         } else {
-            state[0] = fatigue + 1.0;
+            state.fatigue = state.decayed(now, cfg) + 1.0;
+            state.tick = now;
         }
-        routeFatigueTick.put(key, now);
         setDirty();
     }
 
@@ -219,14 +227,12 @@ public final class VillageTransitData extends SavedData {
             return;
         }
         double halfLifeTicks = Math.max(1.0, cfg.routeFatigueHalfLifeSeconds * 20.0);
-        java.util.Iterator<Map.Entry<String, double[]>> it = routeFatigue.entrySet().iterator();
+        java.util.Iterator<RouteState> it = routeFatigue.values().iterator();
         while (it.hasNext()) {
-            Map.Entry<String, double[]> entry = it.next();
-            long last = routeFatigueTick.getOrDefault(entry.getKey(), now);
-            double decayed = entry.getValue()[0] * Math.pow(0.5, Math.max(0L, now - last) / halfLifeTicks);
+            RouteState state = it.next();
+            double decayed = state.fatigue * Math.pow(0.5, Math.max(0L, now - state.tick) / halfLifeTicks);
             if (decayed < 0.01) {
                 it.remove();
-                routeFatigueTick.remove(entry.getKey());
             }
         }
     }
@@ -286,8 +292,8 @@ public final class VillageTransitData extends SavedData {
         routeFatigue.forEach((key, state) -> {
             CompoundTag entry = new CompoundTag();
             entry.putString("Pair", key);
-            entry.putDouble("Fatigue", state[0]);
-            entry.putLong("Tick", routeFatigueTick.getOrDefault(key, 0L));
+            entry.putDouble("Fatigue", state.fatigue);
+            entry.putLong("Tick", state.tick);
             fatigueList.add(entry);
         });
         tag.put("RouteFatigue", fatigueList);
@@ -358,8 +364,7 @@ public final class VillageTransitData extends SavedData {
         ListTag fatigueList = tag.getList("RouteFatigue", Tag.TAG_COMPOUND);
         for (int i = 0; i < fatigueList.size(); i++) {
             CompoundTag entry = fatigueList.getCompound(i);
-            data.routeFatigue.put(entry.getString("Pair"), new double[] {entry.getDouble("Fatigue")});
-            data.routeFatigueTick.put(entry.getString("Pair"), entry.getLong("Tick"));
+            data.routeFatigue.put(entry.getString("Pair"), new RouteState(entry.getDouble("Fatigue"), entry.getLong("Tick")));
         }
 
         ListTag pausedList = tag.getList("PausedStructures", Tag.TAG_COMPOUND);
