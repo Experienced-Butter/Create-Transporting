@@ -397,3 +397,14 @@
 - 完整逐文件读取 16 个客户端支撑类（ClientConfigScreen/ClientInit/ClientSetup/SelectionMode/ClientStationCache/ClientLampCache/ClientShelfSync/PonderRegistration/JeiIntegration/GuiDemo/4 个 ClientHooks/OrganizationClientEvents/VTClientConfig）；保留 JEI 实时窗口尺寸与 Target 回调、Ponder 暂停、GuiDemo 8 阶段、缓存键与 clear/并发策略、货架同步、注册顺序、配置未载入回退；
 - 子代理提出的 OrganizationClientEvents 静态 Component.literal("组织") 缓存先由主代理应用（8021cd5），但其最终复核指出 Component.literal 实为 MutableComponent，若其他模组原地修改按钮文本，共享可能跨界面打开传播；且收益仅打开背包时一次、非逐帧；按不确定等价不改原则已 git revert（c2a2bbe），16 文件均保持基线；
 - 子代理自报 22 轮；回滚后主代理离线构建通过（9s，44 套件 / 357 测试全部通过），工作区干净。
+
+### 2.49 最终大规模验收（全部通过，等待用户决定合并 main）
+
+- 分支 stra-perf；工作区干净；未合并 main、未 git push；
+- 离线全量清理构建 + debug addon：gradlew.bat clean build debugAddonJar --offline --no-watch-fs --console=plain → BUILD SUCCESSFUL（16s，12 tasks），产物 uild/libs/create_village_transit-0.4.0.jar（1,232,606 bytes，SHA-256 2EB18C7EF60F2EF352556CCC482DD3024DC4CA019D72AFF4CBB72D3BC8DF078F）、uild/debug-addon/create_village_transit_debug-0.1.2.jar（38,735 bytes，SHA-256 D12B5C95451A5EEB3F444E80C87514FDD25BCA24DDB99EE8EB4F9628FD566EE9）；
+- 全部单元测试强制重跑（非缓存）：gradlew.bat test --offline --no-watch-fs --console=plain --rerun-tasks → BUILD SUCCESSFUL（22s），**44 套件 / 357 测试，0 failures**；
+- 专用服务端实机冒烟：gradlew.bat runServer --offline --no-watch-fs --console=plain 启动成功（日志 Done (1.521s)!），RCON 执行 list、	ime query gametime、save-all flush 全部正常返回；
+- 客户端实机冒烟：gradlew.bat runClientQuick --offline --no-watch-fs --console=plain 自动连接 127.0.0.1:25565，服务端日志确认 Dev joined the game，客户端完成资源/JEI 加载并进入多人游戏；窗口经 CloseMainWindow 优雅关闭（客户端日志 Stopping!、服务端 Dev left the game）；
+- 服务端 RCON save-all flush + stop 优雅停止，两个 Gradle job 均 exit code 0；
+o-minecraft-window 无残留进程；模组相关 ERROR/Exception（服务端/客户端 grep illagetransit|create_village_transit）为 0；日志中仅见第三方/环境类既有告警（carryon/kaleidoscope tag 引用、HTTP 连接超时、Flywheel task NPE、JEI/酒馆配方类别警告），未导致崩溃/无法加入；
+- 全模组按 HANDOFF 2.1–2.48 完成分模块审阅/优化（含数个按“不确定等价就不改”原则回滚的改动）；后续是否合并 main 由用户决定。
