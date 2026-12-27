@@ -80,7 +80,8 @@ public final class StationRecord {
         tag.putLong("PayoutStart", payoutWindowStartTick);
         tag.putLong("PayoutSum", payoutWindowSum);
         ListTag list = new ListTag();
-        for (ItemStack stack : passengers) {
+        for (int i = 0; i < passengers.size(); i++) {
+            ItemStack stack = passengers.get(i);
             if (stack.isEmpty()) {
                 continue;
             }
@@ -111,7 +112,8 @@ public final class StationRecord {
         record.payoutWindowStartTick = tag.getLong("PayoutStart");
         record.payoutWindowSum = tag.getLong("PayoutSum");
         ListTag list = tag.getList("Passengers", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) {
+        int passengerCount = list.size();
+        for (int i = 0; i < passengerCount; i++) {
             ItemStack stack = ItemStack.parseOptional(registries, list.getCompound(i));
             if (!stack.isEmpty()) {
                 record.passengers.add(stack);
