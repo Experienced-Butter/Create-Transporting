@@ -273,6 +273,13 @@
 - `network/MarketStationDataPayload.java`：`ordersText()` 新增独立 bounded LRU(8) 解压缓存（GZ 完整字符串为 key、仅缓存成功结果、异常仍空串不缓存；plain/null 分支不变）；`withCompressedOrders` 超长截断由 split+StringBuilder 改为 `lineEnds` 行尾索引 + `substring`（trailing-empty/换行语义等价）；28k/32k/GZ 前缀/缓存/字段不变；
 - 子代理自报 18 轮真实助手回复；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `a4aa279`；工作区干净。
 
+### 2.35 牌照/铭牌归属与回退模块（`astra-perf-license`，已审核提交 `7c35345`）
+
+- `license/LicensePlateOwnership.java`：新增 `ownedPlateAt`/`ownedPlate` 纯谓词 helper；`hasValidPlate`/`isOwner` 不再创建 LicensePlateOwner/坐标快照；nearestPlate 只在最终胜者构造不可变 BlockPos 与 Owner 记录（扫描中保存 uuid/name/bestX/Y/Z，等距比较 `comparePositions(cursor,bestX,bestY,bestZ)` 与原字典序一致），扫描范围/顺序/优先级不变；
+- `license/SableNameplateFallback.java`：containing 未命中才调用 structureAt（保留顺序/异常）；在线玩家 UUID 复用；钱包查找 miss 再用档案缓存，减少 Optional.map 中间层；降级/回退顺序不变；
+- `license/LicensePlateBlockEntity.java`：NBT 键提为 TAG_OWNER/TAG_OWNER_NAME 常量，同步更新时只读一次 blockstate；NBT 键/同步标志 3/公开 API 不变；
+- 子代理自报 16 轮真实助手回复；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `7c35345`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
