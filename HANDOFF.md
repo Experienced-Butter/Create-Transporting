@@ -158,6 +158,13 @@
 - `TradeStationMenu.java`：钱包存档仅在按钮触发转换且通电时获取；`stillValid` 用方块中心坐标直接计算距离（等价 `Vec3.atCenterOf`）；非币 Shift 点击提前返回不复制栈；移除无调用私有 helper；槽位/同步值/按钮编号/NBT/公开签名不变；
 - 子代理自报约 26 个助手回合，满足 ≥15 轮；主代理审核并离线构建通过（30s，44 套件 / 357 测试全部通过），提交 `62eb77b`；工作区干净。
 
+### 2.19 货币/奖励与客运数学模块（`astra-perf-economymath`，已审核提交 `2a5ce3e`）
+
+- `economy/TravellerMath.java`：新增 `PURPOSE_COUNT=3` / `ROLL_MAX=0.999999`；`sum<=0` 复用已有 `probabilities` 数组并写回 `{1,0,0}`；`pickPurpose`/`pickPatience` 统一 `clampRoll` helper；`meanPatience` 每轮缓存 `Math.max(0, weights[i])`；运算顺序/边界/空数组路径不变；
+- `economy/Rewards.java`：`payout` 改为单 `switch` 三分支直接取对应 `base*`/`cap*` 字段调用 `RewardMath.payout`，保留 `baseFor`/`capFor` 与参数/异常顺序；
+- `economy/Coins.java`、`economy/RewardMath.java` 经测试断言/边界复核未改（DeferredItem 生命周期、largest 越界；NaN/零 k/负 cap/浮点舍入风险）；
+- 子代理自报 15 轮（含汇总第 16 轮），满足 ≥15 轮；主代理审核并离线构建通过（16s，44 套件 / 357 测试全部通过），提交 `2a5ce3e`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
