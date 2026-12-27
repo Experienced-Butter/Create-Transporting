@@ -12,12 +12,16 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Renders Create's own postbox flag model at the same position/orientation as Create's
  * PostboxRenderer, raising it while the receiving box holds outbound packages.
  */
 public class ReceivingBoxFlagRenderer implements BlockEntityRenderer<ReceivingBoxBlockEntity> {
+
+    private final BlockState[] whitePostboxStates = new BlockState[Direction.values().length];
 
     public ReceivingBoxFlagRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -26,9 +30,14 @@ public class ReceivingBoxFlagRenderer implements BlockEntityRenderer<ReceivingBo
     public void render(ReceivingBoxBlockEntity be, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int light, int overlay) {
         var facing = be.getBlockState().getValue(ReceivingBoxBlock.FACING);
-        var createState = AllBlocks.PACKAGE_POSTBOXES.get(net.minecraft.world.item.DyeColor.WHITE).get().defaultBlockState()
-                .setValue(PostboxBlock.FACING, facing)
-                .setValue(PostboxBlock.OPEN, false);
+        int facingIndex = facing.ordinal();
+        BlockState createState = whitePostboxStates[facingIndex];
+        if (createState == null) {
+            createState = AllBlocks.PACKAGE_POSTBOXES.get(net.minecraft.world.item.DyeColor.WHITE).get().defaultBlockState()
+                    .setValue(PostboxBlock.FACING, facing)
+                    .setValue(PostboxBlock.OPEN, false);
+            whitePostboxStates[facingIndex] = createState;
+        }
         var flag = CachedBuffers.partial(AllPartialModels.POSTBOX_FLAG, createState);
         flag.light(light).overlay(overlay);
         flag.rotateCentered((float) Math.toRadians(180.0 - facing.toYRot()), Axis.YP);

@@ -38,15 +38,16 @@ public class FoodShelfRenderer implements BlockEntityRenderer<FoodShelfBlockEnti
         // Only genuine 3D models may use Create's upright rendering; 2D sprites always lie flat.
         boolean upright = isGui3d && com.simibubi.create.content.kinetics.belt.BeltHelper.isItemUpright(stack);
         int count = Mth.log2(stack.getCount()) / 2;
-        Vec3 center = Vec3.atCenterOf(shelf.getBlockPos());
+        // Keep the exact block-center coordinates without allocating a center/difference Vec3 pair per frame.
+        double centerX = shelf.getBlockPos().getX() + 0.5D;
+        double centerZ = shelf.getBlockPos().getZ() + 0.5D;
 
         pose.pushPose();
         pose.translate(0.5D, 0.9375D, 0.5D);
         pose.mulPose(Axis.YP.rotationDegrees(0.0F));
         if (upright) {
             Vec3 cameraPos = minecraft.gameRenderer.getMainCamera().getPosition();
-            Vec3 diff = center.subtract(cameraPos);
-            float facing = (float) (Mth.atan2(diff.x, diff.z) + Math.PI);
+            float facing = (float) (Mth.atan2(centerX - cameraPos.x, centerZ - cameraPos.z) + Math.PI);
             pose.mulPose(Axis.YP.rotation(facing));
             pose.translate(0.0D, 0.09375D, -0.0625D);
         }
