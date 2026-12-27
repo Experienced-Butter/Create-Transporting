@@ -1,11 +1,13 @@
 package com.experiencedbutter.villagetransit.client;
 
 import com.experiencedbutter.villagetransit.food.FoodDispenserMenu;
+import com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity;
 import com.simibubi.create.foundation.gui.AllGuiTextures;
 import com.simibubi.create.foundation.gui.AllIcons;
 import com.simibubi.create.foundation.gui.widget.IconButton;
 import com.simibubi.create.foundation.gui.menu.AbstractSimiContainerScreen;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -14,9 +16,39 @@ public class FoodDispenserScreen extends AbstractSimiContainerScreen<FoodDispens
 
     private static final int HEADER_TEXT_COLOR = 4013128;
     private final AllGuiTextures background = AllGuiTextures.FROGPORT_BG;
+    private int cachedTargetType = Integer.MIN_VALUE;
+    private int cachedTargetX;
+    private int cachedTargetY;
+    private int cachedTargetZ;
+    private Component cachedTargetLabel;
 
     public FoodDispenserScreen(FoodDispenserMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+    }
+
+    private Component targetLabel() {
+        int targetType = menu.targetType();
+        BlockPos target = menu.targetPos();
+        int x = target.getX();
+        int y = target.getY();
+        int z = target.getZ();
+        if (cachedTargetLabel == null
+                || cachedTargetType != targetType
+                || cachedTargetX != x || cachedTargetY != y || cachedTargetZ != z) {
+            cachedTargetType = targetType;
+            cachedTargetX = x;
+            cachedTargetY = y;
+            cachedTargetZ = z;
+            cachedTargetLabel = switch (targetType) {
+                case FoodDispenserBlockEntity.TARGET_STATION -> Component.translatable(
+                        "gui.create_village_transit.dispenser_target_station", x, y, z);
+                case FoodDispenserBlockEntity.TARGET_CONNECTOR -> Component.translatable(
+                        "gui.create_village_transit.dispenser_target_connector", x, y, z);
+                default -> Component.translatable(
+                        "gui.create_village_transit.dispenser_target_none");
+            };
+        }
+        return cachedTargetLabel;
     }
 
     @Override
@@ -38,7 +70,7 @@ public class FoodDispenserScreen extends AbstractSimiContainerScreen<FoodDispens
         AllGuiTextures.POSTBOX_HEADER.render(graphics, left, top - AllGuiTextures.POSTBOX_HEADER.getHeight());
         background.render(graphics, left, top);
         // Read-only address field showing the bound target type and coordinates.
-        String target = menu.targetLabel();
+        Component target = targetLabel();
         graphics.drawString(font, target, left + (background.getWidth() - font.width(target)) / 2, top - 11,
                 HEADER_TEXT_COLOR, false);
         int invLeft = leftPos + 30;

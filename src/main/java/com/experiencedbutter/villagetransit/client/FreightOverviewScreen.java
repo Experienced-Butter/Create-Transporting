@@ -14,6 +14,8 @@ import java.util.List;
 public class FreightOverviewScreen extends Screen {
 
     private final List<String> lines;
+    private final Component closeHint = Component.translatable(
+            "gui.create_village_transit.freight_overview.close_hint");
     private EditBox aBox;
     private EditBox bBox;
 
@@ -80,8 +82,7 @@ public class FreightOverviewScreen extends Screen {
                 break;
             }
         }
-        graphics.drawCenteredString(this.font, Component.translatable("gui.create_village_transit.freight_overview.close_hint"),
-                this.width / 2, this.height - 14, 0xFF9A9A9A);
+        graphics.drawCenteredString(this.font, closeHint, this.width / 2, this.height - 14, 0xFF9A9A9A);
     }
 
     @Override

@@ -18,6 +18,13 @@ public class SeatInspectScreen extends AbstractContainerScreen<SeatInspectMenu> 
     private static final int HEADER = 0xFF3A3A3A;
     private static final int TEXT = 0xFFE8E8E8;
     private static final int SUBTLE = 0xFF9A9A9A;
+    private static final Component EMPTY_TEXT = Component.translatable("gui.create_village_transit.seat.empty");
+    private static final Component HINT_TEXT = Component.translatable("gui.create_village_transit.seat.hint");
+    private final ItemStack traveller;
+    private final PassengerData data;
+    private final Component purposeText;
+    private final Component patienceText;
+    private final Component originText;
 
     public SeatInspectScreen(SeatInspectMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -26,6 +33,21 @@ public class SeatInspectScreen extends AbstractContainerScreen<SeatInspectMenu> 
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelY = 1000;
+        this.traveller = menu.traveller();
+        this.data = traveller.get(ModDataComponents.PASSENGER.get());
+        if (data == null) {
+            this.purposeText = null;
+            this.patienceText = null;
+            this.originText = null;
+        } else {
+            this.purposeText = Component.translatable(data.purpose().getDescriptionId())
+                    .withStyle(data.isUltra() ? ChatFormatting.AQUA : ChatFormatting.GOLD);
+            this.patienceText = Component.translatable(
+                    "item.create_village_transit.passenger.patience", data.patience());
+            String origin = com.experiencedbutter.villagetransit.passenger.Travellers.originText(data);
+            this.originText = origin.isEmpty() ? null : Component.translatable(
+                    "item.create_village_transit.passenger.origin", origin);
+        }
     }
 
     @Override
@@ -48,26 +70,19 @@ public class SeatInspectScreen extends AbstractContainerScreen<SeatInspectMenu> 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TEXT, false);
-        ItemStack traveller = menu.traveller();
-        PassengerData data = traveller.get(ModDataComponents.PASSENGER.get());
         graphics.renderItem(traveller, 24, 34);
         if (data == null) {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.seat.empty"),
-                    60, 36, SUBTLE, false);
+            graphics.drawString(this.font, EMPTY_TEXT, 60, 36, SUBTLE, false);
             return;
         }
         int y = 30;
-        graphics.drawString(this.font, Component.translatable(data.purpose().getDescriptionId())
-                .withStyle(data.isUltra() ? ChatFormatting.AQUA : ChatFormatting.GOLD), 60, y, TEXT, false);
+        graphics.drawString(this.font, purposeText, 60, y, TEXT, false);
         y += 12;
-        graphics.drawString(this.font, Component.translatable("item.create_village_transit.passenger.patience",
-                data.patience()), 60, y, SUBTLE, false);
+        graphics.drawString(this.font, patienceText, 60, y, SUBTLE, false);
         y += 12;
-        if (!com.experiencedbutter.villagetransit.passenger.Travellers.originText(data).isEmpty()) {
-            graphics.drawString(this.font, Component.translatable("item.create_village_transit.passenger.origin",
-                    com.experiencedbutter.villagetransit.passenger.Travellers.originText(data)), 60, y, SUBTLE, false);
+        if (originText != null) {
+            graphics.drawString(this.font, originText, 60, y, SUBTLE, false);
         }
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.seat.hint"),
-                8, 74, SUBTLE, false);
+        graphics.drawString(this.font, HINT_TEXT, 8, 74, SUBTLE, false);
     }
 }
