@@ -620,16 +620,19 @@ public final class ReceivingBox {
         if (status != BoxStatus.ACTIVE) {
             return List.of();
         }
-        List<StoredPackage> output = new ArrayList<>();
+        List<StoredPackage> output = null;
         Iterator<Map.Entry<String, StoredPackage>> it = storage.entrySet().iterator();
         while (it.hasNext()) {
             StoredPackage pkg = it.next().getValue();
             if (pkg.matched()) {
+                if (output == null) {
+                    output = new ArrayList<>();
+                }
                 output.add(pkg);
                 it.remove();
             }
         }
-        return List.copyOf(output);
+        return output == null ? List.of() : List.copyOf(output);
     }
 
     /** Alias of {@link #autoOutputMatched()}: takes only address-matched packages while ACTIVE. */
@@ -639,16 +642,19 @@ public final class ReceivingBox {
 
     /** Removes and returns mismatched packages (player/vehicle takes misrouted mail away). */
     public List<StoredPackage> extractMismatched() {
-        List<StoredPackage> output = new ArrayList<>();
+        List<StoredPackage> output = null;
         Iterator<Map.Entry<String, StoredPackage>> it = storage.entrySet().iterator();
         while (it.hasNext()) {
             StoredPackage pkg = it.next().getValue();
             if (!pkg.matched()) {
+                if (output == null) {
+                    output = new ArrayList<>();
+                }
                 output.add(pkg);
                 it.remove();
             }
         }
-        return List.copyOf(output);
+        return output == null ? List.of() : List.copyOf(output);
     }
 
     /**

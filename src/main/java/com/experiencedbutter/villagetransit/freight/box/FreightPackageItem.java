@@ -66,8 +66,12 @@ public class FreightPackageItem extends PackageItem {
     public static boolean virtual(ItemStack stack) { return tag(stack).getBoolean(VIRTUAL); }
 
     public static Map<String, Integer> contents(ItemStack stack) {
+        return contents(tag(stack));
+    }
+
+    private static Map<String, Integer> contents(CompoundTag tag) {
         Map<String, Integer> out = new LinkedHashMap<>();
-        CompoundTag items = tag(stack).getCompound(CONTENTS);
+        CompoundTag items = tag.getCompound(CONTENTS);
         for (String key : items.getAllKeys()) {
             out.put(key, items.getInt(key));
         }
@@ -110,11 +114,19 @@ public class FreightPackageItem extends PackageItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
-        if (!isPackage(stack)) {
+        if (!(stack.getItem() instanceof FreightPackageItem)) {
             return;
         }
-        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.order", orderId(stack)));
-        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.target", targetAddress(stack)));
-        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.contents", contents(stack).toString()));
+        CompoundTag freightTag = tag(stack);
+        String packageId = freightTag.getString(PACKAGE_ID);
+        if (packageId.isBlank()) {
+            return;
+        }
+        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.order",
+                freightTag.getString(ORDER_ID)));
+        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.target",
+                freightTag.getString(TARGET)));
+        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.contents",
+                contents(freightTag).toString()));
     }
 }
