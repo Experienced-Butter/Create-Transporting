@@ -1,13 +1,19 @@
 package com.experiencedbutter.villagetransit.client;
 
-import com.experiencedbutter.villagetransit.network.LampBindPayload;
+import com.experiencedbutter.villagetransit.aviation.AviationCompat;
 import com.experiencedbutter.villagetransit.network.LampDataPayload;
+import com.experiencedbutter.villagetransit.registry.ModBlocks;
 import com.experiencedbutter.villagetransit.village.PlatformLampMenu;
+import com.simibubi.create.AllBlocks;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Platform lamp: ONE station slot (village station OR trade station, same role/two forms) + one train station/connector slot. */
@@ -29,6 +35,23 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
     private static final int BUTTON_Y = 112;
     private static final int BUTTON_W = 160;
     private static final int BUTTON_H = 15;
+
+    private static final Component STATION_MODE = Component.translatable("gui.create_village_transit.lamp.station_mode");
+    private static final Component STATION_OR_CONNECTOR = Component.translatable("gui.create_village_transit.lamp.station_or_connector");
+    private static final Component STATION = Component.translatable("gui.create_village_transit.lamp.station");
+    private static final Component LOADING = Component.translatable("gui.create_village_transit.loading");
+    private static final Component MODE_TRADE = Component.translatable("gui.create_village_transit.lamp.mode_trade");
+    private static final Component MODE_VILLAGE = Component.translatable("gui.create_village_transit.lamp.mode_village");
+    private static final Component CLICK_TO_BIND = Component.translatable("gui.create_village_transit.lamp.click_to_bind");
+    private static final Component DOCKED = Component.translatable("gui.create_village_transit.lamp.docked");
+    private static final Component NOT_DOCKED = Component.translatable("gui.create_village_transit.lamp.not_docked");
+    private static final Component DISEMBARK = Component.translatable("gui.create_village_transit.lamp.disembark");
+    private static final ResourceLocation CONNECTOR_ID = ResourceLocation.fromNamespaceAndPath("simulated", "docking_connector");
+
+    private record LampDisplay(LampDataPayload source, ItemStack stationIcon, String stationCoords,
+                               ItemStack transportIcon, String transportCoords, Component status) {}
+
+    private LampDisplay display;
 
     public PlatformLampScreen(PlatformLampMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -52,8 +75,7 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
 
         LampDataPayload cacheData = ClientLampCache.get(menu.pos());
         if (cacheData != null && cacheData.hasConnector()) {
-            boolean hover = mouseX >= x + BUTTON_X && mouseX <= x + BUTTON_X + BUTTON_W
-                    && mouseY >= y + BUTTON_Y && mouseY <= y + BUTTON_Y + BUTTON_H;
+            boolean hover = overButton(mouseX - x, mouseY - y);
             int fill = hover ? 0xFF3F6B4F : 0xFF2F4F3F;
             graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + BUTTON_H, fill);
             graphics.fill(x + BUTTON_X, y + BUTTON_Y, x + BUTTON_X + BUTTON_W, y + BUTTON_Y + 1, BORDER);
@@ -75,57 +97,64 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
         LampDataPayload data = ClientLampCache.get(menu.pos());
 
         // Row 0: one station slot shared by Village Station and Trade Station (same role, two forms).
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.station_mode"),
-                40, ROW_Y + 2, TEXT, false);
-        boolean aviation = com.experiencedbutter.villagetransit.aviation.AviationCompat.available();
-        graphics.drawString(this.font, Component.translatable(aviation
-                        ? "gui.create_village_transit.lamp.station_or_connector"
-                        : "gui.create_village_transit.lamp.station"),
+        graphics.drawString(this.font, STATION_MODE, 40, ROW_Y + 2, TEXT, false);
+        graphics.drawString(this.font, AviationCompat.available() ? STATION_OR_CONNECTOR : STATION,
                 40, ROW_Y + ROW_H + 2, TEXT, false);
 
         if (data == null) {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"),
-                    8, 96, SUBTLE, false);
+            display = null;
+            graphics.drawString(this.font, LOADING, 8, 96, SUBTLE, false);
             return;
         }
-
-        if (data.hasTradeStation()) {
-            graphics.renderItem(new ItemStack(com.experiencedbutter.villagetransit.registry.ModBlocks.MARKET_STATION.get()),
-                    SLOT_X + 2, ROW_Y + 2);
-            graphics.drawString(this.font, coords(data.tradeStationPos()), 40, ROW_Y + 13, SUBTLE, false);
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.mode_trade"),
-                    40, ROW_Y + 23, GOOD, false);
-        } else if (data.hasVillage()) {
-            graphics.renderItem(new ItemStack(com.experiencedbutter.villagetransit.registry.ModBlocks.VILLAGE_STATION.get()),
-                    SLOT_X + 2, ROW_Y + 2);
-            graphics.drawString(this.font, coords(data.villagePos()), 40, ROW_Y + 13, SUBTLE, false);
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.mode_village"),
-                    40, ROW_Y + 23, GOOD, false);
-        } else {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.click_to_bind"),
-                    40, ROW_Y + 13, WARN, false);
+        if (display == null || display.source() != data) {
+            display = buildDisplay(data);
         }
 
-        if (data.hasConnector()) {
-            var connectorItem = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                    .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("simulated", "docking_connector"));
-            if (connectorItem != net.minecraft.world.item.Items.AIR) {
-                graphics.renderItem(new ItemStack(connectorItem), SLOT_X + 2, ROW_Y + ROW_H + 2);
+        if (data.hasTradeStation() || data.hasVillage()) {
+            graphics.renderItem(display.stationIcon(), SLOT_X + 2, ROW_Y + 2);
+            graphics.drawString(this.font, display.stationCoords(), 40, ROW_Y + 13, SUBTLE, false);
+            graphics.drawString(this.font, data.hasTradeStation() ? MODE_TRADE : MODE_VILLAGE,
+                    40, ROW_Y + 23, GOOD, false);
+        } else {
+            graphics.drawString(this.font, CLICK_TO_BIND, 40, ROW_Y + 13, WARN, false);
+        }
+
+        if (data.hasConnector() || data.hasStation()) {
+            if (!display.transportIcon().isEmpty()) {
+                graphics.renderItem(display.transportIcon(), SLOT_X + 2, ROW_Y + ROW_H + 2);
             }
-            graphics.drawString(this.font, coords(data.connectorPos()), 40, ROW_Y + ROW_H + 13, SUBTLE, false);
-            Component dock = data.docked()
-                    ? Component.translatable("gui.create_village_transit.lamp.docked")
-                    : Component.translatable("gui.create_village_transit.lamp.not_docked");
-            graphics.drawString(this.font, dock, 40, ROW_Y + ROW_H + 25, data.docked() ? GOOD : WARN, false);
-        } else if (data.hasStation()) {
-            graphics.renderItem(new ItemStack(com.simibubi.create.AllBlocks.TRACK_STATION.get().asItem()),
-                    SLOT_X + 2, ROW_Y + ROW_H + 2);
-            graphics.drawString(this.font, coords(data.stationPos()), 40, ROW_Y + ROW_H + 13, SUBTLE, false);
+            graphics.drawString(this.font, display.transportCoords(), 40, ROW_Y + ROW_H + 13, SUBTLE, false);
+            if (data.hasConnector()) {
+                graphics.drawString(this.font, data.docked() ? DOCKED : NOT_DOCKED,
+                        40, ROW_Y + ROW_H + 25, data.docked() ? GOOD : WARN, false);
+            }
         } else {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.click_to_bind"),
-                    40, ROW_Y + ROW_H + 13, WARN, false);
+            graphics.drawString(this.font, CLICK_TO_BIND, 40, ROW_Y + ROW_H + 13, WARN, false);
         }
 
+        graphics.drawString(this.font, display.status(), 8, 96, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
+        if (data.hasConnector()) {
+            graphics.drawString(this.font, DISEMBARK, BUTTON_X + (BUTTON_W - this.font.width(DISEMBARK)) / 2,
+                    BUTTON_Y + 3, TEXT, false);
+        }
+    }
+
+    private static LampDisplay buildDisplay(LampDataPayload data) {
+        ItemStack station = ItemStack.EMPTY;
+        if (data.hasTradeStation()) {
+            station = new ItemStack(ModBlocks.MARKET_STATION.get());
+        } else if (data.hasVillage()) {
+            station = new ItemStack(ModBlocks.VILLAGE_STATION.get());
+        }
+        ItemStack transport = ItemStack.EMPTY;
+        if (data.hasConnector()) {
+            var connectorItem = BuiltInRegistries.ITEM.get(CONNECTOR_ID);
+            if (connectorItem != Items.AIR) {
+                transport = new ItemStack(connectorItem);
+            }
+        } else if (data.hasStation()) {
+            transport = new ItemStack(AllBlocks.TRACK_STATION.get().asItem());
+        }
         Component status = switch (data.status()) {
             case LampDataPayload.STATUS_COMPLETE -> Component.translatable("gui.create_village_transit.lamp.ready");
             case LampDataPayload.STATUS_NO_VILLAGE -> Component.translatable("gui.create_village_transit.lamp.need_village");
@@ -134,16 +163,17 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             case LampDataPayload.STATUS_TRADE_STATION_MISSING -> Component.translatable("gui.create_village_transit.lamp.trade_station_missing");
             default -> Component.translatable("gui.create_village_transit.lamp.village_inactive");
         };
-        graphics.drawString(this.font, status, 8, 96, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
-        if (data.hasConnector()) {
-            Component label = Component.translatable("gui.create_village_transit.lamp.disembark");
-            graphics.drawString(this.font, label, BUTTON_X + (BUTTON_W - this.font.width(label)) / 2,
-                    BUTTON_Y + 3, TEXT, false);
-        }
+        return new LampDisplay(data, station, coords(data.hasTradeStation() ? data.tradeStationPos() : data.villagePos()),
+                transport, coords(data.hasConnector() ? data.connectorPos() : data.stationPos()), status);
     }
 
-    private String coords(net.minecraft.core.BlockPos pos) {
+    private static String coords(BlockPos pos) {
         return pos == null ? "-" : pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
+    }
+
+    private static boolean overButton(double localX, double localY) {
+        return localX >= BUTTON_X && localX <= BUTTON_X + BUTTON_W
+                && localY >= BUTTON_Y && localY <= BUTTON_Y + BUTTON_H;
     }
 
     @Override
@@ -151,9 +181,7 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
         double localX = mouseX - this.leftPos;
         double localY = mouseY - this.topPos;
         LampDataPayload cache = ClientLampCache.get(menu.pos());
-        if (button == 0 && cache != null && cache.hasConnector()
-                && localX >= BUTTON_X && localX <= BUTTON_X + BUTTON_W
-                && localY >= BUTTON_Y && localY <= BUTTON_Y + BUTTON_H) {
+        if (button == 0 && cache != null && cache.hasConnector() && overButton(localX, localY)) {
             PacketDistributor.sendToServer(new com.experiencedbutter.villagetransit.network.LampActionPayload(
                     menu.pos(), com.experiencedbutter.villagetransit.network.LampActionPayload.ACTION_UNLOAD_PASSENGERS));
             return true;

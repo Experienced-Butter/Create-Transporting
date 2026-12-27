@@ -4,9 +4,12 @@ import com.experiencedbutter.villagetransit.economy.Coins;
 import com.experiencedbutter.villagetransit.economy.TradeStationMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+
+import java.util.Locale;
 
 /** Trade station: coin slots, deposit/withdraw switch, output coin dropdown and the player inventory. */
 public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu> {
@@ -33,6 +36,18 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
     private static final int DROPDOWN_H = 14;
     private static final int OPTION_H = 13;
 
+    private static final Component WITHDRAW = Component.translatable("gui.create_village_transit.trade.mode.withdraw");
+    private static final Component DEPOSIT = Component.translatable("gui.create_village_transit.trade.mode.deposit");
+    private static final Component POWERED = Component.translatable("gui.create_village_transit.trade.powered");
+    private static final Component UNPOWERED = Component.translatable("gui.create_village_transit.trade.unpowered");
+
+    private record CoinDisplay(ItemStack icon, String name, Component output) {}
+
+    private final CoinDisplay[] coins = new CoinDisplay[Coins.ALL.size()];
+    private Language coinLanguage;
+    private long displayedBalance;
+    private Locale balanceLocale;
+    private Component balanceLabel;
     private boolean dropdownOpen;
 
     public TradeStationScreen(TradeStationMenu menu, Inventory inventory, Component title) {
@@ -88,31 +103,47 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
         graphics.fill(x, y, x + 16, y + 16, 0xFF1E1E1E);
     }
 
+    private Component balanceLabel(long balance) {
+        Locale locale = Locale.getDefault(Locale.Category.FORMAT);
+        if (balance != displayedBalance || !locale.equals(balanceLocale)) {
+            String amount = String.format(locale, "%d.%d", balance / 10, Math.abs(balance % 10));
+            balanceLabel = Component.translatable("gui.create_village_transit.trade.balance", amount);
+            displayedBalance = balance;
+            balanceLocale = locale;
+        }
+        return balanceLabel;
+    }
+
+    private CoinDisplay[] coinDisplays() {
+        // The dropdown draws plain strings, so rebuild those and the output arguments on language reload.
+        Language language = Language.getInstance();
+        if (language != coinLanguage) {
+            for (int i = 0; i < coins.length; i++) {
+                ItemStack stack = new ItemStack(Coins.ALL.get(i).get());
+                String name = Component.translatable(stack.getItem().getDescriptionId()).getString();
+                coins[i] = new CoinDisplay(stack, name, Component.translatable("gui.create_village_transit.trade.output", name));
+            }
+            coinLanguage = language;
+        }
+        return coins;
+    }
+
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TEXT, false);
 
         long balance = menu.balance();
-        String amount = String.format("%d.%d", balance / 10, Math.abs(balance % 10));
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.trade.balance", amount),
-                8, 20, balance < 0 ? BAD : GOLD, false);
+        graphics.drawString(this.font, balanceLabel(balance), 8, 20, balance < 0 ? BAD : GOLD, false);
 
-        Component mode = menu.withdrawMode()
-                ? Component.translatable("gui.create_village_transit.trade.mode.withdraw")
-                : Component.translatable("gui.create_village_transit.trade.mode.deposit");
+        Component mode = menu.withdrawMode() ? WITHDRAW : DEPOSIT;
         graphics.drawString(this.font, mode, BUTTON_X + 6, BUTTON_Y + 3, TEXT, false);
 
-        Component power = menu.powered()
-                ? Component.translatable("gui.create_village_transit.trade.powered")
-                : Component.translatable("gui.create_village_transit.trade.unpowered");
-        graphics.drawString(this.font, power, POWER_X, POWER_Y, menu.powered() ? GOOD : SUBTLE, false);
+        boolean powered = menu.powered();
+        graphics.drawString(this.font, powered ? POWERED : UNPOWERED, POWER_X, POWER_Y, powered ? GOOD : SUBTLE, false);
 
-        int coinIndex = menu.outputCoin();
-        ItemStack coinStack = new ItemStack(Coins.ALL.get(coinIndex).get());
-        renderCoinIcon(graphics, coinStack, DROPDOWN_X + 4.0F, DROPDOWN_Y + 1.0F);
-        String coinName = Component.translatable(coinStack.getItem().getDescriptionId()).getString();
-        Component label = Component.translatable("gui.create_village_transit.trade.output", coinName);
-        graphics.drawString(this.font, label, DROPDOWN_X + 22, DROPDOWN_Y + 3, TEXT, false);
+        CoinDisplay coin = coinDisplays()[menu.outputCoin()];
+        renderCoinIcon(graphics, coin.icon(), DROPDOWN_X + 4.0F, DROPDOWN_Y + 1.0F);
+        graphics.drawString(this.font, coin.output(), DROPDOWN_X + 22, DROPDOWN_Y + 3, TEXT, false);
         // small downward arrow on the right
         int ax = DROPDOWN_X + DROPDOWN_W - 12;
         int ay = DROPDOWN_Y + 5;
@@ -144,7 +175,8 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
         graphics.pose().translate(0.0F, 0.0F, 600.0F);
         int x = this.leftPos + DROPDOWN_X;
         int y = this.topPos + DROPDOWN_Y + DROPDOWN_H;
-        int count = Coins.ALL.size();
+        CoinDisplay[] options = coinDisplays();
+        int count = options.length;
         int height = count * OPTION_H + 2;
         graphics.fill(x, y, x + DROPDOWN_W, y + height, 0xFF1E1E1E);
         graphics.fill(x, y, x + DROPDOWN_W, y + 1, BORDER);
@@ -162,10 +194,9 @@ public class TradeStationScreen extends AbstractContainerScreen<TradeStationMenu
             } else if (index == selected) {
                 graphics.fill(x + 1, rowY, x + DROPDOWN_W - 1, rowY + OPTION_H, 0xFF2F3A2F);
             }
-            ItemStack stack = new ItemStack(Coins.ALL.get(index).get());
-            renderCoinIcon(graphics, stack, x + 5.0F, rowY + 0.5F);
-            String name = Component.translatable(stack.getItem().getDescriptionId()).getString();
-            graphics.drawString(this.font, name, x + 22, rowY + 2, index == selected ? GOLD : TEXT, false);
+            CoinDisplay coin = options[index];
+            renderCoinIcon(graphics, coin.icon(), x + 5.0F, rowY + 0.5F);
+            graphics.drawString(this.font, coin.name(), x + 22, rowY + 2, index == selected ? GOLD : TEXT, false);
         }
         graphics.pose().popPose();
     }
