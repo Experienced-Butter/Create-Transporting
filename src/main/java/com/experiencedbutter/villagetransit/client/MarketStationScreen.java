@@ -24,6 +24,8 @@ public class MarketStationScreen extends Screen {
     private static final int W = 320, H = 210;
     private static final int TAB_X = 6, TAB_W = 54, TAB_H = 22, TAB_Y = 26;
     private static final int LIST_X = 68, LIST_Y = 46, LIST_W = 242, ROW_H = 16, VISIBLE_ROWS = 7;
+    private static final String[] CONFIG_ACTION_LABELS = {"改名", "货物", "价格", "删"};
+    private static final int[] CONFIG_ACTION_WIDTHS = {30, 30, 30, 24};
     private static final String[] TAB_KEYS = {
             "gui.create_village_transit.market_station.tab_trade",
             "gui.create_village_transit.market_station.tab_market",
@@ -72,6 +74,8 @@ public class MarketStationScreen extends Screen {
     private String cachedAutoRowsSource = "";
     private String cachedAutoRowsFilter = "";
     private List<String[]> cachedAutoRows = List.of();
+    // Config item IDs are stable for a payload; reuse the ItemStack while rendering each frame.
+    private final java.util.Map<String, net.minecraft.world.item.ItemStack> cachedConfigStacks = new java.util.HashMap<>();
 
     public MarketStationScreen(MarketStationDataPayload data) {
         super(Component.translatable("block.create_village_transit.market_station"));
@@ -403,6 +407,7 @@ public class MarketStationScreen extends Screen {
         cachedAutoRowsSource = "";
         cachedAutoRowsFilter = "";
         cachedAutoRows = List.of();
+        cachedConfigStacks.clear();
     }
 
     private String currentBinding() {
@@ -702,7 +707,7 @@ public class MarketStationScreen extends Screen {
             int sx = left + LIST_X + 16, sy = y + 1;
             g.fill(sx, sy, sx + 18, sy + 18, 0xFF48505B);
             g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF14181E);
-            net.minecraft.world.item.ItemStack stack = stackFromId(p[2]);
+            net.minecraft.world.item.ItemStack stack = cachedConfigStack(p[2]);
             if (!stack.isEmpty()) {
                 g.renderItem(stack, sx + 1, sy + 1);
                 if (mouseX >= sx && mouseX < sx + 18 && mouseY >= sy && mouseY < sy + 18) {
@@ -712,14 +717,12 @@ public class MarketStationScreen extends Screen {
             g.drawString(font, p[1] + "  " + formatCoins(Long.parseLong(p[3])) + "铜",
                     left + LIST_X + 38, y + 6, 0xFFE8E8E8, false);
             int bx0 = left + LIST_X + 112;
-            String[] labels = {"改名", "货物", "价格", "删"};
-            int[] widths = {30, 30, 30, 24};
             int x = bx0;
             for (int k = 0; k < 4; k++) {
-                boolean hover = mouseX >= x && mouseX < x + widths[k] && mouseY >= y + 3 && mouseY < y + 17;
-                g.fill(x, y + 3, x + widths[k], y + 17, hover ? 0xFF4A5563 : 0xFF3E4754);
-                g.drawString(font, labels[k], x + 2, y + 6, 0xFFFFFFFF, false);
-                x += widths[k] + 1;
+                boolean hover = mouseX >= x && mouseX < x + CONFIG_ACTION_WIDTHS[k] && mouseY >= y + 3 && mouseY < y + 17;
+                g.fill(x, y + 3, x + CONFIG_ACTION_WIDTHS[k], y + 17, hover ? 0xFF4A5563 : 0xFF3E4754);
+                g.drawString(font, CONFIG_ACTION_LABELS[k], x + 2, y + 6, 0xFFFFFFFF, false);
+                x += CONFIG_ACTION_WIDTHS[k] + 1;
             }
         }
     }
@@ -732,6 +735,11 @@ public class MarketStationScreen extends Screen {
         var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
         return item == net.minecraft.world.item.Items.AIR ? net.minecraft.world.item.ItemStack.EMPTY
                 : new net.minecraft.world.item.ItemStack(item);
+    }
+
+    private net.minecraft.world.item.ItemStack cachedConfigStack(String id) {
+        if (id == null || id.isBlank()) return net.minecraft.world.item.ItemStack.EMPTY;
+        return cachedConfigStacks.computeIfAbsent(id, MarketStationScreen::stackFromId);
     }
 
     @Override
