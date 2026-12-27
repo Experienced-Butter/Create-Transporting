@@ -3,11 +3,11 @@ package com.experiencedbutter.villagetransit.passenger;
 import com.experiencedbutter.villagetransit.data.TrainManifest;
 import com.experiencedbutter.villagetransit.data.VillageTransitData;
 import com.experiencedbutter.villagetransit.train.SeatNpcs;
-import com.google.common.collect.Lists;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -16,9 +16,13 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
+import java.util.UUID;
+
 /** Right-clicking a decorative traveller tells the player who is travelling there. */
 @EventBusSubscriber(modid = "create_village_transit")
 public final class TravellerInfo {
+
+    private static final String TRAIN_SEAT_TAG = "create_village_transit_seat_v2";
 
     private TravellerInfo() {
     }
@@ -37,26 +41,35 @@ public final class TravellerInfo {
     public static PassengerData ofNpc(Entity npc, VillageTransitData data) {
         CompoundTag tag = npc.getPersistentData();
         // Sub-level seats are plain blocks: the villager carries the structure id and plot position.
-        String structure = tag.getString("create_village_transit_structure");
+        String structure = tag.getString(SeatNpcs.NPC_STRUCTURE);
         if (!structure.isBlank()) {
             try {
-                var id = java.util.UUID.fromString(structure);
-                var local = net.minecraft.core.BlockPos.of(tag.getLong("create_village_transit_local"));
+                UUID id = UUID.fromString(structure);
                 TrainManifest manifest = data.peekManifest(id);
                 if (manifest == null) {
                     return null;
                 }
+                BlockPos local = BlockPos.of(tag.getLong(SeatNpcs.NPC_LOCAL));
                 var stack = manifest.seats().get(new TrainManifest.SeatKey(0, local,
                         TrainManifest.SeatKey.KIND_SUB_LEVEL));
-                return stack == null ? null : com.experiencedbutter.villagetransit.passenger.Travellers.data(stack);
+                return stack == null ? null : Travellers.data(stack);
             } catch (IllegalArgumentException ignored) {
                 return null;
             }
         }
-        String seat = tag.getString("create_village_transit_seat_v2");
-        String[] parts = seat.split(":");
-        if (parts.length != 2 || !(npc.getVehicle() instanceof CarriageContraptionEntity carriage)
-                || carriage.getContraption() == null) {
+        String seat = tag.getString(TRAIN_SEAT_TAG);
+        // Parse carriage:index in place. Like split(":"), ignore only trailing empty fields.
+        int end = seat.length();
+        while (end > 0 && seat.charAt(end - 1) == ':') {
+            end--;
+        }
+        int separator = seat.indexOf(':');
+        if (separator < 0 || separator >= end || seat.lastIndexOf(':', end - 1) != separator
+                || !(npc.getVehicle() instanceof CarriageContraptionEntity carriage)) {
+            return null;
+        }
+        var contraption = carriage.getContraption();
+        if (contraption == null) {
             return null;
         }
         TrainManifest manifest = data.peekManifest(carriage.trainId);
@@ -66,12 +79,12 @@ public final class TravellerInfo {
         int index;
         int carriageIndex;
         try {
-            carriageIndex = Integer.parseInt(parts[0]);
-            index = Integer.parseInt(parts[1]);
+            carriageIndex = Integer.parseInt(seat, 0, separator, 10);
+            index = Integer.parseInt(seat, separator + 1, end, 10);
         } catch (NumberFormatException e) {
             return null;
         }
-        var seats = carriage.getContraption().getSeats();
+        var seats = contraption.getSeats();
         if (index < 0 || index >= seats.size()) {
             return null;
         }
@@ -86,7 +99,7 @@ public final class TravellerInfo {
             return;
         }
         Player player = event.getEntity();
-        if (player.level().isClientSide || !(player.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+        if (player.level().isClientSide || !(player.level() instanceof ServerLevel level)) {
             return;
         }
         PassengerData data = ofNpc(event.getTarget(), VillageTransitData.get(level.getServer()));

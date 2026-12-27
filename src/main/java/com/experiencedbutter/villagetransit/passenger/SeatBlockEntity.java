@@ -1,8 +1,14 @@
 package com.experiencedbutter.villagetransit.passenger;
 
 import com.experiencedbutter.villagetransit.aviation.SableBridge;
+import com.experiencedbutter.villagetransit.data.TrainManifest;
+import com.experiencedbutter.villagetransit.data.VillageTransitData;
 import com.experiencedbutter.villagetransit.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,14 +21,14 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * A marker block entity on every passenger seat.
  *
- * <p>Its only job is to answer "which seats are inside which physical structure" without ever reading
- * plot blocks (which crashed dedicated servers). Registration is O(1): ask Sable what contains this
- * block entity and add the position to {@link #BY_STRUCTURE}.</p>
+ * <p>Register positions in {@link #BY_STRUCTURE} without scanning plot blocks, and sync the
+ * current traveller's outfit from the manifest to the client renderer.</p>
  */
 public class SeatBlockEntity extends BlockEntity {
 
     /** Structure this seat belongs to, resolved once at registration. */
-    private java.util.UUID structureId;
+    private UUID structureId;
+    private TrainManifest.SeatKey cachedSeatKey;
     /** Appearance of the traveller sitting here: 0 = empty, 1 = travel, 2 = trade, 3 = relocate. */
     private int outfit;
 
@@ -45,7 +51,7 @@ public class SeatBlockEntity extends BlockEntity {
             return;
         }
         Object subLevel = SableBridge.containing(this).orElse(null);
-        if (subLevel == null && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+        if (subLevel == null && level instanceof ServerLevel serverLevel) {
             // Blocks inside a plot are not resolvable through containment; fall back to the plot that
             // owns this chunk, which is how a seat placed after assembly joins the registry.
             subLevel = SableBridge.structureAt(serverLevel, worldPosition).orElse(null);
@@ -54,13 +60,22 @@ public class SeatBlockEntity extends BlockEntity {
             return;
         }
         structureId = SableBridge.uniqueId(subLevel).orElse(null);
-        SableBridge.uniqueId(subLevel).ifPresent(id ->
-                BY_STRUCTURE.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
-                        .add(worldPosition.immutable()));
+        if (structureId != null) {
+            BY_STRUCTURE.computeIfAbsent(structureId, key -> ConcurrentHashMap.newKeySet())
+                    .add(worldPosition.immutable());
+        }
     }
 
     public int outfit() {
         return outfit;
+    }
+
+    /** Reuse only the position key, never the manifest or its changing occupant. */
+    private TrainManifest.SeatKey seatKey() {
+        if (cachedSeatKey == null || !cachedSeatKey.local().equals(worldPosition)) {
+            cachedSeatKey = new TrainManifest.SeatKey(0, worldPosition.immutable(), TrainManifest.SeatKey.KIND_SUB_LEVEL);
+        }
+        return cachedSeatKey;
     }
 
     /** Server side: refresh the appearance from the ledger so the client renderer knows what to draw. */
@@ -68,30 +83,27 @@ public class SeatBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide || structureId == null) {
             return;
         }
-        var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+        var data = VillageTransitData.get(level.getServer());
         var manifest = data.peekManifest(structureId);
         int next = 0;
         if (manifest != null) {
-            var stack = manifest.seats().get(new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(
-                    0, worldPosition, com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL));
-            if (stack != null) {
-                var passenger = com.experiencedbutter.villagetransit.passenger.Travellers.data(stack);
-                if (passenger != null) {
-                    next = passenger.purpose().ordinal() + 1;
-                }
+            var stack = manifest.seats().get(seatKey());
+            PassengerData passenger = stack == null ? null : Travellers.data(stack);
+            if (passenger != null) {
+                next = passenger.purpose().ordinal() + 1;
             }
         }
         if (next != outfit) {
             outfit = next;
             setChanged();
-            if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            if (level instanceof ServerLevel serverLevel) {
                 serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
             }
         }
     }
 
     @Override
-    protected void saveAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("Outfit", outfit);
         if (structureId != null) {
@@ -100,22 +112,22 @@ public class SeatBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         outfit = tag.getInt("Outfit");
     }
 
     @Override
-    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveWithoutMetadata(registries);
     }
 
     @Override
-    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    public java.util.UUID structureId() {
+    public UUID structureId() {
         if (structureId == null) {
             register();
         }
@@ -128,20 +140,19 @@ public class SeatBlockEntity extends BlockEntity {
 
     @Override
     public void setRemoved() {
+        // Re-registration can leave this position in a previous structure's set as well.
         for (Set<BlockPos> seats : BY_STRUCTURE.values()) {
             seats.remove(worldPosition);
         }
         // Only a broken seat frees its traveller: setRemoved also runs on chunk unload, where the block
         // is still ours and the manifest must survive.
-        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel
+        if (level instanceof ServerLevel serverLevel
                 && !(level.getBlockState(worldPosition).getBlock() instanceof PassengerSeatBlock)
                 && structureId != null) {
-            var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(serverLevel.getServer());
+            var data = VillageTransitData.get(serverLevel.getServer());
             var manifest = data.peekManifest(structureId);
             if (manifest != null) {
-                manifest.seats().remove(new com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey(
-                        0, worldPosition.immutable(),
-                        com.experiencedbutter.villagetransit.data.TrainManifest.SeatKey.KIND_SUB_LEVEL));
+                manifest.seats().remove(seatKey());
                 data.setDirty();
             }
         }
