@@ -151,6 +151,13 @@
 - `food/FoodQuality.java`：缓存不可变默认 `DEFAULT_ALCOHOL_WORDS` / `DEFAULT_KALEIDOSCOPE_TIERS`；`alcoholWords()` 增加按配置源列表快照（可含 null 的 unmodifiableList）比较的缓存，归一化结果用 `List.copyOf`，保留忽略 null/空白与非空配置时用配置的行为；初版两个独立 volatile 字段存在新 source+旧 words 混合可见窗口，已改为单个 volatile 不可变 `AlcoholWordsCache(source, words)` holder 一次发布消除该竞态；
 - 子代理因 edit 工具被 justification 校验拦截，提供精确补丁；主代理应用后离线构建通过（13s/11s，44 套件 / 357 测试全部通过），提交 `da142ad`；工作区干净。
 
+### 2.18 银行交易站方块/实体/菜单模块（`astra-perf-trade`，已审核提交 `62eb77b`）
+
+- `economy/TradeStationBlock.java` + `TradeStationBlockEntity.java`：抽取包内 `tickPowered(ServerLevel)`；public `serverTick` 保留；仅在通电时加载钱包/处理转换，断电或取款未到间隔时不做多余信号/存档查找；转换尝试后再次读取信号刷新 LIT；原有计数/间隔/清零语义不变；
+- `TradeStationBlockEntity.refill`：复用币种面值、堆叠上限、当前栈与 `addBalance` 实际返回余额；逐枚先扣后铸与 maxBalance 钳制语义保留；空槽写法后必要时刷新栈/余额处理通知；空槽/已有堆叠与槽位顺序保持；输出币种索引集中到 `clampOutputCoin`；
+- `TradeStationMenu.java`：钱包存档仅在按钮触发转换且通电时获取；`stillValid` 用方块中心坐标直接计算距离（等价 `Vec3.atCenterOf`）；非币 Shift 点击提前返回不复制栈；移除无调用私有 helper；槽位/同步值/按钮编号/NBT/公开签名不变；
+- 子代理自报约 26 个助手回合，满足 ≥15 轮；主代理审核并离线构建通过（30s，44 套件 / 357 测试全部通过），提交 `62eb77b`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
