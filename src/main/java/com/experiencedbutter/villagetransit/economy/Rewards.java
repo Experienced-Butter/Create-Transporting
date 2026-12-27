@@ -48,9 +48,17 @@ public final class Rewards {
 
     public static long payout(PassengerPurpose purpose, int patience, double distance,
                               double routeFactor, VTConfig.Snapshot cfg) {
-        return RewardMath.payout(baseFor(purpose, cfg), patience, distance, routeFactor,
-                cfg.freeDistance, cfg.distanceK, capFor(purpose, cfg),
-                cfg.patienceBase, cfg.patiencePerPoint);
+        return switch (purpose) {
+            case TRAVEL -> RewardMath.payout(cfg.baseTravel, patience, distance, routeFactor,
+                    cfg.freeDistance, cfg.distanceK, cfg.capTravel,
+                    cfg.patienceBase, cfg.patiencePerPoint);
+            case RELOCATE -> RewardMath.payout(cfg.baseRelocate, patience, distance, routeFactor,
+                    cfg.freeDistance, cfg.distanceK, cfg.capRelocate,
+                    cfg.patienceBase, cfg.patiencePerPoint);
+            case TRADE -> RewardMath.payout(cfg.baseTrade, patience, distance, routeFactor,
+                    cfg.freeDistance, cfg.distanceK, cfg.capTrade,
+                    cfg.patienceBase, cfg.patiencePerPoint);
+        };
     }
 
     public static long payout(PassengerData data, int patience, double distance, VTConfig.Snapshot cfg) {

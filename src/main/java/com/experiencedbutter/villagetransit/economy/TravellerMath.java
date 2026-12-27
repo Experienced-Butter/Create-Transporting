@@ -6,6 +6,9 @@ package com.experiencedbutter.villagetransit.economy;
  */
 public final class TravellerMath {
 
+    private static final int PURPOSE_COUNT = 3;
+    private static final double ROLL_MAX = 0.999999;
+
     private TravellerMath() {
     }
 
@@ -18,17 +21,20 @@ public final class TravellerMath {
         int total = Math.max(1, villagers);
         int jobs = Math.min(total, Math.max(0, employed));
         int idle = total - jobs;
-        double[] probabilities = new double[3];
-        for (int i = 0; i < 3; i++) {
+        double[] probabilities = new double[PURPOSE_COUNT];
+        for (int i = 0; i < PURPOSE_COUNT; i++) {
             double employedWeight = i < employedWeights.length ? employedWeights[i] : 0;
             double unemployedWeight = i < unemployedWeights.length ? unemployedWeights[i] : 0;
             probabilities[i] = (jobs * employedWeight + idle * unemployedWeight) / total;
         }
         double sum = probabilities[0] + probabilities[1] + probabilities[2];
         if (sum <= 0) {
-            return new double[] {1.0, 0.0, 0.0};
+            probabilities[0] = 1.0;
+            probabilities[1] = 0.0;
+            probabilities[2] = 0.0;
+            return probabilities;
         }
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < PURPOSE_COUNT; i++) {
             probabilities[i] /= sum;
         }
         return probabilities;
@@ -37,7 +43,7 @@ public final class TravellerMath {
     /** @param roll uniform value in [0,1) @return index into the probability array */
     public static int pickPurpose(double roll, double[] probabilities) {
         double cursor = 0;
-        double value = Math.max(0.0, Math.min(0.999999, roll));
+        double value = clampRoll(roll);
         for (int i = 0; i < probabilities.length; i++) {
             cursor += probabilities[i];
             if (value < cursor) {
@@ -56,7 +62,7 @@ public final class TravellerMath {
         if (total <= 0) {
             return 1;
         }
-        double value = Math.max(0.0, Math.min(0.999999, roll)) * total;
+        double value = clampRoll(roll) * total;
         double cursor = 0;
         for (int i = 0; i < weights.length; i++) {
             cursor += Math.max(0, weights[i]);
@@ -72,8 +78,9 @@ public final class TravellerMath {
         double weighted = 0;
         double total = 0;
         for (int i = 0; i < weights.length; i++) {
-            weighted += (double) (i + 1) * Math.max(0, weights[i]);
-            total += Math.max(0, weights[i]);
+            int weight = Math.max(0, weights[i]);
+            weighted += (double) (i + 1) * weight;
+            total += weight;
         }
         return total <= 0 ? 1.0 : weighted / total;
     }
@@ -86,5 +93,9 @@ public final class TravellerMath {
             base++;
         }
         return base;
+    }
+
+    private static double clampRoll(double roll) {
+        return Math.max(0.0, Math.min(ROLL_MAX, roll));
     }
 }
