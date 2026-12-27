@@ -1,10 +1,13 @@
 package com.experiencedbutter.villagetransit.food;
 
 import com.experiencedbutter.villagetransit.data.TrainManifest;
+import com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -29,7 +32,7 @@ public final class FoodDispensing {
         for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
             for (FoodDispenserBlockEntity dispenser : FoodDispenserBlockEntity.loadedIn(level)) {
                 if (dispenser.targetType() != FoodDispenserBlockEntity.TARGET_CONNECTOR
-                        || dispenser.filledSlots() == 0 || dispenser.targetDim() != level.dimension()
+                        || dispenser.isEmpty() || dispenser.targetDim() != level.dimension()
                         || !level.isLoaded(dispenser.targetPos())) {
                     continue;
                 }
@@ -43,8 +46,7 @@ public final class FoodDispensing {
                 if (structureId == null) {
                     continue;
                 }
-                java.util.List<net.minecraft.world.level.block.entity.BlockEntity> entities =
-                        ContainerReturn.structureBlockEntities(level, structureId);
+                List<BlockEntity> entities = ContainerReturn.structureBlockEntities(level, structureId);
                 if (entities.isEmpty()) {
                     continue;
                 }
@@ -54,18 +56,30 @@ public final class FoodDispensing {
         return moved;
     }
 
-    private static int dispenseToStructure(FoodDispenserBlockEntity dispenser,
-                                           java.util.List<net.minecraft.world.level.block.entity.BlockEntity> entities) {
-        consolidateStructureVaults(entities);
+    private static int dispenseToStructure(FoodDispenserBlockEntity dispenser, List<BlockEntity> entities) {
+        // Only classify the fixed entity snapshot. Occupancy and controller status can change after each move.
+        List<FoodShelfBlockEntity> shelves = new ArrayList<>();
+        List<BlockEntity> vaults = new ArrayList<>();
+        for (BlockEntity be : entities) {
+            if (be instanceof FoodShelfBlockEntity shelf) {
+                shelves.add(shelf);
+            }
+            if (isVaultBlock(be)) {
+                vaults.add(be);
+            }
+        }
+        consolidateStructureVaults(vaults);
         int moved = 0;
-        for (int slot = 0; slot < dispenser.items().size(); slot++) {
-            ItemStack food = dispenser.items().get(slot);
+        var items = dispenser.items();
+        for (int slot = 0; slot < items.size(); slot++) {
+            ItemStack food = items.get(slot);
             if (food.isEmpty()) {
                 continue;
             }
             boolean placed = false;
-            for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
-                if (be instanceof FoodShelfBlockEntity shelf && shelf.held().isEmpty()) {
+            for (int i = 0; i < shelves.size(); i++) {
+                FoodShelfBlockEntity shelf = shelves.get(i);
+                if (shelf.held().isEmpty()) {
                     shelf.setHeld(food.copyWithCount(1));
                     com.experiencedbutter.villagetransit.util.CateringLog.conversion(
                             "dispense: " + itemId(food) + " -> structure shelf");
@@ -75,9 +89,9 @@ public final class FoodDispensing {
             }
             if (!placed) {
                 ItemStack packed = Packaging.pack(food);
-                for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
-                    if (be.getClass().getName().endsWith("ItemVaultBlockEntity")
-                            && isVaultController(be) && ContainerReturn.insertIntoVault(be, packed)) {
+                for (int i = 0; i < vaults.size(); i++) {
+                    BlockEntity be = vaults.get(i);
+                    if (isVaultController(be) && ContainerReturn.insertIntoVault(be, packed)) {
                         placed = true;
                         break;
                     }
@@ -91,12 +105,31 @@ public final class FoodDispensing {
         return moved;
     }
 
-    private static boolean isVaultController(net.minecraft.world.level.block.entity.BlockEntity be) {
+    private static boolean isVaultBlock(BlockEntity be) {
+        return be.getClass().getName().endsWith("ItemVaultBlockEntity");
+    }
+
+    private static boolean isVaultController(BlockEntity be) {
         try {
             return Boolean.TRUE.equals(be.getClass().getMethod("isController").invoke(be));
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    private static IItemHandler controllerInventory(BlockEntity be) throws ReflectiveOperationException {
+        if (!isVaultController(be)) {
+            return null;
+        }
+        var field = be.getClass().getDeclaredField("inventory");
+        field.setAccessible(true);
+        return field.get(be) instanceof IItemHandler handler ? handler : null;
+    }
+
+    private static ItemStack unsealPortion(ItemStack packed) {
+        ItemStack unsealed = Packaging.unseal(packed);
+        // unseal copies packaged stacks but may pass other stacks through. Never share the latter with a shelf.
+        return unsealed != packed && unsealed.getCount() == 1 ? unsealed : unsealed.copyWithCount(1);
     }
 
     /** After feeding: move packaged food from the train's storages back onto empty shelves and unseal it. */
@@ -115,7 +148,7 @@ public final class FoodDispensing {
                 if (packed.isEmpty()) {
                     break;
                 }
-                ItemStack unsealed = Packaging.unseal(packed).copyWithCount(1);
+                ItemStack unsealed = unsealPortion(packed);
                 shelf.setItem(unsealed);
                 com.experiencedbutter.villagetransit.util.CateringLog.refill(
                         "train shelf <- vault: " + itemId(unsealed));
@@ -123,8 +156,9 @@ public final class FoodDispensing {
             }
             return moved;
         }
+        var shelves = manifest.shelves();
         for (TrainManifest.SeatKey key : manifest.shelfLayout()) {
-            ItemStack current = manifest.shelves().get(key);
+            ItemStack current = shelves.get(key);
             if (current != null && !current.isEmpty()) {
                 continue;
             }
@@ -132,8 +166,8 @@ public final class FoodDispensing {
             if (packed.isEmpty()) {
                 break;
             }
-            ItemStack unsealed = Packaging.unseal(packed).copyWithCount(1);
-            manifest.shelves().put(key, unsealed);
+            ItemStack unsealed = unsealPortion(packed);
+            shelves.put(key, unsealed);
             com.experiencedbutter.villagetransit.util.CateringLog.refill(
                     "train shelf(manifest) <- vault: " + itemId(unsealed));
             moved++;
@@ -143,15 +177,23 @@ public final class FoodDispensing {
 
     private static ItemStack extractPackaged(List<IItemHandler> storages) {
         for (IItemHandler handler : storages) {
-            if (!(handler instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+            if (!(handler instanceof ItemVaultMountedStorage)) {
                 continue; // packaged food only ever lives in Create item vaults
             }
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
-                    ItemStack out = handler.extractItem(slot, 1, false);
-                    if (!out.isEmpty()) {
-                        return out;
-                    }
+            ItemStack out = extractPackagedFromVault(handler);
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static ItemStack extractPackagedFromVault(IItemHandler handler) {
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
+                ItemStack out = handler.extractItem(slot, 1, false);
+                if (!out.isEmpty()) {
+                    return out;
                 }
             }
         }
@@ -162,10 +204,11 @@ public final class FoodDispensing {
     public static void returnPendingContainers(TrainManifest manifest, List<IItemHandler> storages,
                                                net.minecraft.server.level.ServerLevel level,
                                                net.minecraft.core.BlockPos dropPos) {
-        if (manifest.pendingContainers().isEmpty()) {
+        var pending = manifest.pendingContainers();
+        if (pending.isEmpty()) {
             return;
         }
-        java.util.Iterator<ItemStack> iterator = manifest.pendingContainers().iterator();
+        var iterator = pending.iterator();
         while (iterator.hasNext()) {
             ItemStack container = iterator.next();
             boolean stored = false;
@@ -200,23 +243,20 @@ public final class FoodDispensing {
         }
         boolean hasFood = false;
         for (FoodDispenserBlockEntity dispenser : dispensers) {
-            for (ItemStack stack : dispenser.items()) {
-                if (!stack.isEmpty()) {
-                    hasFood = true;
-                    break;
-                }
-            }
-            if (hasFood) {
+            if (!dispenser.isEmpty()) {
+                hasFood = true;
                 break;
             }
         }
-        if (hasFood) {
-            consolidateVaultStacks(trainStorage);
+        if (!hasFood) {
+            return 0;
         }
+        consolidateVaultStacks(trainStorage);
         int moved = 0;
         for (FoodDispenserBlockEntity dispenser : dispensers) {
-            for (int slot = 0; slot < dispenser.items().size(); slot++) {
-                ItemStack food = dispenser.items().get(slot);
+            var items = dispenser.items();
+            for (int slot = 0; slot < items.size(); slot++) {
+                ItemStack food = items.get(slot);
                 if (food.isEmpty()) {
                     continue;
                 }
@@ -243,16 +283,18 @@ public final class FoodDispensing {
         if (shelfStorages != null && !shelfStorages.isEmpty()) {
             for (FoodShelfMountedStorage shelf : shelfStorages) {
                 if (shelf.getItem().isEmpty() && shelf.isItemValid(0, food)) {
-                    shelf.setItem(food.copyWithCount(1));
+                    // Our setter copies one portion; retain the defensive copy for custom setters.
+                    shelf.setItem(shelf.getClass() == FoodShelfMountedStorage.class ? food : food.copyWithCount(1));
                     return true;
                 }
             }
             return false;
         }
+        var shelves = manifest.shelves();
         for (TrainManifest.SeatKey key : manifest.shelfLayout()) {
-            ItemStack existing = manifest.shelves().get(key);
+            ItemStack existing = shelves.get(key);
             if (existing == null || existing.isEmpty()) {
-                manifest.shelves().put(key, food.copyWithCount(1));
+                shelves.put(key, food.copyWithCount(1));
                 return true;
             }
         }
@@ -261,7 +303,7 @@ public final class FoodDispensing {
 
     private static boolean placeInStorage(List<IItemHandler> storages, ItemStack stack) {
         for (IItemHandler handler : storages) {
-            if (!(handler instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+            if (!(handler instanceof ItemVaultMountedStorage)) {
                 continue; // only Create item vaults may hold packaged food
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
@@ -276,24 +318,18 @@ public final class FoodDispensing {
 
     /** Extracts one packaged food portion from the train's non-shelf mounted storages, or EMPTY. */
     public static ItemStack takePackagedFromContraption(com.simibubi.create.content.contraptions.Contraption contraption) {
-        if (contraption == null || contraption.getStorage() == null) {
+        var storage = contraption == null ? null : contraption.getStorage();
+        if (storage == null) {
             return ItemStack.EMPTY;
         }
-        for (var entry : contraption.getStorage().getAllItemStorages().entrySet()) {
-            if (entry.getValue() instanceof FoodShelfMountedStorage) {
-                continue;
-            }
-            if (!(entry.getValue() instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+        for (var entry : storage.getAllItemStorages().entrySet()) {
+            IItemHandler handler = entry.getValue();
+            if (!(handler instanceof ItemVaultMountedStorage)) {
                 continue; // only Create item vaults may hold packaged food
             }
-            IItemHandler handler = entry.getValue();
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
-                    ItemStack out = handler.extractItem(slot, 1, false);
-                    if (!out.isEmpty()) {
-                        return out;
-                    }
-                }
+            ItemStack out = extractPackagedFromVault(handler);
+            if (!out.isEmpty()) {
+                return out;
             }
         }
         return ItemStack.EMPTY;
@@ -309,7 +345,7 @@ public final class FoodDispensing {
         if (packed.isEmpty()) {
             return false;
         }
-        ItemStack unsealed = Packaging.unseal(packed).copyWithCount(1);
+        ItemStack unsealed = unsealPortion(packed);
         shelf.setItem(unsealed);
         com.experiencedbutter.villagetransit.util.CateringLog.refill(
                 "train shelf <- vault: " + itemId(unsealed));
@@ -322,30 +358,22 @@ public final class FoodDispensing {
         if (level == null || structureId == null || shelf == null || !shelf.held().isEmpty()) {
             return false;
         }
-        for (net.minecraft.world.level.block.entity.BlockEntity be
-                : ContainerReturn.structureBlockEntities(level, structureId)) {
-            if (!be.getClass().getName().endsWith("ItemVaultBlockEntity")) {
+        for (BlockEntity be : ContainerReturn.structureBlockEntities(level, structureId)) {
+            if (!isVaultBlock(be)) {
                 continue;
             }
             try {
-                if (!Boolean.TRUE.equals(be.getClass().getMethod("isController").invoke(be))) {
+                IItemHandler handler = controllerInventory(be);
+                if (handler == null) {
                     continue;
                 }
-                var field = be.getClass().getDeclaredField("inventory");
-                field.setAccessible(true);
-                if (field.get(be) instanceof IItemHandler handler) {
-                    for (int slot = 0; slot < handler.getSlots(); slot++) {
-                        if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
-                            ItemStack out = handler.extractItem(slot, 1, false);
-                            if (!out.isEmpty()) {
-                                ItemStack unsealed = Packaging.unseal(out).copyWithCount(1);
-                                shelf.setHeld(unsealed);
-                                com.experiencedbutter.villagetransit.util.CateringLog.refill(
-                                        "structure shelf <- vault: " + itemId(unsealed));
-                                return true;
-                            }
-                        }
-                    }
+                ItemStack out = extractPackagedFromVault(handler);
+                if (!out.isEmpty()) {
+                    ItemStack unsealed = unsealPortion(out);
+                    shelf.setHeld(unsealed);
+                    com.experiencedbutter.villagetransit.util.CateringLog.refill(
+                            "structure shelf <- vault: " + itemId(unsealed));
+                    return true;
                 }
             } catch (Throwable ignored) {
             }
@@ -364,7 +392,7 @@ public final class FoodDispensing {
         }
         int merged = 0;
         for (IItemHandler handler : storages) {
-            if (!(handler instanceof com.simibubi.create.content.logistics.vault.ItemVaultMountedStorage)) {
+            if (!(handler instanceof ItemVaultMountedStorage)) {
                 continue;
             }
             merged += consolidateHandler(handler);
@@ -376,23 +404,13 @@ public final class FoodDispensing {
         return merged;
     }
 
-    /** Structure version of {@link #consolidateVaultStacks}: scans controller item vault block entities. */
-    private static int consolidateStructureVaults(java.util.List<net.minecraft.world.level.block.entity.BlockEntity> entities) {
-        if (entities == null || entities.isEmpty()) {
-            return 0;
-        }
+    /** Structure version of {@link #consolidateVaultStacks}: candidates are in structure traversal order. */
+    private static int consolidateStructureVaults(List<BlockEntity> vaults) {
         int merged = 0;
-        for (net.minecraft.world.level.block.entity.BlockEntity be : entities) {
-            if (!be.getClass().getName().endsWith("ItemVaultBlockEntity")) {
-                continue;
-            }
+        for (BlockEntity be : vaults) {
             try {
-                if (!Boolean.TRUE.equals(be.getClass().getMethod("isController").invoke(be))) {
-                    continue;
-                }
-                var field = be.getClass().getDeclaredField("inventory");
-                field.setAccessible(true);
-                if (field.get(be) instanceof IItemHandler handler) {
+                IItemHandler handler = controllerInventory(be);
+                if (handler != null) {
                     merged += consolidateHandler(handler);
                 }
             } catch (Throwable ignored) {
@@ -410,10 +428,14 @@ public final class FoodDispensing {
         int slots = handler.getSlots();
         for (int i = 0; i < slots; i++) {
             ItemStack target = handler.getStackInSlot(i);
-            if (target.isEmpty() || target.getMaxStackSize() <= 1) {
+            if (target.isEmpty()) {
                 continue;
             }
-            int room = target.getMaxStackSize() - target.getCount();
+            int maxStackSize = target.getMaxStackSize();
+            if (maxStackSize <= 1) {
+                continue;
+            }
+            int room = maxStackSize - target.getCount();
             for (int j = i + 1; j < slots && room > 0; j++) {
                 ItemStack other = handler.getStackInSlot(j);
                 if (other.isEmpty() || other.getCount() <= 0
