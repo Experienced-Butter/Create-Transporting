@@ -8,10 +8,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 
 public class VillageStationMenu extends AbstractContainerMenu {
 
+    private static final double MAX_INTERACTION_DISTANCE_SQR = 64.0 * 64.0;
     private final BlockPos pos;
 
     public VillageStationMenu(int containerId, Inventory inventory, BlockPos pos) {
@@ -30,7 +30,8 @@ public class VillageStationMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         // Distance first: reading the block state of a far away position would load its chunk.
-        if (player.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0 * 64.0) {
+        if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                > MAX_INTERACTION_DISTANCE_SQR) {
             return false;
         }
         return player.level().getBlockState(pos).is(ModBlocks.VILLAGE_STATION.get());

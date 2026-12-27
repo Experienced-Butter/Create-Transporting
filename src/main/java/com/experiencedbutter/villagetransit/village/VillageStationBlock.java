@@ -62,12 +62,13 @@ public class VillageStationBlock extends BaseEntityBlock implements com.experien
         VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
 
         // Enforce minimum distance between stations.
+        double minSeparation = cfg.minStationSeparation;
+        double minSeparationSqr = minSeparation * minSeparation;
         for (var entry : data.entries()) {
             if (!entry.getKey().dimension().equals(serverLevel.dimension())) {
                 continue;
             }
-            double min = cfg.minStationSeparation;
-            if (entry.getKey().pos().distSqr(pos) < min * min) {
+            if (entry.getKey().pos().distSqr(pos) < minSeparationSqr) {
                 reject(serverLevel, pos, placer, "message.create_village_transit.station_too_close");
                 return;
             }
@@ -113,7 +114,8 @@ public class VillageStationBlock extends BaseEntityBlock implements com.experien
             return InteractionResult.PASS;
         }
         GlobalPos key = GlobalPos.of(serverLevel.dimension(), pos);
-        StationRecord record = VillageTransitData.get(serverLevel.getServer()).get(key);
+        VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
+        StationRecord record = data.get(key);
         if (record == null) {
             return InteractionResult.PASS;
         }
