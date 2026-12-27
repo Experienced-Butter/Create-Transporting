@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -21,16 +20,20 @@ public final class SeatMarkers {
 
     public static void sync(TrainManifest manifest, Map<TrainManifest.SeatKey, UUID> occupied,
                             MinecraftServer server) {
-        Set<TrainManifest.SeatKey> seats = occupied.keySet();
-        manifest.seats().entrySet().removeIf(entry ->
-                Travellers.isMarker(entry.getValue()) && !seats.contains(entry.getKey()));
+        Map<TrainManifest.SeatKey, ItemStack> seats = manifest.seats();
+        if (occupied.isEmpty()) {
+            seats.values().removeIf(Travellers::isMarker);
+            return;
+        }
+        seats.entrySet().removeIf(entry ->
+                Travellers.isMarker(entry.getValue()) && !occupied.containsKey(entry.getKey()));
         occupied.forEach((seat, playerId) -> {
-            if (manifest.seats().containsKey(seat)) {
+            if (seats.containsKey(seat)) {
                 return;
             }
             ServerPlayer player = server.getPlayerList().getPlayer(playerId);
             String name = player == null ? "player" : player.getGameProfile().getName();
-            manifest.seats().put(seat, Travellers.marker(name));
+            seats.put(seat, Travellers.marker(name));
         });
     }
 

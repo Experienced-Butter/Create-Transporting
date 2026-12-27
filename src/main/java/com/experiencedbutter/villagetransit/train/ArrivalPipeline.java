@@ -1,5 +1,7 @@
 package com.experiencedbutter.villagetransit.train;
 
+import com.experiencedbutter.villagetransit.api.ArrivalSummary;
+import com.experiencedbutter.villagetransit.api.VillageTransitApi;
 import com.experiencedbutter.villagetransit.config.VTConfig;
 import com.experiencedbutter.villagetransit.data.StationRecord;
 import com.experiencedbutter.villagetransit.data.TrainManifest;
@@ -17,6 +19,8 @@ import java.util.UUID;
  * <p>Deliberately free of {@code Train} so the whole money path can be driven by a command.</p>
  */
 public final class ArrivalPipeline {
+
+    private static final long PAYOUT_WINDOW_TICKS = 72_000L;
 
     public record Outcome(long paid, long credited, int alighted, int stayed, int boarded) {
     }
@@ -42,6 +46,7 @@ public final class ArrivalPipeline {
         long credited = 0L;
 
         if (paid > 0) {
+            // Register routes before the caps, even if the station has no payout room left.
             for (GlobalPos origin : settlement.origins()) {
                 if (origin != null) {
                     data.registerRouteArrival(origin, villageKey, now, cfg);
@@ -51,7 +56,7 @@ public final class ArrivalPipeline {
                 paid = Math.min(paid, cfg.maxPayoutPerArrival);
             }
             if (cfg.hourlyCapPerStation > 0) {
-                if (now - village.payoutWindowStartTick > 72_000L) {
+                if (now - village.payoutWindowStartTick > PAYOUT_WINDOW_TICKS) {
                     village.payoutWindowStartTick = now;
                     village.payoutWindowSum = 0;
                 }
@@ -66,10 +71,11 @@ public final class ArrivalPipeline {
         }
 
         int boarded = allowBoarding ? SeatBoarding.board(manifest, seats, playerSeats, village) : 0;
-        com.experiencedbutter.villagetransit.api.VillageTransitApi.fireArrival(
-                new com.experiencedbutter.villagetransit.api.ArrivalSummary(owner, false, villageKey,
-                        settlement.alighted(), settlement.stayed(), boarded, paid, owner));
+        int alighted = settlement.alighted();
+        int stayed = settlement.stayed();
+        VillageTransitApi.fireArrival(new ArrivalSummary(owner, false, villageKey,
+                alighted, stayed, boarded, paid, owner));
         data.setDirty();
-        return new Outcome(paid, credited, settlement.alighted(), settlement.stayed(), boarded);
+        return new Outcome(paid, credited, alighted, stayed, boarded);
     }
 }
