@@ -258,6 +258,13 @@
 - `train/ArrivalPipeline.java`：提取 `PAYOUT_WINDOW_TICKS=72_000L` 常量、复用 alighted/stayed 局部值、补注册路线注释；结算顺序/规则/事件不变；
 - 子代理自报 21 个助手工作轮次，满足 ≥15 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `0b4b7bb`；工作区干净。
 
+### 2.33 客户端其余渲染/装饰/轮廓模块（`astra-perf-clientmisc`，已审核提交 `2519c5b`）
+
+- `client/MarketStationRenderer.java`：五个 helper block 的 BlockState（cage/body/smallRods/largeRods/flame）构造期缓存为实例字段，render 复用；非 null level 只读一次 gameTime；主代理修正保留 `level == null ? 0.0F` 的 angle/bob 分支；注册时序/渲染外观不变；
+- `client/LampOutlineRenderer.java`：新增 VILLAGE_CACHE/STATION_CACHE/LAMP_CACHE 三个坐标感知 BoxCache，首次或 x/y/z 变化才创建 `new AABB(pos).inflate(0.004)`（不保存 BlockPos 引用，兼容替换与 MutableBlockPos 原地移动）；village/station null guard、lamp 由 visible() 保证非空、颜色/顺序不变；RenderType.lines() 单次取得复用；
+- `client/LampOutline.java`、`PackagedFoodDecorator.java` 经风险复核未改；
+- 子代理自报 20+ 轮真实复核，满足 ≥15 轮；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `2519c5b`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
