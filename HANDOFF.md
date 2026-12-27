@@ -97,6 +97,12 @@
 - `freight/service/PackageSettlementResult.java`：compact constructor 与 `failure(...)` 共用 `normalizeReason`；主代理审核发现纯 `trim` 对 Unicode 空白与原 `isBlank` 在 `failure` 路径存在细小差异，已补 `fallbackOnBlank` 参数保证两者语义逐字等价（构造器仅 `null→""` + `trim`；failure `null || isBlank` → `settlement_rejected`，否则 `trim`）；
 - 子代理报告本会话约 37 轮真实分步工作（达到 ≥15 轮要求）；主代理离线构建通过（12s，44 套件 / 357 测试全部通过），工作区干净。
 
+### 2.10 村庄订单生成与发运队列模块（`astra-perf-villagegen`，已审核提交 `8ef0394`）
+
+- `freight/village/VillageOutboundQueue.java`：新增 `pendingOrderIds` HashSet 索引，offer/materialize/takeFromBoxManually/onTrainArrival/complete/clear 全路径同步；`isPending` 由 O(n) 变 O(1)，FIFO/容量/盒≤1/packageSequence/完成记录语义不变；
+- `freight/village/VillageOrderGenerator.java`：`EntryBag` 复用 `cycle` 列表且保持同一 `Collections.shuffle(cycle, random)` 调用位置/随机消费顺序；`filterDemandPools` 空排除集直接返回原列表（已核对两调用点只读）；`generateSingleVillageSide` 在 supply 生成时同步收集 `soldItems`，移除 supplyOrders 事后二次扫描；
+- 子代理自报约 33 个真实助手回复回合（满足 ≥15 轮）；主代理审核通过并离线构建 → BUILD SUCCESSFUL in 11s，44 套件 / 357 测试全部通过；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
