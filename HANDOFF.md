@@ -180,6 +180,14 @@
 - `village/LampBinding.java`：slot 0 交易站分支复用已取得的 `lamp`；slot 1 删除未使用的重复 `getBlockEntity` 查询；可选 status 缓存未采纳；
 - 子代理最终只读核对通过，自报超过 15 轮（含最终复核）；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `d5e4000`；工作区干净。
 
+### 2.22 餐饮分发方块与食物货架模块（`astra-perf-foodblocks`，已审核提交 `fba0b25`）
+
+- `food/FoodDispenserBlock.java`：破坏与扳手共用 `dropContents`（保留空槽 removeOne/更新与创造模式差异）；清理无用导入；
+- `food/FoodDispenserBlockEntity.java`：维度 map 为空时直接返回不可变空列表；`filledSlots`/`isEmpty` 下标实时读取不缓存可变库存；`accept`/`canPlaceItem` 依赖 `FoodRegistry.profile` 已拒绝空栈/包装物（去掉重复 Packaging 检查）；`removeOne`/`removeItemNoUpdate` 用 `NonNullList.set` 返回原栈；`removeItem` 保持单份复制/更新语义；`changed` 只读一次 blockstate；不改公开可变库存快照语义；
+- `food/FoodShelfBlock.java`：抽取 `dropHeldFood`；合并世界货架取回/放置分支，保持“先归还→清空同步→可选放入同步”顺序；仅在 `VTConfig.debugLogCateringConversion()` 开启时构造日志字符串/查询物品 ID；移除 `placeFood` 无用参数；
+- `food/FoodShelfBlockEntity.java`：`hasFood`/`profile` 判空交给 `FoodRegistry`（其已拒绝空栈/包装物），`setHeld` 复用一次 blockstate/保留显式同步包与栈副本；
+- 子代理自报 28 轮（截至回报 27 轮），满足 ≥15 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `fba0b25`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
