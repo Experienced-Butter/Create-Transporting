@@ -189,7 +189,7 @@ public final class VTCommand {
                     for (var entry : com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.entrySet()) {
                         var id = entry.getKey();
                         var manifest = data.peekManifest(id);
-                        text.append(" struct=").append(id.toString().substring(0, 8))
+                        text.append(" struct=").append(id.toString(), 0, 8)
                                 .append(" registry=").append(entry.getValue().size())
                                 .append(" onboard=").append(manifest == null ? 0 : manifest.size());
                         Object sub = com.experiencedbutter.villagetransit.aviation.AviationArrival.find(level, id);
@@ -772,6 +772,9 @@ public final class VTCommand {
             record.nextUpdateTick = now;
             record.nextCensusTick = Long.MAX_VALUE;
             record.passengers.clear();
+            if (travellersPerStation == 0) {
+                continue;
+            }
             var origin = GlobalPos.of(level.dimension(), record.pos.offset(64, 0, 0));
             for (int t = 0; t < travellersPerStation; t++) {
                 record.passengers.add(com.experiencedbutter.villagetransit.passenger.Travellers.create(
@@ -789,7 +792,7 @@ public final class VTCommand {
         var level = source.getLevel();
         BlockPos pos = BlockPos.containing(source.getPosition());
         GlobalPos origin = GlobalPos.of(level.dimension(), pos.offset(512, 0, 0));
-        java.util.List<ItemStack> stacks = new java.util.ArrayList<>();
+        java.util.List<ItemStack> stacks = new java.util.ArrayList<>(travellers);
         for (int i = 0; i < travellers; i++) {
             stacks.add(com.experiencedbutter.villagetransit.passenger.Travellers.create(
                     com.experiencedbutter.villagetransit.passenger.PassengerPurpose.TRADE, 5, origin,
