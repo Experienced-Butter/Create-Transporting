@@ -14,13 +14,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Adds the "组织" button to the vanilla survival inventory screen. */
 @EventBusSubscriber(modid = CreateVillageTransit.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class OrganizationClientEvents {
+    private static final Component ORGANIZATION_LABEL = Component.literal("组织");
+
     private OrganizationClientEvents() {
     }
 
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         if (event.getScreen() instanceof InventoryScreen inv) {
-            event.addListener(Button.builder(Component.literal("组织"), b ->
+            event.addListener(Button.builder(ORGANIZATION_LABEL, b ->
                             PacketDistributor.sendToServer(new OrgActionPayload("open", "", "", true)))
                     .bounds(inv.getGuiLeft() - 58, inv.getGuiTop() + 8, 54, 18).build());
         }
