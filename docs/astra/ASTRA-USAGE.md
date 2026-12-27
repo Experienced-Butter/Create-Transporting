@@ -37,7 +37,7 @@
   - 接近 **78~80 轮**（或上下文估计接近 180K~200K tokens）前，指示子代理**安全收尾**：只改完当前单个文件，不开启新批次；
   - 更新项目根目录 `HANDOFF.md`（按第 3 节模板），确认不含敏感信息；
   - 提示用户开新会话，并发送：`请阅读项目根目录的 HANDOFF.md，核对当前代码与进度后继续未完成任务。`
-- DSH 的 `mcmod` preset 配置中仍包含 `compaction-basic`、`command-compact`、`tool-result-pruner`（自动压缩/工具结果裁剪）；用于 Astra 会话时应确认自动压缩已关闭，或严格在触发上限前用 `HANDOFF.md` 交接，不依赖压缩后的记忆。
+- 已调整 DSH `mcmod` preset（`D:\DSH\profiles\desktop\node_modules\dsh-minecraft-mod-dev\dsh.patch.yml`）：将 `compaction-basic`、`command-compact`（`/compact`）、`tool-result-pruner`（工具结果裁剪）标记 `disabled: true`，使自动压缩与手动压缩关闭（需要重启 DSH 后对新会话生效）；在生效前/任何情况下都应在触发 78~80 轮或上下文上限前用 `HANDOFF.md` 交接，不依赖压缩后的记忆。
 - 本主会话已经历过 DSH 上下文压缩；**不要相信旧对话记忆**，以 `git diff`、`CHANGELOG.md`、`HANDOFF.md` 和本文件为准。
 
 ### 2.4 模型与参数
