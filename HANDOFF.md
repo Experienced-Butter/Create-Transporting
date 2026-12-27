@@ -391,3 +391,9 @@
 - util/CateringLog.java：新增静态不可变 TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")，session header 与事件时间戳复用（无 zone 的 LocalDateTime.now()、格式/时区/文本/sessionStart/emit/writeToFile/close 行为不变，grep 无其它 inline ofPattern）；
 - 其余 18 文件审阅后未改：12 个剩余 network action/request payload（record/StreamCodec）、VillageTransitApi（CopyOnWriteArrayList/逐监听器 try-catch/顺序）、ArrivalSummary、CateringLogEvents、AviationDiagnostics、FoodProfile、FoodEffect；
 - 子代理自报 17 轮真实助手回复；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 1875228；工作区干净。
+
+### 2.48 剩余客户端支撑模块（stra-perf-clientrest，审阅后不改，c2a2bbe 回滚）
+
+- 完整逐文件读取 16 个客户端支撑类（ClientConfigScreen/ClientInit/ClientSetup/SelectionMode/ClientStationCache/ClientLampCache/ClientShelfSync/PonderRegistration/JeiIntegration/GuiDemo/4 个 ClientHooks/OrganizationClientEvents/VTClientConfig）；保留 JEI 实时窗口尺寸与 Target 回调、Ponder 暂停、GuiDemo 8 阶段、缓存键与 clear/并发策略、货架同步、注册顺序、配置未载入回退；
+- 子代理提出的 OrganizationClientEvents 静态 Component.literal("组织") 缓存先由主代理应用（8021cd5），但其最终复核指出 Component.literal 实为 MutableComponent，若其他模组原地修改按钮文本，共享可能跨界面打开传播；且收益仅打开背包时一次、非逐帧；按不确定等价不改原则已 git revert（c2a2bbe），16 文件均保持基线；
+- 子代理自报 22 轮；回滚后主代理离线构建通过（9s，44 套件 / 357 测试全部通过），工作区干净。
