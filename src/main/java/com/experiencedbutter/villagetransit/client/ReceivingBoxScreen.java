@@ -49,8 +49,19 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             "gui.create_village_transit.receiving_box.guide_3",
             "gui.create_village_transit.receiving_box.guide_4",
             "gui.create_village_transit.receiving_box.guide_5"};
+    private static final Component[] TAB_LABELS = translatedComponents(TAB_KEYS);
+    private static final Component[] GUIDE_LABELS = translatedComponents(GUIDE_KEYS);
+    private static final Component LOADING_LABEL = Component.translatable("gui.create_village_transit.loading");
 
     private static final int LIST_X = 68, LIST_Y = 42, LIST_W = 200, ROW_H = 16, VISIBLE_ROWS = 7;
+
+    private static Component[] translatedComponents(String[] keys) {
+        Component[] components = new Component[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            components[i] = Component.translatable(keys[i]);
+        }
+        return components;
+    }
 
     private int tab;
     private ReceivingBoxDataPayload data;
@@ -218,10 +229,11 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
+            Minecraft minecraft = Minecraft.getInstance();
             net.minecraft.world.item.ItemStack stack = this.hoveredSlot.getItem();
             List<Component> lines = new ArrayList<>(stack.getTooltipLines(
-                    net.minecraft.world.item.Item.TooltipContext.of(Minecraft.getInstance().level),
-                    Minecraft.getInstance().player,
+                    net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
+                    minecraft.player,
                     net.minecraft.world.item.TooltipFlag.Default.NORMAL));
             var itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
             lines.add(Component.literal("ID: " + itemId + "  x" + stack.getCount())
@@ -270,20 +282,21 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TEXT, false);
         for (int i = 0; i < TAB_KEYS.length; i++) {
-            Component label = Component.translatable(TAB_KEYS[i]);
+            Component label = TAB_LABELS[i];
             int ty = TAB_Y0 + i * TAB_GAP + 6;
             graphics.drawString(this.font, label, TAB_X + (TAB_W - this.font.width(label)) / 2, ty,
                     i == tab ? 0xFFFFFFFF : SUBTLE, false);
         }
         ReceivingBoxBlockEntity box = null;
-        if (Minecraft.getInstance().level != null
-                && Minecraft.getInstance().level.getBlockEntity(menu.pos()) instanceof ReceivingBoxBlockEntity be) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level != null
+                && minecraft.level.getBlockEntity(menu.pos()) instanceof ReceivingBoxBlockEntity be) {
             box = be;
         }
         if (tab == 0) {
             List<String[]> list = filteredMarkets();
             if (data == null) {
-                graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"), LIST_X, LIST_Y, SUBTLE, false);
+                graphics.drawString(this.font, LOADING_LABEL, LIST_X, LIST_Y, SUBTLE, false);
             } else if (list.isEmpty()) {
                 graphics.drawString(this.font, "暂无市场，请先在交易站创建市场", LIST_X, LIST_Y, WARN, false);
             }
@@ -315,7 +328,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         } else if (tab == 2) {
             int line = 22;
             if (box == null) {
-                graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"), 68, line, SUBTLE, false);
+                graphics.drawString(this.font, LOADING_LABEL, 68, line, SUBTLE, false);
             } else {
                 graphics.drawString(this.font, Component.translatable("gui.create_village_transit.receiving_box.status_line",
                         box.status(), box.hasAddress() ? box.fullAddress() : "-"), 68, line, TEXT, false);
@@ -332,8 +345,8 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             }
         } else {
             int line = 24;
-            for (String key : GUIDE_KEYS) {
-                graphics.drawString(this.font, Component.translatable(key), 68, line, TEXT, false);
+            for (Component guide : GUIDE_LABELS) {
+                graphics.drawString(this.font, guide, 68, line, TEXT, false);
                 line += 12;
             }
         }
