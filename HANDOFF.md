@@ -67,6 +67,14 @@
 - `src/main/java/com/experiencedbutter/villagetransit/freight/market/OrganizationService.java`：非创建且聚焦非空白 ID 时直接按键查组织（保留原精确 ID 比较），共用 `appendIfMember` helper，保持成员/领导/解散过滤与原顺序；
 - 主代理已审核 diff 并在父会话执行 `gradlew.bat build --offline --no-watch-fs --console=plain` → BUILD SUCCESSFUL in 29s，44 套件 / 357 测试全部通过；工作区干净。
 
+### 2.6 货运持久化编解码模块（`astra-perf-codec`，已审核提交 `94711f6`）
+
+- `src/main/java/com/experiencedbutter/villagetransit/freight/persist/FreightStateCodec.java`：
+  - schema version 校验用无正则分配的 ASCII 数字 helper `isIntegerLiteral` 替代每条文档 `String.matches("-?\\d+")`，保持原精确语法/错误消息；
+  - 序列化/反序列化时预分配 ArrayList 容量（entries/bindings/lines/members），并在单次调用内捕获 registry/order 快照，减少重复快照与扩容；
+  - `FreightPersistence.java` 审核后未改动；
+- 主代理审核通过并在父会话执行离线完整构建 → BUILD SUCCESSFUL in 13s，44 套件 / 357 测试全部通过；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
