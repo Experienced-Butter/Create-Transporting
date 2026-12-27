@@ -385,3 +385,9 @@
 - 逐一通读 mixin 包全部 9 类并交叉核对：9 个 @Mixin、11 个 @Inject（6 HEAD、4 RETURN、1 TAIL，8 个 cancellable；无 @Redirect/@ModifyReturnValue/显式 priority/remap）；
 - 4 个 extractItem 的空值/空栈守卫及 unseal(result, !simulate) 各自保护不同入口；unmount 每次写槽后重新取 getSlots，不能证明固定槽数；3 个掉落路径均先重入原方法再 cancel；站点邮件 HEAD/TAIL 分别委托；车厢交互路径重复方块读取无显著收益证据，SeatKey/位置快照/getStorage/held.isEmpty 跨调用不能证明省去/延后等价；保留菜单编码/栈拷贝/补货/标脏顺序；
 - 结论：0 文件改动、0 补丁，全部签名/调用顺序/首尾注入/返回/取消/NBT/组件/API 原样；子代理自报 17 轮，满足 ≥15 轮；工作区基于上一提交保持干净，未合并 main、未 push。
+
+### 2.47 剩余网络负载/API/日志/诊断/Food 小型支撑模块（stra-perf-miscsupport，已审核提交 1875228）
+
+- util/CateringLog.java：新增静态不可变 TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")，session header 与事件时间戳复用（无 zone 的 LocalDateTime.now()、格式/时区/文本/sessionStart/emit/writeToFile/close 行为不变，grep 无其它 inline ofPattern）；
+- 其余 18 文件审阅后未改：12 个剩余 network action/request payload（record/StreamCodec）、VillageTransitApi（CopyOnWriteArrayList/逐监听器 try-catch/顺序）、ArrivalSummary、CateringLogEvents、AviationDiagnostics、FoodProfile、FoodEffect；
+- 子代理自报 17 轮真实助手回复；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 1875228；工作区干净。
