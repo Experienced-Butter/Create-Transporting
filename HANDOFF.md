@@ -76,6 +76,20 @@
   - `FreightPersistence.java` 审核后未改动；
 - 主代理审核通过并在父会话执行离线完整构建 → BUILD SUCCESSFUL in 13s，44 套件 / 357 测试全部通过；工作区干净。
 
+### 2.7 收货箱纯规则模块（`astra-perf-boxrule`，已审核提交 `1d1bf8f`）
+
+- `freight/box/ReceivingBox.java`：`autoOutputMatched` / `extractMismatched` 延迟创建结果列表，无输出返回 `List.of()`，保留 ACTIVE 门禁、迭代顺序、`iterator.remove` 与不可变返回语义；
+- `freight/box/FreightPackageItem.java`：抽取 `contents(CompoundTag)` helper，`appendHoverText` 保留 `FreightPackageItem` 类型门禁并只复制一次 `CustomData` 快照读取 packageId/orderId/target/contents；
+- 主代理已审核并随 `1d1bf8f` 提交；与下一项一起的离线构建通过。
+
+### 2.8 编解码会话补轮后续（`astra-perf-codec`，已审核提交 `d636937`）
+
+- 为补齐平台“助手回复轮数 ≥15”要求，主代理在同一 `astra-perf-codec` 会话追加真实任务；子代理报告已完成超过 15 轮真实分步审查与修改；
+- `freight/state/FreightStatePersistence.java`：顶层 markets/organizations/orders/packages 快照各取一次并按 size 预分配；`validateMarketNumericFields` 缓存 `markets`/JsonArray；`createdAtMillis` 单次 `get`；`optionalStringSet` 预分配并缓存 trim；schema 校验采用与 Codec 相同的 ASCII `isIntegerLiteral`；
+- `freight/state/Market.java`：缓存两个 `Collections.unmodifiableSet` 视图（底层 `LinkedHashSet` 不变，顺序/实时视图/不可变语义不变）；
+- `FreightPersistence.java` 未改；主代理独立验证 `gradlew.bat build --offline --no-watch-fs --console=plain` → BUILD SUCCESSFUL in 33s，覆盖 boxrule + codec 后续共 4 个文件，357 测试全部通过；提交 `d636937`；
+- 提醒：平台质量页按助手回复回合数 ≥15 判定；若其他会话结束时不足 15，必须在同一会话追加真实任务补齐，禁止撤回/机械凑数（用户明确要求）。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
