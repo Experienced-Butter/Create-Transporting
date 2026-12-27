@@ -51,7 +51,7 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
 
     public static java.util.Collection<FoodDispenserBlockEntity> loadedIn(Level level) {
         var map = ALL_BY_DIM.get(level.dimension());
-        return map == null ? java.util.List.of() : java.util.List.copyOf(map.values());
+        return map == null || map.isEmpty() ? java.util.List.of() : java.util.List.copyOf(map.values());
     }
 
     public static java.util.List<FoodDispenserBlockEntity> boundTo(Level level, int targetType, BlockPos targetPos) {
@@ -84,7 +84,8 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
 
     /** Places one portion into the first free slot; returns false when full or the item is not a supported food. */
     public boolean accept(ItemStack stack) {
-        if (!FoodRegistry.isSupportedFood(stack) || Packaging.isPackaged(stack)) {
+        // FoodRegistry rejects packaged stacks before looking up a profile.
+        if (!FoodRegistry.isSupportedFood(stack)) {
             return false;
         }
         for (int i = 0; i < items.size(); i++) {
@@ -101,16 +102,16 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
         if (slot < 0 || slot >= items.size()) {
             return ItemStack.EMPTY;
         }
-        ItemStack stack = items.get(slot);
-        items.set(slot, ItemStack.EMPTY);
+        ItemStack stack = items.set(slot, ItemStack.EMPTY);
         changed();
         return stack;
     }
 
     public int filledSlots() {
+        // Both items() and the stacks are mutable; count live slots without allocating an iterator.
         int count = 0;
-        for (ItemStack stack : items) {
-            if (!stack.isEmpty()) {
+        for (int i = 0, size = items.size(); i < size; i++) {
+            if (!items.get(i).isEmpty()) {
                 count++;
             }
         }
@@ -144,8 +145,8 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
 
     @Override
     public boolean isEmpty() {
-        for (ItemStack stack : items) {
-            if (!stack.isEmpty()) {
+        for (int i = 0, size = items.size(); i < size; i++) {
+            if (!items.get(i).isEmpty()) {
                 return false;
             }
         }
@@ -159,10 +160,14 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
 
     @Override
     public ItemStack removeItem(int slot, int amount) {
-        if (slot < 0 || slot >= items.size() || items.get(slot).isEmpty() || amount <= 0) {
+        if (slot < 0 || slot >= items.size() || amount <= 0) {
             return ItemStack.EMPTY;
         }
-        ItemStack out = items.get(slot).copyWithCount(1);
+        ItemStack stack = items.get(slot);
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack out = stack.copyWithCount(1);
         items.set(slot, ItemStack.EMPTY);
         changed();
         return out;
@@ -173,9 +178,7 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
         if (slot < 0 || slot >= items.size()) {
             return ItemStack.EMPTY;
         }
-        ItemStack out = items.get(slot);
-        items.set(slot, ItemStack.EMPTY);
-        return out;
+        return items.set(slot, ItemStack.EMPTY);
     }
 
     @Override
@@ -197,7 +200,7 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return FoodRegistry.isSupportedFood(stack) && !Packaging.isPackaged(stack);
+        return FoodRegistry.isSupportedFood(stack);
     }
 
     @Override
@@ -211,7 +214,8 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
     private void changed() {
         setChanged();
         if (level instanceof ServerLevel serverLevel) {
-            serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            BlockState state = getBlockState();
+            serverLevel.sendBlockUpdated(worldPosition, state, state, 3);
         }
     }
 
