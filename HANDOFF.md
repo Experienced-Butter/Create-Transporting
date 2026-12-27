@@ -286,6 +286,13 @@
 - 主代理按行块脚本应用时补齐了被行范围覆盖的私有构造器与 isConnectorLocked 闭合花括号（纯语法修复，行为不变）；
 - 子代理自报 19 轮/约 18 次调用；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `8fecf40`；工作区干净。
 
+### 2.37 客户端缓存/Ponder 注册模块（`astra-perf-clienthooks`，已审核提交 `ed0e32c`）
+
+- `client/VillageTransitPonderPlugin.java`：只保留实际有益改动——静态不可变 `SCENE_BLOCK_POS=(2,1,2)` 复用，4 处场景 setBlock/showSection 合并为 `showSceneBlock(scene, util, state)`（showSection 显式用原 int,int,int 重载，方向 NORTH、坐标、顺序、场景 ID/标题/文本/idle/时长不变）；移除未使用的 `lampBlock`/`tradeBlock` 局部变量；
+- 子代理严格等价复核后主动撤回两项建议，主代理已按最小收窄还原：ClientStationCache/ClientLampCache 的 clear() 空表 guard（HashMap.clear 自身已保护 size>0，非高收益），VillageTransitPonderPlugin 的单例/registered 幂等 register（静态状态会改变公共 register() 二次调用语义且非线程安全，无法确认 PonderIndex 重载行为）；
+- `ClientShelfSync.java`、`PonderRegistration.java`、`ClientSetup.java` 复核后未改；
+- 子代理累计 28 个带工具调用的助手步骤，满足 ≥15；主代理收窄后离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `ed0e32c`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
