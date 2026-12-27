@@ -58,12 +58,13 @@ public final class VillageTransitData extends SavedData {
     }
 
     public StationRecord getOrCreate(ResourceKey<Level> dimension, BlockPos pos) {
-        GlobalPos key = GlobalPos.of(dimension, pos.immutable());
+        BlockPos immutablePos = pos.immutable();
+        GlobalPos key = GlobalPos.of(dimension, immutablePos);
         StationRecord existing = stations.get(key);
         if (existing != null) {
             return existing;
         }
-        StationRecord record = new StationRecord(pos.immutable());
+        StationRecord record = new StationRecord(immutablePos);
         stations.put(key, record);
         setDirty();
         return record;
@@ -90,12 +91,13 @@ public final class VillageTransitData extends SavedData {
     }
 
     public LampRecord getOrCreateLamp(ResourceKey<Level> dimension, BlockPos pos) {
-        GlobalPos key = GlobalPos.of(dimension, pos.immutable());
+        BlockPos immutablePos = pos.immutable();
+        GlobalPos key = GlobalPos.of(dimension, immutablePos);
         LampRecord existing = lamps.get(key);
         if (existing != null) {
             return existing;
         }
-        LampRecord record = new LampRecord(pos.immutable());
+        LampRecord record = new LampRecord(immutablePos);
         lamps.put(key, record);
         setDirty();
         return record;
@@ -199,7 +201,11 @@ public final class VillageTransitData extends SavedData {
         long last = routeFatigueTick.getOrDefault(key, now);
         double fatigue = state == null ? 0.0
                 : state[0] * Math.pow(0.5, (now - last) / (cfg.routeFatigueHalfLifeSeconds * 20.0));
-        routeFatigue.put(key, new double[] {fatigue + 1.0});
+        if (state == null) {
+            routeFatigue.put(key, new double[] {fatigue + 1.0});
+        } else {
+            state[0] = fatigue + 1.0;
+        }
         routeFatigueTick.put(key, now);
         setDirty();
     }

@@ -152,7 +152,12 @@ public final class TrainManifest {
             entry.putInt("Carriage", key.carriage());
             entry.putInt("Kind", key.kind());
             entry.putLong("Seat", key.local().asLong());
-            entry.putIntArray("Values", values.stream().mapToInt(Integer::intValue).toArray());
+            int[] rawValues = new int[values.size()];
+            int valueIndex = 0;
+            for (Integer value : values) {
+                rawValues[valueIndex++] = value;
+            }
+            entry.putIntArray("Values", rawValues);
             mealValuesTag.add(entry);
         });
         tag.put("MealValues", mealValuesTag);
@@ -280,7 +285,7 @@ public final class TrainManifest {
         }
 
         static java.util.List<SeatKey> load(ListTag list) {
-            java.util.List<SeatKey> keys = new java.util.ArrayList<>();
+            java.util.List<SeatKey> keys = new java.util.ArrayList<>(list.size());
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
                 keys.add(new SeatKey(entry.getInt("Carriage"), BlockPos.of(entry.getLong("Seat")), entry.getInt("Kind")));
