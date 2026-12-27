@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.4.0 — 2026-12-20
+## 0.4.0 — 2026-12-27
+
+### Added / Fixed — 0.4.0 正式版完成（村庄货运全链路）
+- **村庄↔村庄未加载区块交易闭环**：`FreightWorldData` 新增持久化 `PendingWaybills`/`Mailboxes` 全局待发队列与邮箱注册表；`GlobalStationMailMixin` 注入 Create `GlobalStation.runMailTransfer` 的 HEAD/TAIL，在列车停站时向站点邮箱端口 `offlineBuffer` 注入待发运单，并在到站时全局核验结算；全程不扫描方块、不强制加载区块，与玩家交易并发兼容。
+- **玩家组织交易站**：订单创建/手动接单/自动接单（`AcceptAllStockedOrders` 与“配置物品+最低单价”双模式）；3 格内 `StockTicker`/烈焰人库管检测、创造板条箱无限库存摘要读取；Create `broadcastPackageRequest` 打包请求；取消订单/取消接单/货物补发/过期处理与账务日志。
+- **Create 包裹核验与部分交付**：支持 Create 打包机将大订单拆成多个独立包裹（如 1024 面包拆为 576 + 448 等），按订单剩余需求逐包累计交付；多 mod 物品必须使用完整 `namespace:item`，订单创建/调试修改会规范化物品 ID 而不误改其他命名空间。
+- **收货箱实体原包保留**：已结算的 Create 包裹保留原始包裹物品并写入 `cv_settled=1b` 防重复结算；玩家/漏斗取出后自行解包，不再把内容物虚拟吸收进账簿；超过箱容量的包裹留在邮箱端口缓冲/列车中，随取包释放格子继续进入。
+- **错误/未匹配包裹**：错误放入收货箱的外发包裹（目标地址 ≠ 本箱地址）保持原包，不被漏斗/拆包消耗，由列车到站带到目标地址；未匹配已接单订单的包裹保留并去重日志（同一包裹只记录一次 kept），不重复扣款。
+- **红旗与 GUI**：收货箱复用 Create 原版邮箱旗帜模型与位置（仅外发包存在时立起）；交易站隐藏 `COMPLETED/CANCELLED/EXPIRED` 订单、每秒 `refreshOnly` 实时刷新且 Esc 关闭后不会自动弹出；超长订单 payload 使用 GZIP/Base64 + 安全截断，修复 32767 字符上限导致打开交易站被踢下线；客户端订单行解析缓存、压缩结果 LRU 缓存、自动接单/包裹匹配索引等低风险性能优化。
+- **数据一致性**：已结算 domain package 标记为 `DELIVERED`；历史完成订单旧包加载时校正（兼容无运输元数据的 legacy DELIVERED 形态）；终态订单历史保留最新 500 条并清理无引用旧包；空白 legacy State 不再触发解析失败；大存档继续使用 `StateCompressed` 压缩字节数组。
+- **验证**：357 个纯 Java 单元/性能测试全部通过（`gradlew clean build --offline --no-watch-fs` BUILD SUCCESSFUL）；实机验证覆盖村庄↔村庄未加载交易、玩家组织下单/自动接单/取消/补发、多 mod 物品、同物品并发订单、Create 包裹自动装车/未加载到站结算/原包保留、红旗/GUI/重启持久化；最终产物 `build/libs/create_village_transit-0.4.0.jar`（1,208,467 字节，2026-12-27 17:06:30，SHA-256 `ED6536B032AAF522402EAEF81485F2266C09499D130AEC819028DFC78BF5F60A`）。
 
 ### Changed / Fixed — 用户手动测试反馈修复
 - **收货箱 16 色**：移除单色 `receiving_box`，新增 16 个 `<颜色>_receiving_box`；箱体 16 色，五金/桶箍构建期重着色为淡蓝色；基础配方 `create:<颜色>_postbox + 绿宝石`，16 色通过 `create_village_transit:receiving_boxes` 标签 + 染料互相转化。

@@ -1,34 +1,38 @@
 # Create: Village Transit 0.4.0 发布检查单
 
-> 状态（2026-12-20）：**候选版 0.4.0 已构建**，等待最后一轮人工复测（交易站绿色火焰/红石、交易站 GUI 去模糊、仓储管理员自动出货、收货箱新 GUI/HUD）。尚未上传、未 push。
-> 手动验收步骤见 `v0.4-MANUAL-VERIFY.md`。
+> 状态（2026-12-27）：**0.4.0 正式版已完成并合并到 `v0.4.x` / `main`（本地，未 push、未上传）。**
+> 手动验收步骤见 `v0.4-MANUAL-VERIFY.md`；历史测试记录见 `v0.4-BETA-TEST-REPORT.md`。
 
 ## 已完成 / 已验证
 
-- [x] 344 个纯 Java 单元 + 性能冒烟测试通过（`gradlew build --no-watch-fs` → BUILD SUCCESSFUL）
-- [x] 专用服务器实机加载 0.4.0-beta 成功（`Done`；无 dist/Screen 错误；无收货箱配方错误）
-- [x] 客户端实机进入世界并截图确认：站台灯三行（第三行「交易站」）、货运控制台（文字清晰、11 个按钮）、村庄站点、旅客座垫、银行界面（标题「银行」）、收货箱界面（18 格/输入框/按钮）
-- [x] 16 色牌照物品模型补齐；jar 内牌照贴图 16、模型 16、物品模型 16
-- [x] `receiving_box` 配方改为 `create:light_blue_postbox` + `minecraft:emerald`；`market_station` 配方已加入
-- [x] 金币兑换方块显示名改为「银行 / Bank」（旧注册 id `trade_station` 保留兼容）
-- [x] 新交易站方块 `market_station`（显示名「交易站 / Trade Station」）注册、BE 保存 organizationId、右键打开货运控制台
-- [x] 站台灯「村庄站点 / 交易站」二选一模式：`LampRecord.bindVillage/bindTradeStation/mode()` 集中互斥逻辑，槽 0/2、状态、点亮、红石卸客、收货箱组织模式与命令已按模式处理
+- [x] 357 个纯 Java 单元 + 性能测试全部通过（`gradlew clean build --offline --no-watch-fs` → BUILD SUCCESSFUL）
+- [x] 专用服务器与客户端实机加载 0.4.0 成功；无 freight 数据解析失败、无 NBT 保存溢出；启动时 `Dev joined`
+- [x] 村庄↔村庄自动交易：未加载区块下完整跑通“生成 → 全局待发队列 → 列车装车 → 到站 → 核验结算 → COMPLETED”，与玩家交易并发
+- [x] 交易站 `market_station` 方块放置、右键打开、订单创建/接单/取消/取消接单/补发/过期/自动接单双模式实机验证
+- [x] StockTicker / 烈焰人库管 3 格内检测与创造板条箱无限面包读取；Create 打包请求成功提交
+- [x] 多 mod 物品（`create:blaze_burner`）完整命名空间下单、打包、核验、结算
+- [x] 同物品同地址并发订单匹配正常；取消/补发正常
+- [x] Create 原版包裹：错误放入 c1 箱→红旗→列车带走→c3 到站核验结算；结算后原包保留并带 `cv_settled` 防重复；拆分包 576+448 累计完成 1024 订单
+- [x] 收货箱 GUI 正常、交易站挂起/已完成隐藏、Esc 关闭不再被刷新包弹回；payload 压缩防超长踢人
+- [x] 自动接单配置模式（最低价、未配置物品保持 OPEN）与取消账务日志验证
+- [x] 已结算 domain package 状态 `DELIVERED`；历史完成订单旧包加载校正；旧 `DELIVERED` 无运输元数据兼容；终态订单历史裁剪
+- [x] 压缩存档（`StateCompressed`）、`PendingWaybills`、`Mailboxes`、空白 State 保护与重启持久化验证
+- [x] 交易站每秒刷新 `refreshOnly`、客户端行解析缓存、payload LRU 压缩缓存、自动接单/包裹匹配预索引优化审核通过
+- [x] 版本号 `0.4.0`、CHANGELOG / README / 测试报告 / 检查单定稿
+- [x] 最终产物构建并核对：
+  - `build/libs/create_village_transit-0.4.0.jar`
+  - 1,208,467 字节 / 2026-12-27 17:06:30
+  - SHA-256 `ED6536B032AAF522402EAEF81485F2266C09499D130AEC819028DFC78BF5F60A`
 
-## 0.4.0 正式版前必须完成
+## 按逻辑验收 / 未做完整实机
 
-- [ ] 实际放置 `market_station` 方块并右键打开货运控制台（实机；模型/资源已由客户端日志确认无加载错误）
-- [ ] `/cvtransit freight ...` 管理命令运行时验证（至少 market create/list、org create、join、village auto set、order list/accept/settle；`FreightWorldData` 市场/组织/join/自动配置/自动生成订单入队/队列 submitAction 已由 `-Dcvtransit.freightSelfTest` 运行时 PASS（pending=2）验证，但控制台输入仍未直接验证）
-- [ ] Create 蛙港/包裹端口端到端实机：`FreightPackageItem` 经 Create 包裹物流流转并进入收货箱/结算（当前仅完成 PackageItem 继承、地址写入与收货箱 ItemHandler 能力）
-- [ ] FTB Teams 实机环境验证（当前仅反射兼容骨架，本机未安装 FTB Teams）
-- [ ] 客户端实机验证站台灯模式切换：绑定村庄后再绑定交易站（及反向）互斥生效、状态/点亮变化
-- [ ] 备份/存档兼容检查：旧 `trade_station` id 存档仍显示为银行（注册 id 保留）；旧灯记录双绑定已在 `LampRecord.load` 归一化为村庄模式（代码已处理，仍需旧存档实机确认）
-- [ ] 版本号 `0.4.0`、CHANGELOG/RELEASE_NOTES 定稿、`build/libs/create_village_transit-0.4.0.jar` 构建并核对内容
-- [x] 将 `FreightSelfTest` 移入 debugAddon 或移除（已从 main source 移除；beta jar 已确认不含 `FreightSelfTest.class`）
-- [ ] 发布材料（CurseForge/Modrinth 说明、截图、依赖列表）与用户明确授权上传（不自动上传、不自动 git push）
+- [ ] 超过 18 个独立包裹的完整容量压力测试：当前按逻辑验收（原包保留 + `cv_settled` 防重复 + 端口缓冲/列车重试 + 已交付进度持久化），未在实机跑完整 30+ 包
+- [ ] 24H 超时完整等待：按逻辑/代码验证到达包裹 `expiresAtMillis == Long.MAX_VALUE`，未真实等待 24 小时
+- [ ] 内容异常包裹（错误物品/数量不足）：按逻辑验收不结算且保留，用户确认无需实机
+- [ ] `/cvtransit freight` 旧管理命令控制台逐条实机重测（0.4.0 新增玩家交易均由交易站 GUI / 调试命令与实机流程验证）
 
-## 当前 beta 产物
+## 外部环境 / 发布后事项
 
-- `build/libs/create_village_transit-0.4.0-beta.jar`
-- 1,001,850 字节 / 2026-12-20 13:38:20（`gradlew clean build --no-watch-fs` 重新生成）
-- SHA-256 `90622E2D3F3327559A1356B076E7C8B8DB644280EEECC77570E37C21A12A0849`
-- 未上传、未 `git push`
+- [ ] FTB Teams 实机环境验证（本机未安装 FTB Teams；无该 mod 时安全降级）
+- [ ] 发布材料（CurseForge/Modrinth 描述、截图、依赖列表）
+- [ ] 用户明确授权后上传发布与 `git push`（本工程不自动上传、不自动 push）
