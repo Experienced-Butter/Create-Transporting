@@ -113,6 +113,13 @@ public final class SeatNpcs {
                 boolean ridden = riddenSeatIndexes.contains(index);
                 if (!present && !ridden) {
                     spawn(level, entity, index, seat, Travellers.data(entry.getValue()), train.id);
+                    // Reflect any passenger/mapping changes made by spawn before later manifest entries.
+                    occupiedPassengerSeats.clear();
+                    for (Entity passenger : entity.getPassengers()) {
+                        occupiedPassengerSeats.add(passenger.getPersistentData().getString(SEAT));
+                    }
+                    riddenSeatIndexes.clear();
+                    riddenSeatIndexes.addAll(contraption.getSeatMapping().values());
                 }
             }
         }
