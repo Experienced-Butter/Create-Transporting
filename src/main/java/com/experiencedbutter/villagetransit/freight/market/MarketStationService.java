@@ -4,6 +4,7 @@ import com.experiencedbutter.villagetransit.freight.TradeEntityRef;
 import com.experiencedbutter.villagetransit.freight.engine.AcceptOrderAction;
 import com.experiencedbutter.villagetransit.freight.engine.CancelOrderAction;
 import com.experiencedbutter.villagetransit.freight.service.FreightWorldData;
+import com.experiencedbutter.villagetransit.freight.state.Market;
 import com.experiencedbutter.villagetransit.network.MarketStationDataPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -19,7 +20,9 @@ import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
 
+import java.util.HashMap;
 import java.util.Optional;
+import java.util.function.Function;
 
 /** Server side of the trade station GUI: state snapshot, market/org binding and order actions. */
 public final class MarketStationService {
@@ -36,6 +39,10 @@ public final class MarketStationService {
                 .append('|').append(isMember(o, player)).append('\n'));
         StringBuilder orders = new StringBuilder();
         String marketFilter = be.marketId();
+        // Name lookup scans all markets. Share hits and misses only within this snapshot,
+        // keeping ID lookup separate because a market name can also be another market's ID.
+        var marketsByName = new HashMap<String, Optional<Market>>();
+        Function<String, Optional<Market>> lookupName = wd.state()::marketByName;
         java.util.List<com.experiencedbutter.villagetransit.freight.FreightOrder> visible = new java.util.ArrayList<>();
         for (var o : wd.state().orders().values()) {
             if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
@@ -46,7 +53,8 @@ public final class MarketStationService {
                 for (String tender : o.tenderMarkets()) {
                     if (tender.equals(marketFilter) || tender.equalsIgnoreCase(be.marketName())
                             || wd.state().market(tender).map(m -> m.id().equals(marketFilter)).orElse(false)
-                            || wd.state().marketByName(tender).map(m -> m.id().equals(marketFilter)).orElse(false)) {
+                            || marketsByName.computeIfAbsent(tender, lookupName)
+                                    .map(m -> m.id().equals(marketFilter)).orElse(false)) {
                         matches = true;
                         break;
                     }
@@ -57,10 +65,19 @@ public final class MarketStationService {
         }
         visible.sort(java.util.Comparator.comparingInt(o -> orderSortRank(o, be.organizationId())));
         for (var o : visible) {
-            String items = o.lines().stream().map(l -> l.itemId() + "x" + l.required())
-                    .reduce((a, b) -> a + "," + b).orElse("-");
-            String buyer = o.buyer().kind().name().toLowerCase(java.util.Locale.ROOT) + ":" + o.buyer().id();
-            String seller = o.seller().map(TradeEntityRef::id).orElse("<open>");
+            TradeEntityRef buyer = o.buyer();
+            String buyerKind = partyKind(buyer);
+            TradeEntityRef seller = o.seller().orElse(null);
+            orders.append(o.id()).append('|').append(o.status()).append('|')
+                    .append(buyerKind).append(':').append(buyer.id()).append('|')
+                    .append(seller == null ? "<open>" : seller.id()).append('|');
+            boolean firstItem = true;
+            for (var line : o.lines()) {
+                if (!firstItem) orders.append(',');
+                orders.append(line.itemId()).append('x').append(line.required());
+                firstItem = false;
+            }
+            if (firstItem) orders.append('-');
             String address = o.deliveryAddresses().isEmpty() ? "-" : o.deliveryAddresses().iterator().next();
             String boxPos = wd.state().addresses().findActive(address)
                     .map(com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding::stationId)
@@ -69,21 +86,19 @@ public final class MarketStationService {
             for (String marketId : o.tenderMarkets()) {
                 if (orderMarkets.length() > 0) orderMarkets.append(',');
                 orderMarkets.append(wd.state().market(marketId)
-                        .or(() -> wd.state().marketByName(marketId))
-                        .map(com.experiencedbutter.villagetransit.freight.state.Market::name).orElse(marketId));
+                        .or(() -> marketsByName.computeIfAbsent(marketId, lookupName))
+                        .map(Market::name).orElse(marketId));
             }
             if (orderMarkets.length() == 0) {
                 orderMarkets.append(be.marketName().isBlank() ? "-" : be.marketName());
             }
-            orders.append(o.id()).append('|').append(o.status()).append('|').append(buyer)
-                    .append('|').append(seller).append('|').append(items).append('|')
-                    .append(o.goodsTotal()).append('|').append(o.freightFee()).append('|')
+            orders.append('|').append(o.goodsTotal()).append('|').append(o.freightFee()).append('|')
                     .append(orderMarkets).append('|').append(address).append('|').append(boxPos)
-                    .append('|').append(partyKind(o.buyer())).append('|').append(o.buyer().id())
-                    .append('|').append(partyLabel(wd, o.buyer()))
-                    .append('|').append(o.seller().map(MarketStationService::partyKind).orElse("-"))
-                    .append('|').append(o.seller().map(TradeEntityRef::id).orElse("-"))
-                    .append('|').append(o.seller().map(s -> partyLabel(wd, s)).orElse("-"))
+                    .append('|').append(buyerKind).append('|').append(buyer.id())
+                    .append('|').append(partyLabel(wd, buyer))
+                    .append('|').append(seller == null ? "-" : partyKind(seller))
+                    .append('|').append(seller == null ? "-" : seller.id())
+                    .append('|').append(seller == null ? "-" : partyLabel(wd, seller))
                     .append('\n');
         }
         StringBuilder configs = new StringBuilder();

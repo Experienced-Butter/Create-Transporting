@@ -16,16 +16,26 @@ public final class OrganizationService {
     public static OrgDataPayload buildData(ServerPlayer player, String focusOrgId, boolean allowCreate) {
         String actor = player.getGameProfile().getName();
         StringBuilder out = new StringBuilder();
-        for (TradeOrganization org : FreightWorldData.get(player.getServer()).state().organizations().values()) {
-            if (org.isDissolved()) continue;
-            boolean member = org.leaderId().equals(actor) || org.members().contains(actor);
-            if (!member) continue;
-            if (!allowCreate && focusOrgId != null && !focusOrgId.isBlank() && !org.id().equals(focusOrgId)) continue;
-            out.append(org.id()).append('|').append(org.name()).append('|').append(org.leaderId())
-                    .append('|').append(org.leaderId().equals(actor)).append('|')
-                    .append(String.join(",", org.members())).append('\n');
+        var state = FreightWorldData.get(player.getServer()).state();
+        if (!allowCreate && focusOrgId != null && !focusOrgId.isBlank()) {
+            // Avoid copying the full organization map. Lookup trims IDs; the focus filter must not.
+            var org = state.organization(focusOrgId).orElse(null);
+            if (org != null && org.id().equals(focusOrgId)) appendIfMember(out, org, actor);
+        } else {
+            for (TradeOrganization org : state.organizations().values()) {
+                appendIfMember(out, org, actor);
+            }
         }
         return new OrgDataPayload(out.toString(), focusOrgId == null ? "" : focusOrgId, allowCreate);
+    }
+
+    private static void appendIfMember(StringBuilder out, TradeOrganization org, String actor) {
+        if (org.isDissolved()) return;
+        boolean leader = org.leaderId().equals(actor);
+        var members = org.members();
+        if (!leader && !members.contains(actor)) return;
+        out.append(org.id()).append('|').append(org.name()).append('|').append(org.leaderId())
+                .append('|').append(leader).append('|').append(String.join(",", members)).append('\n');
     }
 
     public static void sendData(ServerPlayer player, String focusOrgId, boolean allowCreate) {
