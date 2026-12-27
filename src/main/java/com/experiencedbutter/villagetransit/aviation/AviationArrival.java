@@ -59,15 +59,13 @@ public final class AviationArrival {
         List<java.util.List<Integer>> gotOffMeals = new ArrayList<>();
         for (Iterator<Map.Entry<TrainManifest.SeatKey, ItemStack>> it = manifest.seats().entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();
-            if (entry.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+            TrainManifest.SeatKey key = entry.getKey();
+            if (key.kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
                 continue;
             }
             PassengerData passenger = Travellers.data(entry.getValue());
             if (passenger == null) {
-                manifest.mealCount().remove(entry.getKey());
-                manifest.mealBonus().remove(entry.getKey());
-                manifest.mealValues().remove(entry.getKey());
-                manifest.seatTravelDistance().remove(entry.getKey());
+                removeSeatData(manifest, key);
                 it.remove();
                 continue;
             }
@@ -75,10 +73,7 @@ public final class AviationArrival {
             boolean patienceGone = aged == null;
             PassengerData after = patienceGone ? passenger.withPatience(0) : Travellers.data(aged);
             if (patienceGone || Rewards.wantsOff(after.purpose(), village, VTConfig.get())) {
-                List<Integer> portions = manifest.mealValues().remove(entry.getKey());
-                manifest.mealCount().remove(entry.getKey());
-                manifest.mealBonus().remove(entry.getKey());
-                manifest.seatTravelDistance().remove(entry.getKey());
+                List<Integer> portions = removeSeatData(manifest, key);
                 it.remove();
                 gotOff.add(after);
                 gotOffMeals.add(portions == null ? List.of() : portions);
@@ -94,10 +89,7 @@ public final class AviationArrival {
         }
         // Drop meal data belonging to seats that no longer exist (e.g. when settle() returned early
         // because every removed traveller was within the free distance).
-        manifest.mealBonus().keySet().removeIf(key -> !manifest.seats().containsKey(key));
-        manifest.mealCount().keySet().removeIf(key -> !manifest.seats().containsKey(key));
-        manifest.mealValues().keySet().removeIf(key -> !manifest.seats().containsKey(key));
-        manifest.seatTravelDistance().keySet().removeIf(key -> !manifest.seats().containsKey(key));
+        pruneOrphanSeatData(manifest);
         returnPendingContainers(level, structureId, manifest, lamp.village.pos().above());
         int boarded = lamp.boardingSuppressedUntilUndock ? 0 : SeatBoarding.board(manifest, seats, Set.of(), village);
         data.setDirty();
@@ -150,7 +142,8 @@ public final class AviationArrival {
         for (Iterator<Map.Entry<TrainManifest.SeatKey, ItemStack>> it = manifest.seats().entrySet().iterator();
              it.hasNext(); ) {
             Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();
-            if (entry.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+            TrainManifest.SeatKey key = entry.getKey();
+            if (key.kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
                 continue;
             }
             ItemStack stack = entry.getValue();
@@ -159,19 +152,13 @@ public final class AviationArrival {
             }
             PassengerData passenger = Travellers.data(stack);
             if (passenger == null) {
-                manifest.mealCount().remove(entry.getKey());
-                manifest.mealBonus().remove(entry.getKey());
-                manifest.mealValues().remove(entry.getKey());
-                manifest.seatTravelDistance().remove(entry.getKey());
+                removeSeatData(manifest, key);
                 it.remove();
                 continue;
             }
             ItemStack aged = Travellers.ageOnBoard(stack);
             PassengerData after = aged == null ? passenger.withPatience(0) : Travellers.data(aged);
-            List<Integer> portions = manifest.mealValues().remove(entry.getKey());
-            manifest.seatTravelDistance().remove(entry.getKey());
-            manifest.mealCount().remove(entry.getKey());
-            manifest.mealBonus().remove(entry.getKey());
+            List<Integer> portions = removeSeatData(manifest, key);
             it.remove();
             removed++;
             if (com.experiencedbutter.villagetransit.train.DisembarkRules.isOriginAtStation(passenger, lamp.village)) {
@@ -188,10 +175,7 @@ public final class AviationArrival {
         }
         // Drop meal data belonging to seats that no longer exist (e.g. when settle() returned early
         // because every removed traveller was within the free distance).
-        manifest.mealBonus().keySet().removeIf(key -> !manifest.seats().containsKey(key));
-        manifest.mealCount().keySet().removeIf(key -> !manifest.seats().containsKey(key));
-        manifest.mealValues().keySet().removeIf(key -> !manifest.seats().containsKey(key));
-        manifest.seatTravelDistance().keySet().removeIf(key -> !manifest.seats().containsKey(key));
+        pruneOrphanSeatData(manifest);
         returnPendingContainers(level, structureId, manifest, lamp.village.pos().above());
         data.setDirty();
         if (VTConfig.get().logTransfers) {
@@ -261,6 +245,24 @@ public final class AviationArrival {
             seats.add(new TrainManifest.SeatKey(0, pos, TrainManifest.SeatKey.KIND_SUB_LEVEL));
         }
         return seats;
+    }
+
+    /** Removes all meal/travel metadata owned by one manifest seat and returns its meal portions. */
+    private static List<Integer> removeSeatData(TrainManifest manifest, TrainManifest.SeatKey key) {
+        List<Integer> portions = manifest.mealValues().remove(key);
+        manifest.mealCount().remove(key);
+        manifest.mealBonus().remove(key);
+        manifest.seatTravelDistance().remove(key);
+        return portions;
+    }
+
+    /** Keeps auxiliary meal maps bounded when a seat disappeared before its manifest entry was removed. */
+    private static void pruneOrphanSeatData(TrainManifest manifest) {
+        Map<TrainManifest.SeatKey, ItemStack> seats = manifest.seats();
+        manifest.mealBonus().keySet().removeIf(key -> !seats.containsKey(key));
+        manifest.mealCount().keySet().removeIf(key -> !seats.containsKey(key));
+        manifest.mealValues().keySet().removeIf(key -> !seats.containsKey(key));
+        manifest.seatTravelDistance().keySet().removeIf(key -> !seats.containsKey(key));
     }
 
     /** Finds the live sub-level object for an id (per-tick indexed lookup). */

@@ -72,6 +72,8 @@ public final class AviationEconomy {
             return new Payout(0, 0, 0, null, 0);
         }
         UUID structureId = SableBridge.uniqueId(subLevel).orElse(null);
+        Set<BlockPos> seats = structureId == null ? Set.of()
+                : com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(structureId);
         double averageDistance = count == 0 ? 0.0 : distanceSum / count;
         boolean aircraft = AviationTrack.isAircraft(structureId, cfg.aircraftThreshold);
         double premium = aircraft ? cfg.aviationPremium : cfg.groundPremium;
@@ -86,11 +88,10 @@ public final class AviationEconomy {
         }
         UUID ownerId = ownerFor(server, subLevel);
         ServerPlayer owner = ownerId == null ? null : server.getPlayerList().getPlayer(ownerId);
-        List<ServerPlayer> riders = ridersOn(server, subLevel);
+        List<ServerPlayer> riders = ridersOn(server, structureId, seats);
         if (cfg.logEconomy) {
             CreateVillageTransit.LOGGER.info("[aviation] riders check: seats={} found={}",
-                    structureId == null ? 0 : com.experiencedbutter.villagetransit.passenger.SeatBlockEntity
-                            .seatsOf(structureId).size(), riders.size());
+                    seats.size(), riders.size());
         }
         if (ownerId == null && cfg.aviationRequireName) {
             if (cfg.logEconomy) {
@@ -196,13 +197,11 @@ public final class AviationEconomy {
                 .orElse(null);
     }
 
-    private static List<ServerPlayer> ridersOn(MinecraftServer server, Object subLevel) {
-        UUID id = SableBridge.uniqueId(subLevel).orElse(null);
+    private static List<ServerPlayer> ridersOn(MinecraftServer server, UUID id, Set<BlockPos> seats) {
         List<ServerPlayer> riders = new ArrayList<>();
         if (id == null) {
             return riders;
         }
-        var seats = com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(id);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Object inside = SableBridge.containing(player).orElse(null);
             if (inside != null && SableBridge.uniqueId(inside).filter(id::equals).isPresent()) {
