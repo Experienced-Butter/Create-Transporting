@@ -136,6 +136,12 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         graphics.drawString(this.font, Component.translatable("gui.create_village_transit.travellers",
                 data.passengers().size(), data.capacity()), 8, ly, TEXT, false);
         ly += 12;
+        graphics.drawString(this.font, Component.literal("订单: " + data.activeVillageOrders() + "/32"),
+                8, ly, data.activeVillageOrders() >= 32 ? BAD : TEXT, false);
+        ly += 12;
+        graphics.drawString(this.font, Component.literal("待发包裹: " + data.pendingVillagePackages()),
+                8, ly, TEXT, false);
+        ly += 12;
         if (data.secondsToUpdate() > 0) {
             graphics.drawString(this.font, Component.translatable("gui.create_village_transit.next_arrival",
                     data.secondsToUpdate()), 8, ly, SUBTLE, false);

@@ -1,0 +1,21 @@
+﻿{
+  "replace": false,
+  "values": [
+    "create_village_transit:white_receiving_box",
+    "create_village_transit:orange_receiving_box",
+    "create_village_transit:magenta_receiving_box",
+    "create_village_transit:light_blue_receiving_box",
+    "create_village_transit:yellow_receiving_box",
+    "create_village_transit:lime_receiving_box",
+    "create_village_transit:pink_receiving_box",
+    "create_village_transit:gray_receiving_box",
+    "create_village_transit:light_gray_receiving_box",
+    "create_village_transit:cyan_receiving_box",
+    "create_village_transit:purple_receiving_box",
+    "create_village_transit:blue_receiving_box",
+    "create_village_transit:brown_receiving_box",
+    "create_village_transit:green_receiving_box",
+    "create_village_transit:red_receiving_box",
+    "create_village_transit:black_receiving_box"
+  ]
+}

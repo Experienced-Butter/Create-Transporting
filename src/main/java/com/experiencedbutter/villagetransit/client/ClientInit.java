@@ -29,5 +29,6 @@ public final class ClientInit {
         event.register(ModMenus.TRADE_STATION.get(), TradeStationScreen::new);
         event.register(ModMenus.SEAT_INSPECT.get(), SeatInspectScreen::new);
         event.register(ModMenus.FOOD_DISPENSER.get(), FoodDispenserScreen::new);
+        event.register(ModMenus.RECEIVING_BOX.get(), ReceivingBoxScreen::new);
     }
 }

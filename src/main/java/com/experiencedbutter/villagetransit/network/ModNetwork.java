@@ -35,6 +35,20 @@ public final class ModNetwork {
         registrar.playToClient(DispenserTargetRequestPayload.TYPE, DispenserTargetRequestPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetRequest);
         registrar.playToServer(DispenserTargetApplyPayload.TYPE, DispenserTargetApplyPayload.STREAM_CODEC, ModNetwork::handleDispenserTargetApply);
         registrar.playToClient(ShelfSyncPayload.TYPE, ShelfSyncPayload.STREAM_CODEC, ModNetwork::handleShelfSync);
+        registrar.playToServer(ReceivingBoxActionPayload.TYPE, ReceivingBoxActionPayload.STREAM_CODEC,
+                ModNetwork::handleReceivingBoxAction);
+        registrar.playToClient(FreightOverviewPayload.TYPE, FreightOverviewPayload.STREAM_CODEC,
+                ModNetwork::handleFreightOverview);
+        registrar.playToServer(FreightConsoleActionPayload.TYPE, FreightConsoleActionPayload.STREAM_CODEC,
+                ModNetwork::handleFreightConsoleAction);
+        registrar.playToClient(MarketStationDataPayload.TYPE, MarketStationDataPayload.STREAM_CODEC,
+                ModNetwork::handleMarketStationData);
+        registrar.playToServer(MarketStationActionPayload.TYPE, MarketStationActionPayload.STREAM_CODEC,
+                ModNetwork::handleMarketStationAction);
+        registrar.playToClient(OrgDataPayload.TYPE, OrgDataPayload.STREAM_CODEC, ModNetwork::handleOrgData);
+        registrar.playToServer(OrgActionPayload.TYPE, OrgActionPayload.STREAM_CODEC, ModNetwork::handleOrgAction);
+        registrar.playToClient(ReceivingBoxDataPayload.TYPE, ReceivingBoxDataPayload.STREAM_CODEC,
+                ModNetwork::handleReceivingBoxData);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
@@ -74,6 +88,9 @@ public final class ModNetwork {
         for (ItemStack stack : record.passengers) {
             copy.add(stack.copy());
         }
+        String villageId = key.dimension().location() + "@" + key.pos().toShortString();
+        var freightData = com.experiencedbutter.villagetransit.freight.service.FreightWorldData
+                .get(level.getServer());
         PacketDistributor.sendToPlayer(player, new StationDataPayload(
                 key.pos(),
                 record.state.ordinal(),
@@ -88,6 +105,8 @@ public final class ModNetwork {
                 record.lastReason == null ? "" : record.lastReason,
                 record.payoutWindowSum,
                 com.experiencedbutter.villagetransit.config.VTConfig.get().hourlyCapPerStation,
+                freightData.activeOrderCountForVillage(villageId),
+                freightData.pendingPackageCountForVillage(villageId),
                 copy));
         if (com.experiencedbutter.villagetransit.config.VTConfig.get().logCensus) {
             CreateVillageTransit.LOGGER.info("[sync] sent station data for {}", key.pos());
@@ -199,9 +218,311 @@ public final class ModNetwork {
         context.enqueueWork(() -> com.experiencedbutter.villagetransit.client.ClientShelfSync
                 .apply(payload.pos(), payload.held()));
     }
+    private static void handleReceivingBoxAction(ReceivingBoxActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            ServerLevel level = player.serverLevel();
+            BlockPos pos = payload.pos();
+            if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 64.0
+                    || !(level.getBlockEntity(pos)
+                    instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box)) {
+                return;
+            }
+            var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(level.getServer());
+            String mode = payload.mode() == null ? "" : payload.mode();
+            String market = payload.market() == null ? "" : payload.market().trim();
+            String suffix = payload.suffix() == null ? "" : payload.suffix().trim();
+            String actor = player.getGameProfile().getName();
+            if ("OVERVIEW".equals(mode)) {
+                PacketDistributor.sendToPlayer(player,
+                        new FreightOverviewPayload(com.experiencedbutter.villagetransit.freight.service.FreightOverviewText.build(wd)));
+                return;
+            }
+            String result = switch (mode) {
+                case "VILLAGE" -> box.bindVillageAddress(level, wd, market, suffix);
+                case "ORG" -> box.bindOrganizationAddress(level, wd, market, suffix, actor);
+                case "RENAME" -> {
+                    yield smartSetOrRename(box, level, wd, market, suffix, actor);
+                }
+                case "UNBIND" -> box.unbindAddress(wd);
+                case "SELECT_MARKET" -> box.selectMarket(wd, market);
+                default -> "unknown_action";
+            };
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("收货箱：" + result), false);
+            com.experiencedbutter.villagetransit.freight.box.ReceivingBoxService.sendData(player, level, pos);
+        });
+    }
+
+    /**
+     * "Set/Rename" for a receiving box: rename when already active, otherwise bind using the
+     * selected market+suffix. If the target lamp has a village station bound, village-mode is
+     * authoritative (never fall through to an unrelated "lamp needs trade station" error), and
+     * vice versa for a bound trade station.
+     */
+    private static String smartSetOrRename(
+            com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box,
+            ServerLevel level, com.experiencedbutter.villagetransit.freight.service.FreightWorldData wd,
+            String market, String suffix, String actor) {
+        if (box.hasAddress()) {
+            String renamed = box.renameAddress(wd, suffix);
+            if (!"quarantine_expired_rebind".equals(renamed)) {
+                return renamed;
+            }
+        }
+        String village = box.bindVillageAddress(level, wd, market, suffix);
+        if (village.startsWith("bound ")) {
+            return village;
+        }
+        if (village.equals("market_required") || village.equals("market_not_found")) {
+            return village;
+        }
+        boolean villageLampMatched = !village.equals("target_not_linked_to_lamp")
+                && !village.startsWith("lamp_has_no_village_station")
+                && !village.equals("target_not_selected");
+        if (villageLampMatched) {
+            return describeBindFailure("village", village);
+        }
+        String org = box.bindOrganizationAddress(level, wd, market, suffix, actor);
+        if (org.startsWith("bound ")) {
+            return org;
+        }
+        boolean orgLampMatched = !org.equals("target_not_linked_to_lamp")
+                && !org.startsWith("lamp_has_no_trade_station")
+                && !org.equals("target_not_selected");
+        if (orgLampMatched) {
+            return describeBindFailure("organization", org);
+        }
+        if (village.equals("target_not_selected") || org.equals("target_not_selected")) {
+            return "target_not_selected";
+        }
+        if (village.equals("target_not_linked_to_lamp") && org.equals("target_not_linked_to_lamp")) {
+            return village;
+        }
+        return "站台灯第一行需要绑定村庄站点或交易站";
+    }
+
+    private static String describeBindFailure(String side, String code) {
+        if ("not_organization_member".equals(code)) {
+            return "not_organization_member: 你必须是该组织成员才能绑定组织收货箱";
+        }
+        if (code.startsWith("village_not_in_market:")) {
+            String villageId = code.substring("village_not_in_market:".length());
+            return "村庄站点尚未加入该市场（村庄ID=" + villageId
+                    + "），请先执行 /cvtransit freight market joinvillage <市场> <村庄ID>";
+        }
+        if (code.startsWith("organization_not_in_market:")) {
+            String orgId = code.substring("organization_not_in_market:".length());
+            return "组织尚未加入该市场（组织ID=" + orgId + "），请先在交易站市场页加入市场";
+        }
+        return code;
+    }
+
+    private static void handleReceivingBoxData(ReceivingBoxDataPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                try {
+                    Class.forName("com.experiencedbutter.villagetransit.client.ReceivingBoxClientHooks")
+                            .getMethod("apply", ReceivingBoxDataPayload.class)
+                            .invoke(null, payload);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static void handleFreightOverview(FreightOverviewPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                try {
+                    Class.forName("com.experiencedbutter.villagetransit.client.FreightOverviewClientHooks")
+                            .getMethod("openOverview", String.class)
+                            .invoke(null, payload.text());
+                } catch (Throwable ignored) {
+                    // Client-only helper unavailable; never let it affect the common network handler.
+                }
+            }
+        });
+    }
+
+    private static void handleFreightConsoleAction(FreightConsoleActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player) || !player.hasPermissions(2)) {
+                return;
+            }
+            var wd = com.experiencedbutter.villagetransit.freight.service.FreightWorldData.get(player.getServer());
+            String op = payload.op() == null ? "" : payload.op();
+            String a = payload.a() == null ? "" : payload.a().trim();
+            String b = payload.b() == null ? "" : payload.b().trim();
+            String actor = player.getGameProfile().getName();
+            String message;
+            try {
+                message = switch (op) {
+                    case "market_create" -> {
+                        var r = wd.createMarket(actor, a);
+                        yield r.success() ? "created market " + r.marketId() : "market create failed: " + r.reason();
+                    }
+                    case "market_delete" -> {
+                        var r = wd.deleteMarket(a, actor);
+                        yield r.success() ? "deleted market " + a : "market delete failed: " + r.reason();
+                    }
+                    case "org_create" -> {
+                        var r = wd.createOrganization(a, b, actor);
+                        yield r.success() ? "created organization " + a : "organization create failed: " + r.reason();
+                    }
+                    case "join" -> "市场成员资格由收货箱绑定决定：请绑定组织在该市场的收货箱";
+                    case "leave" -> "市场成员资格由收货箱绑定决定：请解绑该市场的收货箱地址";
+                    case "order_accept" -> {
+                        var org = wd.state().organization(b).orElse(null);
+                        if (org == null) {
+                            yield "unknown organization: " + b;
+                        }
+                        var receipt = wd.submitAction(player.getServer(),
+                                new com.experiencedbutter.villagetransit.freight.engine.AcceptOrderAction(
+                                        a, b, org.snapshotWeights()));
+                        yield "queued accept " + a + " action=" + receipt.actionId()
+                                + " status=" + receipt.status() + " targetCycle=" + receipt.targetCycle();
+                    }
+                    case "order_cancel" -> {
+                        var receipt = wd.submitAction(player.getServer(),
+                                new com.experiencedbutter.villagetransit.freight.engine.CancelOrderAction(
+                                        a, com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(actor), actor));
+                        yield "queued cancel " + a + " action=" + receipt.actionId()
+                                + " status=" + receipt.status() + " targetCycle=" + receipt.targetCycle();
+                    }
+                    case "order_pack" -> {
+                        var order = wd.state().order(a).orElse(null);
+                        if (order == null) {
+                            yield "unknown order: " + a;
+                        }
+                        if (order.deliveryAddresses().isEmpty()) {
+                            yield "order has no delivery address: " + a;
+                        }
+                        String packageId = "pkg-" + System.nanoTime();
+                        String targetAddress = order.deliveryAddresses().iterator().next();
+                        var domainPackage = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
+                                packageId, a, targetAddress, false, java.util.Map.of(b, 1),
+                                System.currentTimeMillis());
+                        if (wd.state().putPackage(domainPackage)) {
+                            wd.markDirty();
+                        }
+                        var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
+                                packageId, a, targetAddress, false,
+                                java.util.Map.of(b, 1));
+                        if (!player.getInventory().add(stack)) {
+                            player.drop(stack, false);
+                        }
+                        yield "packed " + packageId + " (" + b + " x1) for " + a;
+                    }
+                    case "package_settle" -> {
+                        var stack = player.getMainHandItem();
+                        if (!(stack.getItem() instanceof com.experiencedbutter.villagetransit.freight.box.FreightPackageItem)) {
+                            yield "hold a freight package in your main hand";
+                        }
+                        var result = wd.settlePackage(
+                                com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.packageId(stack),
+                                com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.orderId(stack),
+                                com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.contents(stack),
+                                com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.virtual(stack),
+                                com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.targetAddress(stack));
+                        if (result.settled()) {
+                            stack.shrink(1);
+                        }
+                        yield "settle order " + result.orderId() + " settled=" + result.settled()
+                                + " completed=" + result.completed() + " reason=" + result.reason();
+                    }
+                    case "order_create" -> {
+                        // A = orderId|buyerVillage|address ; B = item|count
+                        String[] left = a.split("\\|");
+                        String[] right = b.split("\\|");
+                        if (left.length != 3 || right.length != 2) {
+                            yield "format: A=orderId|buyerVillage|address B=item|count";
+                        }
+                        int count;
+                        try {
+                            count = Integer.parseInt(right[1].trim());
+                        } catch (NumberFormatException e) {
+                            yield "invalid count: " + right[1];
+                        }
+                        if (count <= 0) {
+                            yield "count must be positive";
+                        }
+                        var order = com.experiencedbutter.villagetransit.freight.FreightOrder.villageDemand(
+                                left[0].trim(), com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(left[1].trim()),
+                                java.util.List.of(com.experiencedbutter.villagetransit.freight.OrderLine.of(right[0].trim(), count)),
+                                java.util.Set.of(left[2].trim()), java.util.Set.of(), 0L, 0L,
+                                System.currentTimeMillis(), wd.settings());
+                        var receipt = wd.submitAction(player.getServer(),
+                                new com.experiencedbutter.villagetransit.freight.engine.PostOrderAction(
+                                        com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(left[1].trim()), order));
+                        yield "queued order " + left[0].trim() + " action=" + receipt.actionId()
+                                + " status=" + receipt.status() + " targetCycle=" + receipt.targetCycle();
+                    }
+                    case "refresh" -> "refreshed";
+                    default -> "unknown_action";
+                };
+            } catch (RuntimeException e) {
+                message = op + " failed: " + e.getMessage();
+            }
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("货运控制台：" + message), true);
+            PacketDistributor.sendToPlayer(player,
+                    new FreightOverviewPayload(com.experiencedbutter.villagetransit.freight.service.FreightOverviewText.build(wd)));
+        });
+    }
+
+    private static void handleMarketStationData(MarketStationDataPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                try {
+                    Class.forName("com.experiencedbutter.villagetransit.client.MarketStationClientHooks")
+                            .getMethod("open", MarketStationDataPayload.class)
+                            .invoke(null, payload);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static void handleMarketStationAction(MarketStationActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                com.experiencedbutter.villagetransit.freight.market.MarketStationService.handleAction(
+                        player, payload.pos(), payload.op(), payload.value());
+            }
+        });
+    }
+
+    private static void handleOrgData(OrgDataPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist.isClient()) {
+                try {
+                    Class.forName("com.experiencedbutter.villagetransit.client.OrganizationClientHooks")
+                            .getMethod("open", OrgDataPayload.class)
+                            .invoke(null, payload);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static void handleOrgAction(OrgActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                com.experiencedbutter.villagetransit.freight.market.OrganizationService.handleAction(
+                        player, payload.op(), payload.orgId(), payload.value(), payload.allowCreate());
+            }
+        });
+    }
     private static void handleDispenserTargetRequest(DispenserTargetRequestPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> com.experiencedbutter.villagetransit.client.FoodDispenserTargeting
-                .flushSettings(payload.placedPos()));
+        context.enqueueWork(() -> {
+            if (context.player() != null && context.player().getMainHandItem().getItem()
+                    instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem) {
+                com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.flushSettings(payload.placedPos());
+            } else {
+                com.experiencedbutter.villagetransit.client.FoodDispenserTargeting.flushSettings(payload.placedPos());
+            }
+        });
     }
 
     private static void handleDispenserTargetApply(DispenserTargetApplyPayload payload, IPayloadContext context) {
@@ -216,10 +537,6 @@ public final class ModNetwork {
                     dispenserPos.getZ() + 0.5) > 4096.0) {
                 return;
             }
-            if (!(level.getBlockEntity(dispenserPos)
-                    instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity dispenser)) {
-                return;
-            }
             int type = payload.targetType();
             if (type == com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE
                     || com.experiencedbutter.villagetransit.food.DispenserTargets.classify(level, targetPos) != type) {
@@ -230,7 +547,15 @@ public final class ModNetwork {
                     net.minecraft.world.phys.Vec3.atBottomCenterOf(dispenserPos), range)) {
                 return;
             }
-            dispenser.setTarget(level, type, targetPos);
+            if (level.getBlockEntity(dispenserPos)
+                    instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity dispenser) {
+                dispenser.setTarget(level, type, targetPos);
+            } else if (level.getBlockEntity(dispenserPos)
+                    instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box) {
+                box.setTarget(type, targetPos);
+            } else {
+                return;
+            }
             player.displayClientMessage(net.minecraft.network.chat.Component
                     .translatable("message.create_village_transit.bind_success"), true);
         });
@@ -250,6 +575,7 @@ public final class ModNetwork {
                 lamp.hasConnector(), lamp.connectorPos != null ? lamp.connectorPos.pos() : null,
                 lamp.hasConnector() && level.getBlockEntity(lamp.connectorPos.pos()) != null
                         && com.experiencedbutter.villagetransit.aviation.DockBridge.isLocked(
-                        level.getBlockEntity(lamp.connectorPos.pos()))));
+                        level.getBlockEntity(lamp.connectorPos.pos())),
+                lamp.hasTradeStation(), lamp.hasTradeStation() ? lamp.tradeStationPos.pos() : null));
     }
 }

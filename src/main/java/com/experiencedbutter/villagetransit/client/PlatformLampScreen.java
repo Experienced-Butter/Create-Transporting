@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+/** Platform lamp: ONE station slot (village station OR trade station, same role/two forms) + one train station/connector slot. */
 public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu> {
 
     private static final int PANEL = 0xFF2B2B2B;
@@ -20,16 +21,14 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
     private static final int GOOD = 0xFF2FD27A;
     private static final int WARN = 0xFFE0B76A;
 
-    private static final int ROW_Y = 32;
+    private static final int ROW_Y = 24;
     private static final int ROW_H = 34;
     private static final int SLOT_X = 10;
     private static final int SLOT_SIZE = 20;
     private static final int BUTTON_X = 8;
-    private static final int BUTTON_Y = 119;
+    private static final int BUTTON_Y = 112;
     private static final int BUTTON_W = 160;
     private static final int BUTTON_H = 15;
-
-    private int ticks;
 
     public PlatformLampScreen(PlatformLampMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -38,12 +37,6 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelY = 1000;
-    }
-
-    @Override
-    public void containerTick() {
-        super.containerTick();
-        ticks++;
     }
 
     @Override
@@ -81,7 +74,8 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TEXT, false);
         LampDataPayload data = ClientLampCache.get(menu.pos());
 
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.village"),
+        // Row 0: one station slot shared by Village Station and Trade Station (same role, two forms).
+        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.station_mode"),
                 40, ROW_Y + 2, TEXT, false);
         boolean aviation = com.experiencedbutter.villagetransit.aviation.AviationCompat.available();
         graphics.drawString(this.font, Component.translatable(aviation
@@ -95,10 +89,18 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             return;
         }
 
-        if (data.hasVillage()) {
+        if (data.hasTradeStation()) {
+            graphics.renderItem(new ItemStack(com.experiencedbutter.villagetransit.registry.ModBlocks.MARKET_STATION.get()),
+                    SLOT_X + 2, ROW_Y + 2);
+            graphics.drawString(this.font, coords(data.tradeStationPos()), 40, ROW_Y + 13, SUBTLE, false);
+            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.mode_trade"),
+                    40, ROW_Y + 23, GOOD, false);
+        } else if (data.hasVillage()) {
             graphics.renderItem(new ItemStack(com.experiencedbutter.villagetransit.registry.ModBlocks.VILLAGE_STATION.get()),
                     SLOT_X + 2, ROW_Y + 2);
             graphics.drawString(this.font, coords(data.villagePos()), 40, ROW_Y + 13, SUBTLE, false);
+            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.mode_village"),
+                    40, ROW_Y + 23, GOOD, false);
         } else {
             graphics.drawString(this.font, Component.translatable("gui.create_village_transit.lamp.click_to_bind"),
                     40, ROW_Y + 13, WARN, false);
@@ -129,9 +131,10 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             case LampDataPayload.STATUS_NO_VILLAGE -> Component.translatable("gui.create_village_transit.lamp.need_village");
             case LampDataPayload.STATUS_NO_STATION -> Component.translatable("gui.create_village_transit.lamp.need_station");
             case LampDataPayload.STATUS_STATION_MISSING -> Component.translatable("gui.create_village_transit.lamp.station_missing");
+            case LampDataPayload.STATUS_TRADE_STATION_MISSING -> Component.translatable("gui.create_village_transit.lamp.trade_station_missing");
             default -> Component.translatable("gui.create_village_transit.lamp.village_inactive");
         };
-        graphics.drawString(this.font, status, 8, 110, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
+        graphics.drawString(this.font, status, 8, 96, data.status() == LampDataPayload.STATUS_COMPLETE ? GOOD : WARN, false);
         if (data.hasConnector()) {
             Component label = Component.translatable("gui.create_village_transit.lamp.disembark");
             graphics.drawString(this.font, label, BUTTON_X + (BUTTON_W - this.font.width(label)) / 2,

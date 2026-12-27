@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.4.0 — 2026-12-27
+
+### Added / Fixed — 0.4.0 正式版完成（村庄货运全链路）
+- **村庄↔村庄未加载区块交易闭环**：`FreightWorldData` 新增持久化 `PendingWaybills`/`Mailboxes` 全局待发队列与邮箱注册表；`GlobalStationMailMixin` 注入 Create `GlobalStation.runMailTransfer` 的 HEAD/TAIL，在列车停站时向站点邮箱端口 `offlineBuffer` 注入待发运单，并在到站时全局核验结算；全程不扫描方块、不强制加载区块，与玩家交易并发兼容。
+- **玩家组织交易站**：订单创建/手动接单/自动接单（`AcceptAllStockedOrders` 与“配置物品+最低单价”双模式）；3 格内 `StockTicker`/烈焰人库管检测、创造板条箱无限库存摘要读取；Create `broadcastPackageRequest` 打包请求；取消订单/取消接单/货物补发/过期处理与账务日志。
+- **Create 包裹核验与部分交付**：支持 Create 打包机将大订单拆成多个独立包裹（如 1024 面包拆为 576 + 448 等），按订单剩余需求逐包累计交付；多 mod 物品必须使用完整 `namespace:item`，订单创建/调试修改会规范化物品 ID 而不误改其他命名空间。
+- **收货箱实体原包保留**：已结算的 Create 包裹保留原始包裹物品并写入 `cv_settled=1b` 防重复结算；玩家/漏斗取出后自行解包，不再把内容物虚拟吸收进账簿；超过箱容量的包裹留在邮箱端口缓冲/列车中，随取包释放格子继续进入。
+- **错误/未匹配包裹**：错误放入收货箱的外发包裹（目标地址 ≠ 本箱地址）保持原包，不被漏斗/拆包消耗，由列车到站带到目标地址；未匹配已接单订单的包裹保留并去重日志（同一包裹只记录一次 kept），不重复扣款。
+- **红旗与 GUI**：收货箱复用 Create 原版邮箱旗帜模型与位置（仅外发包存在时立起）；交易站隐藏 `COMPLETED/CANCELLED/EXPIRED` 订单、每秒 `refreshOnly` 实时刷新且 Esc 关闭后不会自动弹出；超长订单 payload 使用 GZIP/Base64 + 安全截断，修复 32767 字符上限导致打开交易站被踢下线；客户端订单行解析缓存、压缩结果 LRU 缓存、自动接单/包裹匹配索引等低风险性能优化。
+- **数据一致性**：已结算 domain package 标记为 `DELIVERED`；历史完成订单旧包加载时校正（兼容无运输元数据的 legacy DELIVERED 形态）；终态订单历史保留最新 500 条并清理无引用旧包；空白 legacy State 不再触发解析失败；大存档继续使用 `StateCompressed` 压缩字节数组。
+- **验证**：357 个纯 Java 单元/性能测试全部通过（`gradlew clean build --offline --no-watch-fs` BUILD SUCCESSFUL）；实机验证覆盖村庄↔村庄未加载交易、玩家组织下单/自动接单/取消/补发、多 mod 物品、同物品并发订单、Create 包裹自动装车/未加载到站结算/原包保留、红旗/GUI/重启持久化；最终产物 `build/libs/create_village_transit-0.4.0.jar`（1,208,467 字节，2026-12-27 17:06:30，SHA-256 `ED6536B032AAF522402EAEF81485F2266C09499D130AEC819028DFC78BF5F60A`）。
+
+### Changed / Fixed — 用户手动测试反馈修复
+- **收货箱 16 色**：移除单色 `receiving_box`，新增 16 个 `<颜色>_receiving_box`；箱体 16 色，五金/桶箍构建期重着色为淡蓝色；基础配方 `create:<颜色>_postbox + 绿宝石`，16 色通过 `create_village_transit:receiving_boxes` 标签 + 染料互相转化。
+- **交易站改烈焰人燃烧室**：模型改为 Create 烈焰人燃烧室动态渲染（笼体 + 原色烈焰人本体 + 绿色旋转棒子 + 燃烧时绿色螺旋火焰模型）；配方改为 `create:blaze_burner + minecraft:emerald`；移除邮箱模型与旧的朝向失效问题。
+- **交易站 GUI**：新增选项卡界面（交易 / 市场 / 组织），默认交易页；市场/组织页顶部搜索 + 可滚动勾选列表（单选绑定）；组织绑定校验成员身份；交易页可接单/取消订单；移除界面模糊/黑色遮罩。
+- **站台灯两行**：第一行唯一「站点（村庄站点 / 交易站）」槽，第二行列车站点/连接器；slot 2 兼容映射到 slot 0。
+- **收货箱 GUI/HUD**：Create 仓储管理员风格侧边栏选项卡（地址/状态/帮助），标签化输入框、状态显示、操作聊天反馈；补全目标选择 HUD 提示（可放置/过远/失效/未选择/取消）。
+- **仓储管理员自动出货（实验性）**：交易站接单后查找相邻 `StockTickerBlockEntity` 并调用 `broadcastPackageRequest` 请求出库。
+- **组织管理页面**：背包左侧「组织」入口与交易站「管理组织」入口；组织列表/详情/成员管理/创建/退出/解散。
+- **交易站下单增强**：物品名称独立行、只读物品显示格、JEI 物品拖拽自动填写；各标签搜索框独立保存；手动单价输入框（留空自动按金融系统定价，非目录物品兜底 1 铜币/件）；运费按 10%/包自动计算。
+- **自动接单配置**：交易站「自动接单」标签，UUID 配置项，搜索+添加、改名/编辑货物/最低价格每件/删除，NBT 持久化并自动接单。
+
+## 0.4.0-beta — 2026-12-20
+
+### Added — v0.4「村庄货运」首个测试版（工作区产物，未发布上传）
+
+- **核心货运领域**：`freight` 包：名称/地址注册与 24H 冷却/隔离、订单/订单行/结算矩阵、村庄补发队列、组织、包裹、承运人罚款、周期市场引擎（1200 tick、分片预算 8/tick、幂等、取消、回执）、Gson 持久化（schemaVersion=1）。
+- **市场周期与状态**：`FreightWorldData`（SavedData）+ `FreightServerEvents` 服务器 tick；`/cvtransit freight` 管理命令：status/pending（含 cancel）、market（list/create/delete/joinvillage/leave）、org（list/create/station bind|info|bindlamp）、box（bind/bindorg/rename/unbind/info）、order（list/create/accept/settle/pack）、package（info/settle）、village（generate/auto set|list|remove）、team info、overview。
+- **收货箱**：`receiving_box` 淡蓝色邮箱风格方块、18 格容器菜单与 Create 邮箱风格界面（市场/后缀输入框、村庄绑定/组织绑定/改名/解绑/总览按钮）、Create 邮箱式目标选择（站点/对接连接器）、村庄/组织地址绑定、24H 隔离解绑、断联自动挂起/恢复、每 20 tick 自动结算箱内匹配包裹、客户端 NBT 同步。
+- **组织交易站与站台灯第三槽**：`TradeStationBlockEntity.organizationId`、`LampRecord.tradeStationPos`、`LampBinding.bind` slot=2、`PlatformLampScreen` 三行槽位（村庄 / 站点或连接器 / 组织交易站）；`LampDataPayload` 同步第三槽。
+- **货运包裹**：`freight_package` 物品继承 Create `PackageItem`（可被蛙港/包裹端口识别地址），自定义数据组件保存 PackageId/OrderId/TargetAddress/Virtual/Contents；命令打包/查看/结算，收货箱自动收包结算。
+- **自动村庄订单**：`AutoVillage` 配置持久化，周期切换时按配置生成订单并提交队列；`/cvtransit freight village auto ...` 管理。
+- **货运控制台**：`/cvtransit freight overview` 与收货箱「总览」按钮打开控制台界面；显示市场/组织/订单/待处理动作文本，并提供新建/删除市场、新建组织、加入/退出市场、接单、取消订单、新建订单、打包、结算手持包裹、刷新等操作按钮（权限 2，通过 `FreightConsoleActionPayload` 提交与刷新）。
+- **自动化衔接**：收货箱 BlockEntity 通过 NeoForge `Capabilities.ItemHandler.BLOCK` 暴露 18 格存储，可由漏斗/Create 溜槽等自动化输入包裹物品；进入箱内的匹配地址包裹由 20 tick 收包结算逻辑处理。
+- **16 色牌照**：方块/物品/BlockEntity、镜头同款模型 + 绿边贴图从 Create: Aeronautics 捆绑包动态派生、`simulated:<color>_nameplate` + 绿宝石配方、主人 UUID 记录与旧铭牌回退配置。
+- **实机修复**：专用服务器可正常加载（货运总览界面改由客户端反射 helper 打开，公共网络代码不再解析 `Screen`）；收货箱配方使用有效物品 `create:light_blue_postbox` + `minecraft:emerald`；补齐 16 色牌照物品模型。
+- **命名调整**：金币兑换方块显示名改为「银行 / Bank」（内部 id `trade_station` 保留兼容）；新增市场内容方块 `market_station`，显示名「交易站 / Trade Station」，右键打开货运控制台，BlockEntity 保存所属组织，并作为站台灯交易站模式的绑定目标。
+- **站台灯模式**：平台灯改为「村庄站点 / 交易站」二选一：绑定其中之一会清除另一种绑定；模式决定灯的工作方式（村庄模式校验村庄站点活跃度，交易站模式校验交易站方块），并影响点亮与红石卸客逻辑。
+- **界面修复**：货运控制台文字被背景模糊覆盖的问题已修复（先渲染背景/控件再绘制文字）。
+- **自动村庄订单修复**：`VillageOrderGenerator` 在 `perCycle=1` 时会把唯一配额分给无买方的村庄供货草稿，自动生成路径会跳过它导致没有订单入队；现在自动生成按 `max(2, perCycle*2)` 请求草稿并只提交有买方的采购/村庄→村庄订单。运行时自助测试确认 `pending=2`（自动订单 1 + 合成订单 1）。
+- **旧存档兼容**：旧站台灯记录同时带村庄与交易站绑定时，读取时保留村庄模式并清空旧交易站绑定；金币兑换方块内部 id `trade_station` 保留，显示名改为「银行」。
+- **反馈修复（0.4.0-beta）**：
+  - 收货箱改为 16 色系列（`<color>_receiving_box`）：沿用 Create 邮箱 16 色箱体，桶箍/五金件统一重着色为**淡蓝色**（区别于食物配发站的橙色五金）；支持 `create:<color>_postbox + 绿宝石` 合成与染料互相转化（`create_village_transit:receiving_boxes` 标签）。
+  - 交易站 `market_station` 改用 Create 烈焰人燃烧室模型（OBJ 笼+烈焰人），烈焰人贴图在构建期重着色为绿宝石绿；配方改为 `create:blaze_burner + minecraft:emerald`。
+  - 站台灯改为**两行**：第一行唯一「站点」槽同时接受村庄站点或交易站（同职能两种形式，绑定其中一个即决定模式），第二行列车站点/连接器；界面移除并行的第三条“交易站”行。
+  - 收货箱 GUI 重做：参考 Create 仓储管理员风格的左侧边栏选项卡（地址 / 状态 / 帮助），地址页有明确字段标签与四个绑定按钮，状态页显示目标/状态/地址并提供“打开货运总览”，帮助页给出逐步操作说明；操作结果改为聊天栏显示。
+- **可选兼容**：`compat/FtbTeamsCompat`（FTB Teams 未安装时安全降级；反射路径未在真实 FTB Teams 环境验证）。
+- **测试**：344 个纯 Java 单元/性能测试通过（含 10k 动作分片处理与 20k 入队性能冒烟）。
+
+### Known limitations (beta)
+
+- 市场/组织/订单的操作型 GUI（除收货箱、站台灯三槽与只读总览外）尚未完成。
+- Create 蛙港/包裹端口端到端实测与包裹内容映射、FTB Teams 真实环境验证、完整游戏内验收尚未完成。
+- 0.4.0 正式版、发布材料与站外上传尚未进行；本版本仅构建于工作区。
+
+## 0.3.16 — 2026-12-19
+
+### Fixed — decorative passenger villagers remained after a loaded train was dismantled
+- `SeatNpcs` spawned decorative villagers as `CarriageContraptionEntity` passengers; when a train was dismantled the carriage entity disappeared without `SeatNpcs.sync` running, leaving the villagers behind in the world.
+- Every decorative passenger now stores its train UUID (`create_village_transit_train` on its persistent data).
+- When `TrainTracker` detects a vanished/dismantled train it discards all decorative passengers belonging to that train (`SeatNpcs.discardForTrain`).
+- Added a once-per-second orphan sweep (`VillageTransitService` → `SeatNpcs.discardOrphans` on each loaded level): any tagged decorative passenger whose vehicle is missing/removed, no longer a `CarriageContraptionEntity`, or whose `trainId` is no longer in `Create.RAILWAYS.trains` is discarded. This also cleans up stray entities already left behind by older builds when their chunk loads.
 ## 0.3.15 — 2026-12-18 · 首个正式版（First stable release of the 0.3 line）
 
 这是 `v0.3.x` 系列经过 0.3.0-beta～0.3.14-beta 迭代后的第一个正式版本（版本号与 jar 不再带 `-beta` 后缀）。**客户端与服务端都需要更新**。

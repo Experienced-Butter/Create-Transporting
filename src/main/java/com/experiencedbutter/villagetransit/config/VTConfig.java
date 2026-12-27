@@ -4,6 +4,8 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import com.experiencedbutter.villagetransit.freight.FreightSettings;
+
 import java.util.List;
 
 /**
@@ -565,6 +567,115 @@ public final class VTConfig {
         return "create_village_transit.log";
     }
 
+    // ------------------------------------------------------------------ freight (v0.4)
+    // Defaults must stay identical to FreightSettings.DEFAULTS. Time values are configured in
+    // minutes for readability and converted to wall-clock milliseconds (* 60000) when baked.
+    private static final ModConfigSpec.IntValue FREIGHT_NAMES_COOLDOWN_MINUTES = B
+            .comment("Freight: minutes after a village's name was set before it may be renamed again.",
+                    "Stored as wall-clock milliseconds (minutes * 60000), so the cooldown keeps running while chunks are unloaded or the server is offline.")
+            .defineInRange("freight.names.cooldownMinutes", 1440, 1, 525600);
+    private static final ModConfigSpec.IntValue FREIGHT_PACKAGES_TIMEOUT_MINUTES = B
+            .comment("Freight: minutes an undelivered package waits before it times out and is returned/expired.",
+                    "Wall-clock minutes (converted to milliseconds, * 60000); default 1440 = 24 hours.")
+            .defineInRange("freight.packages.timeoutMinutes", 1440, 1, 525600);
+    private static final ModConfigSpec.IntValue FREIGHT_ADDRESSES_QUARANTINE_MINUTES = B
+            .comment("Freight: minutes a bad/failed delivery address stays quarantined before it can be used again.",
+                    "Wall-clock minutes (converted to milliseconds, * 60000); default 1440 = 24 hours.")
+            .defineInRange("freight.addresses.quarantineMinutes", 1440, 1, 525600);
+    private static final ModConfigSpec.LongValue FREIGHT_ORDERS_CYCLE_TICKS = B
+            .comment("Freight: delay between two order processing cycles, in ticks (20 ticks = 1 second).",
+                    "Tick based, unlike the wall-clock minute values above.")
+            .defineInRange("freight.orders.cycleTicks", 1200L, 1L, 1_000_000L);
+    private static final ModConfigSpec.IntValue FREIGHT_VILLAGES_OUTBOUND_QUEUE_LIMIT = B
+            .comment("Freight: maximum number of outbound packages a single village may queue at once. 0 disables queuing.")
+            .defineInRange("freight.villages.outboundQueueLimit", 1024, 0, 1_000_000);
+    private static final ModConfigSpec.IntValue FREIGHT_VILLAGES_AUTO_REISSUE_LIMIT = B
+            .comment("Freight: how many times a village-to-village order is automatically reissued when it fails. 0 disables auto reissue.")
+            .defineInRange("freight.villages.villageToVillageAutoReissueLimit", 1, 0, 10_000);
+    private static final ModConfigSpec.DoubleValue FREIGHT_PENALTY_MULTIPLIER = B
+            .comment("Freight: multiplier applied to the carrier penalty for failed/late freight deliveries (1.0 = normal penalty, 2.0 = double).")
+            .defineInRange("freight.penalty.freightMultiplier", 2.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue FREIGHT_PENALTY_STRUCTURE_DRIVER_SHARE = B
+            .comment("Freight: share of a structure penalty charged to the structure's driver (the rest goes to the owner; 0.8 = 80% driver / 20% owner).")
+            .defineInRange("freight.penalty.structureDriverShare", 0.8, 0.0, 1.0);
+    private static final ModConfigSpec.IntValue FREIGHT_ORDERS_MAX_LINES = B
+            .comment("Freight: maximum number of cargo lines a single freight order may contain.")
+            .defineInRange("freight.orders.maxLines", 8, 1, 64);
+    private static final ModConfigSpec.LongValue FREIGHT_PRICING_MAX_UNIT_PRICE = B
+            .comment("Freight: maximum price per unit of cargo, in cents (10 = 1 copper coin). 0 forces every unit price to 0.")
+            .defineInRange("freight.pricing.maxUnitPrice", 2000L, 0L, 1_000_000_000L);
+    private static final ModConfigSpec.LongValue FREIGHT_PRICING_MAX_ORDER_VALUE = B
+            .comment("Freight: maximum total value of a single freight order, in cents. 0 forces every order value to 0.")
+            .defineInRange("freight.pricing.maxOrderValue", 100_000L, 0L, 10_000_000_000L);
+    private static final ModConfigSpec.DoubleValue FREIGHT_PASSENGER_BASIC_MULTIPLIER = B
+            .comment("Freight: payout multiplier for basic (non-quality) passenger service.")
+            .defineInRange("freight.passenger.basicMultiplier", 0.6, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue FREIGHT_PASSENGER_QUALITY_MULTIPLIER = B
+            .comment("Freight: payout multiplier for quality passenger service (with catering).")
+            .defineInRange("freight.passenger.qualityMultiplier", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue FREIGHT_PASSENGER_TOP_MULTIPLIER = B
+            .comment("Freight: payout multiplier for top-tier passenger service (quality requirements met and top catering).")
+            .defineInRange("freight.passenger.topMultiplier", 3.0, 0.0, 10.0);
+    private static final ModConfigSpec.IntValue FREIGHT_CATERING_TOP_MIN_EXPECTED_MEALS = B
+            .comment("Freight: minimum number of expected meals a train must carry to qualify for top-tier passenger service. 0 disables the check.")
+            .defineInRange("freight.catering.topMinExpectedMeals", 4, 0, 10_000);
+    private static final ModConfigSpec.DoubleValue FREIGHT_CATERING_TOP_MIN_COVERAGE = B
+            .comment("Freight: minimum share (0..1) of expected meals that must be served to qualify for top-tier passenger service.")
+            .defineInRange("freight.catering.topMinCoverage", 0.8, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue FREIGHT_CATERING_TOP_MIN_TOP_RATIO = B
+            .comment("Freight: minimum share (0..1) of served meals that must be top-quality meals to qualify for top-tier passenger service.")
+            .defineInRange("freight.catering.topMinTopRatio", 0.6, 0.0, 1.0);
+
+    // ---------------------------------------------------------------- license plates (v0.4)
+    private static final ModConfigSpec.BooleanValue LICENSE_REQUIRE_PLATE = B
+            .comment("License plates: require a valid license plate owner for structure owner lookups.",
+                    "When true, structures without a plate are treated as having no owner even if the legacy nameplate fallback is enabled.")
+            .define("license.requirePlate", false);
+    private static final ModConfigSpec.BooleanValue LICENSE_FALLBACK_TO_LEGACY_NAMEPLATE = B
+            .comment("License plates: when a structure has no license plate, fall back to the legacy nameplate-name owner rule.",
+                    "Ignored when license.requirePlate is true.")
+            .define("license.fallbackToLegacyNameplate", true);
+
+    /** License plates: whether a plate is mandatory (no legacy nameplate fallback). Default false. */
+    public static boolean licenseRequirePlate() {
+        try {
+            return LICENSE_REQUIRE_PLATE.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** License plates: whether the legacy nameplate fallback is allowed. Default true. */
+    public static boolean licenseFallbackToLegacyNameplate() {
+        try {
+            return LICENSE_FALLBACK_TO_LEGACY_NAMEPLATE.get();
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** Bakes the freight settings from the loaded spec, converting minutes to milliseconds. */
+    private static FreightSettings bakeFreightSettings() {
+        return new FreightSettings(
+                FREIGHT_NAMES_COOLDOWN_MINUTES.get() * 60_000L,
+                FREIGHT_PACKAGES_TIMEOUT_MINUTES.get() * 60_000L,
+                FREIGHT_ADDRESSES_QUARANTINE_MINUTES.get() * 60_000L,
+                FREIGHT_ORDERS_CYCLE_TICKS.get(),
+                FREIGHT_VILLAGES_OUTBOUND_QUEUE_LIMIT.get(),
+                FREIGHT_VILLAGES_AUTO_REISSUE_LIMIT.get(),
+                FREIGHT_PENALTY_MULTIPLIER.get(),
+                FREIGHT_PENALTY_STRUCTURE_DRIVER_SHARE.get(),
+                FREIGHT_ORDERS_MAX_LINES.get(),
+                FREIGHT_PRICING_MAX_UNIT_PRICE.get(),
+                FREIGHT_PRICING_MAX_ORDER_VALUE.get(),
+                FREIGHT_PASSENGER_BASIC_MULTIPLIER.get(),
+                FREIGHT_PASSENGER_QUALITY_MULTIPLIER.get(),
+                FREIGHT_PASSENGER_TOP_MULTIPLIER.get(),
+                FREIGHT_CATERING_TOP_MIN_EXPECTED_MEALS.get(),
+                FREIGHT_CATERING_TOP_MIN_COVERAGE.get(),
+                FREIGHT_CATERING_TOP_MIN_TOP_RATIO.get());
+    }
+
     static {
         SPEC = B.build();
     }
@@ -680,6 +791,16 @@ public final class VTConfig {
         public final boolean logTransfers;
         public final boolean logEconomy;
 
+        public final FreightSettings freight;
+
+        public final boolean licenseRequirePlate;
+        public final boolean licenseFallbackToLegacyNameplate;
+
+        /** Baked v0.4 freight settings (same scale as the former code defaults when unmodified). */
+        public FreightSettings freight() {
+            return freight;
+        }
+
         /** Defaults-only instance, used before the config file is loaded. */
         Snapshot(boolean defaults) {
             checkMode = VillageCheckMode.STRUCTURE_AND_POI;
@@ -770,6 +891,9 @@ public final class VTConfig {
             logCensus = false;
             logTransfers = false;
             logEconomy = false;
+            freight = FreightSettings.DEFAULTS;
+            licenseRequirePlate = false;
+            licenseFallbackToLegacyNameplate = true;
         }
 
         /** Reads the loaded spec. */
@@ -862,6 +986,9 @@ public final class VTConfig {
             logCensus = LOG_CENSUS.get();
             logTransfers = LOG_TRANSFERS.get();
             logEconomy = LOG_ECONOMY.get();
+            freight = bakeFreightSettings();
+            licenseRequirePlate = LICENSE_REQUIRE_PLATE.get();
+            licenseFallbackToLegacyNameplate = LICENSE_FALLBACK_TO_LEGACY_NAMEPLATE.get();
         }
 
         private static int[] readIntWeights(List<? extends Integer> list, int expected) {

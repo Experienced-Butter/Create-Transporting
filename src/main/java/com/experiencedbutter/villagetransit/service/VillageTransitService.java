@@ -97,6 +97,14 @@ public final class VillageTransitService {
                 com.experiencedbutter.villagetransit.aviation.AviationSeats.sampleClearance(level, data);
             }
         }
+        if (now % 20L == 0L) {
+            for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+                try {
+                    com.experiencedbutter.villagetransit.train.SeatNpcs.discardOrphans(level);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
         if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % 20L == 0L) {
             com.experiencedbutter.villagetransit.aviation.AviationDocking.poll(server, data);
             com.experiencedbutter.villagetransit.food.FoodDispensing.dispenseAtConnectors(server);

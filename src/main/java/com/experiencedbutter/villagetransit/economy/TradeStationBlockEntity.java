@@ -44,6 +44,7 @@ public class TradeStationBlockEntity extends BlockEntity {
     /** Index into {@link Coins#ALL} of the only denomination minted in withdraw mode. */
     public int outputCoin;
     public UUID owner;
+    private String organizationId = "";
 
     private int tickCounter;
 
@@ -54,6 +55,15 @@ public class TradeStationBlockEntity extends BlockEntity {
 
     public boolean isPowered(ServerLevel level) {
         return level.hasNeighborSignal(worldPosition);
+    }
+
+    public String organizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = organizationId == null ? "" : organizationId.trim();
+        setChanged();
     }
 
     public static void serverTick(ServerLevel level, BlockPos pos, BlockState state, TradeStationBlockEntity station) {
@@ -176,6 +186,7 @@ public class TradeStationBlockEntity extends BlockEntity {
         }
         tag.putBoolean("WithdrawMode", withdrawMode);
         tag.putInt("OutputCoin", outputCoin);
+        tag.putString("OrganizationId", organizationId);
     }
 
     @Override
@@ -185,5 +196,6 @@ public class TradeStationBlockEntity extends BlockEntity {
         owner = tag.contains("Owner") ? NbtUtils.loadUUID(tag.get("Owner")) : null;
         withdrawMode = tag.getBoolean("WithdrawMode");
         outputCoin = Math.max(0, Math.min(Coins.ALL.size() - 1, tag.getInt("OutputCoin")));
+        organizationId = tag.getString("OrganizationId");
     }
 }

@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [ { "item": "create:light_blue_postbox" }, { "item": "minecraft:emerald" } ],
+  "result": { "id": "create_village_transit:light_blue_receiving_box", "count": 1 }
+}

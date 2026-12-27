@@ -32,6 +32,10 @@ public final class ModMenus {
             MENUS.register("food_dispenser", () -> IMenuTypeExtension.create(
                     com.experiencedbutter.villagetransit.food.FoodDispenserMenu::create));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<com.experiencedbutter.villagetransit.freight.box.ReceivingBoxMenu>> RECEIVING_BOX =
+            MENUS.register("receiving_box", () -> IMenuTypeExtension.create(
+                    com.experiencedbutter.villagetransit.freight.box.ReceivingBoxMenu::create));
+
     private ModMenus() {
     }
 }

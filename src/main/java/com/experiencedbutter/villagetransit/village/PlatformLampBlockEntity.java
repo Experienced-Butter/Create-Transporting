@@ -57,12 +57,21 @@ public class PlatformLampBlockEntity extends BlockEntity {
             return false;
         }
         VTConfig.Snapshot cfg = VTConfig.get();
-        StationRecord village = data.get(record.village);
-        if (village == null) {
-            return false;
-        }
-        if (cfg.lampRequiresActiveStation && village.state != VillageStationState.ACTIVE) {
-            return false;
+        if (record.hasTradeStation()) {
+            if (record.tradeStationPos.dimension().equals(level.dimension())
+                    && level.isLoaded(record.tradeStationPos.pos())
+                    && !(level.getBlockEntity(record.tradeStationPos.pos())
+                    instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity)) {
+                return false;
+            }
+        } else {
+            StationRecord village = data.get(record.village);
+            if (village == null) {
+                return false;
+            }
+            if (cfg.lampRequiresActiveStation && village.state != VillageStationState.ACTIVE) {
+                return false;
+            }
         }
         if (level.isLoaded(record.trainStationPos.pos())) {
             BlockEntity be = level.getBlockEntity(record.trainStationPos.pos());
@@ -76,7 +85,8 @@ public class PlatformLampBlockEntity extends BlockEntity {
         try {
             VillageTransitData data = VillageTransitData.get(lampLevel.getServer());
             LampRecord record = data.getLamp(GlobalPos.of(lampLevel.dimension(), lampPos));
-            if (record == null || !record.hasConnector() || !record.hasVillage()) {
+            if (record == null || !record.hasConnector()
+                    || (!record.hasVillage() && !record.hasTradeStation())) {
                 return;
             }
             ServerLevel connLevel = lampLevel.getServer().getLevel(record.connectorPos.dimension());

@@ -19,6 +19,7 @@ import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 
@@ -33,6 +34,7 @@ import java.util.Map;
 public final class SeatNpcs {
 
     public static final String TAG = "create_village_transit_passenger";
+    public static final String NPC_TRAIN = "create_village_transit_train";
     private static final String SEAT = "create_village_transit_seat_v2";
 
     private static final VillagerProfession[] ARTISANS = {
@@ -93,7 +95,7 @@ public final class SeatNpcs {
                 // addSittingPassenger would eject them.
                 boolean ridden = contraption.getSeatMapping().containsValue(index);
                 if (!present && !ridden) {
-                    spawn(level, entity, index, seat, Travellers.data(entry.getValue()));
+                    spawn(level, entity, index, seat, Travellers.data(entry.getValue()), train.id);
                 }
             }
         }
@@ -118,7 +120,7 @@ public final class SeatNpcs {
     }
 
     private static void spawn(ServerLevel level, CarriageContraptionEntity entity, int index, String seat,
-                              PassengerData data) {
+                              PassengerData data, UUID trainId) {
         Villager villager = EntityType.VILLAGER.create(level);
         if (villager == null) {
             return;
@@ -132,11 +134,78 @@ public final class SeatNpcs {
         villager.setHealth(villager.getMaxHealth());
         villager.getPersistentData().putBoolean(TAG, true);
         villager.getPersistentData().putString(SEAT, seat);
+        villager.getPersistentData().putString(NPC_TRAIN, trainId.toString());
         dress(villager, level, data);
         level.addFreshEntity(villager);
         entity.addSittingPassenger(villager, index);
     }
 
+    /** Discards every decorative passenger belonging to a train that has been dismantled / vanished. */
+    public static int discardForTrain(ServerLevel level, UUID trainId) {
+        if (level == null || trainId == null) {
+            return 0;
+        }
+        List<Entity> snapshot = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            snapshot.add(entity);
+        }
+        int removed = 0;
+        for (Entity entity : snapshot) {
+            if (!isNpc(entity)) {
+                continue;
+            }
+            Entity vehicle = entity.getVehicle();
+            boolean matches = (vehicle instanceof CarriageContraptionEntity carriage
+                    && trainId.equals(carriage.trainId))
+                    || trainId.toString().equals(entity.getPersistentData().getString(NPC_TRAIN));
+            if (matches) {
+                entity.stopRiding();
+                entity.discard();
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /**
+     * Removes decorative passengers left behind by a dismantled train or any orphaned NPC whose carriage entity is
+     * gone. Called periodically for loaded levels so already-existing stray entities from older builds are cleaned
+     * as well.
+     */
+    public static int discardOrphans(ServerLevel level) {
+        if (level == null) {
+            return 0;
+        }
+        List<Entity> snapshot = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            snapshot.add(entity);
+        }
+        int removed = 0;
+        for (Entity entity : snapshot) {
+            if (!isNpc(entity) || !isOrphan(entity)) {
+                continue;
+            }
+            entity.stopRiding();
+            entity.discard();
+            removed++;
+        }
+        return removed;
+    }
+
+    private static boolean isOrphan(Entity npc) {
+        Entity vehicle = npc.getVehicle();
+        if (vehicle == null || vehicle.isRemoved() || !vehicle.isAlive()) {
+            return true;
+        }
+        if (!(vehicle instanceof CarriageContraptionEntity carriage) || carriage.trainId == null) {
+            return true;
+        }
+        try {
+            return !com.simibubi.create.Create.RAILWAYS.trains.containsKey(carriage.trainId);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
     /** Tag holding the structure id a sub-level seat villager belongs to (legacy cleanup only). */
     public static final String NPC_STRUCTURE = "create_village_transit_structure";
     /** Tag holding the plot position of the seat, packed by BlockPos#asLong (legacy cleanup only). */

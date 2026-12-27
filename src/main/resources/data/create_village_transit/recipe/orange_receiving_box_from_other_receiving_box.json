@@ -1,0 +1,6 @@
+﻿{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [ { "tag": "c:dyes/orange" }, { "tag": "create_village_transit:receiving_boxes" } ],
+  "result": { "id": "create_village_transit:orange_receiving_box", "count": 1 }
+}

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "create_village_transit:block/license_plate_white" },
+    "facing=east": { "model": "create_village_transit:block/license_plate_white", "y": 90 },
+    "facing=south": { "model": "create_village_transit:block/license_plate_white", "y": 180 },
+    "facing=west": { "model": "create_village_transit:block/license_plate_white", "y": 270 }
+  }
+}
