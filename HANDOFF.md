@@ -310,6 +310,11 @@
 - `client/ReceivingBoxScreen.java`：数组后缓存 TAB_LABELS/GUIDE_LABELS（translatedComponents 按原序构造 Component[]）与 LOADING_LABEL；Component 在绘制时按当前语言解析，不缓存动态 status/target/tooltip/字符串，保留切换语言行为；render 的 tooltip 分支只取一次 Minecraft.getInstance() 复用于 TooltipContext 与玩家；renderLabels 只取一次 Minecraft 实例/level 与 menu.pos，TAB 循环、两处 loading、GUIDE 循环改用缓存标签并保留 line 初值/行距；布局、坐标、颜色、条件、输入/初始化/按钮/筛选/滚动/mouseClicked/网络 payload/公开 API 不变；
 - 子代理自报 16 轮真实复核；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `edbc318`；工作区干净。
 
+### 2.41 配置模块（`astra-perf-config`，已审核提交 `aead3e3`）
+
+- `config/VTConfig.java`：`cateringEffectOverrides()` 两处列表过滤抽为 `copyEffectEntries(List<?>)` 并按 configured.size() 预分配 ArrayList（保留非 String/null 过滤、空基础表回退、覆盖顺序、LinkedHashMap/解析异常语义）；`kaleidoscopeTiers()` 改为遍历配置列表时直接过滤/解析，消除临时列表与二次遍历；配置项 key/默认/范围/注释/注册/重载/公开 API/Snapshot volatile 发布均未改；未做跨调用或动态配置缓存；
+- 子代理自报 16 轮/15 工具调用；主代理审核并离线构建通过（15s，44 套件 / 357 测试全部通过），提交 `aead3e3`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
