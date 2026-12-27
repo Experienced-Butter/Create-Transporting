@@ -315,6 +315,11 @@
 - `config/VTConfig.java`：`cateringEffectOverrides()` 两处列表过滤抽为 `copyEffectEntries(List<?>)` 并按 configured.size() 预分配 ArrayList（保留非 String/null 过滤、空基础表回退、覆盖顺序、LinkedHashMap/解析异常语义）；`kaleidoscopeTiers()` 改为遍历配置列表时直接过滤/解析，消除临时列表与二次遍历；配置项 key/默认/范围/注释/注册/重载/公开 API/Snapshot volatile 发布均未改；未做跨调用或动态配置缓存；
 - 子代理自报 16 轮/15 工具调用；主代理审核并离线构建通过（15s，44 套件 / 357 测试全部通过），提交 `aead3e3`；工作区干净。
 
+### 2.42 命令模块（`astra-perf-command`，已审核提交 `d88e234`）
+
+- `command/VTCommand.java`：diag 用 `append(id.toString(),0,8)` 替代 `substring(0,8)`（同 8 字符/同 NPE 语义）；load 在 record.passengers.clear() 后 travellersPerStation==0 直接 continue（跳过未使用 origin 的 offset/GlobalPos 构造与空循环，站点字段初始化/清空/setDirty/消息/返回不变）；packet 的 ArrayList 按 travellers 预分配（命令 argument integer(0,64)，无负数容量问题）；子命令注册/权限/提示/副作用/API/网络格式未变；
+- 子代理自报约 19 轮；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `d88e234`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
