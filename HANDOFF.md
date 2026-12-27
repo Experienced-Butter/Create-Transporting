@@ -194,6 +194,13 @@
 - `data/LampRecord.java`、`data/WalletNames.java` 经调用方/异常路径/可变字段/快照语义复核后未改（缓存/合并会改变缺键异常、失效或覆盖语义）；
 - 子代理自报 25 个实质复核回合/26 个助手 turn，满足 ≥15 轮；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `cf311b1`；工作区干净。
 
+### 2.24 餐饮平衡与进食模块（`astra-perf-foodlogic`，子代理耗尽上下文后主代理接管，已提交 `a6cd318`）
+
+- 子代理 `astra-perf-foodlogic` 在检查四文件时耗尽上下文无 closing message；仅落盘 `CateringBalance.java` 与 `FoodEating.java`，`ContainerReturn.java` / `Packaging.java` 未改，由主代理接管审核与验证；
+- `food/CateringBalance.java`：预构建排序默认效果权重表与 `DEFAULT_WEIGHT_ENTRIES` 不可变列表；`defaultEffectWeightEntries()` 返回其 ArrayList 副本；`parseOverrides` 对精确默认列表走快路径返回新 HashMap（键值/解析结果等价）；`pickRider` 合并车厢优先+服务次数比较，等价保留首座位平局与严格更少次数；
+- `food/FoodEating.java`：三个反射 hook（Vinery applyEffects / Farmer's market affectConsumer / Tavern addDrinkEffect）改为按 item ClassValue 缓存 Method，保留类层级查找顺序、public getMethod 与 declared 查找差异、参数顺序、stack.copy、失败/缺失异常回退；saturation 复用 FoodData 局部；效果列表为空提前返回（空列表迭代本就无效果）；未缓存 drink/effects 实例；
+- 主代理审核并离线构建通过（14s，44 套件 / 357 测试全部通过），提交 `a6cd318`；工作区干净。剩余 `ContainerReturn`/`Packaging` 安排新会话处理。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
