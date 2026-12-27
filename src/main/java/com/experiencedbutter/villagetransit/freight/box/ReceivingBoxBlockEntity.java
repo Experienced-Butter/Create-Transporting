@@ -475,6 +475,10 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                 // settle an order whose delivery address matches this box.
                 if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem
                         && com.simibubi.create.content.logistics.box.PackageItem.matchAddress(stack, fullAddress)) {
+                    if (com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
+                            .isSettledCreatePackage(stack)) {
+                        continue;
+                    }
                     java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
                     var handler = com.simibubi.create.content.logistics.box.PackageItem.getContents(stack);
                     for (int s = 0; s < handler.getSlots(); s++) {
@@ -504,10 +508,8 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                             var result = wd.settlePackage(pkg);
                             if (result.settled()) {
                                 com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
-                                        .recordSettledGoods(wd, fullAddress,
-                                                com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
-                                                        .packageLogKey(stack), contents);
-                                inventory.setStackInSlot(i, ItemStack.EMPTY);
+                                        .markSettledCreatePackage(stack);
+                                inventory.setStackInSlot(i, stack);
                                 processed++;
                             }
                         }
@@ -524,11 +526,6 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             SettlementOutcome outcome = packageCallback.settle(FreightPackageItem.packageId(stack),
                     FreightPackageItem.orderId(stack), FreightPackageItem.virtual(stack));
             if (outcome.settled()) {
-                if (!FreightPackageItem.virtual(stack)) {
-                    wd.state().packageById(FreightPackageItem.packageId(stack)).ifPresent(
-                            p -> com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
-                                    .recordSettledGoods(wd, fullAddress, FreightPackageItem.packageId(stack), p.contents()));
-                }
                 inventory.setStackInSlot(i, ItemStack.EMPTY);
                 processed++;
             }

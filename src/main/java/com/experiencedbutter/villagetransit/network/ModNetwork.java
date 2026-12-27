@@ -248,18 +248,6 @@ public final class ModNetwork {
                 }
                 case "UNBIND" -> box.unbindAddress(wd);
                 case "SELECT_MARKET" -> box.selectMarket(wd, market);
-                case "WITHDRAW_OVERFLOW" -> {
-                    if (!box.hasAddress()) yield "未绑定地址";
-                    var rl = net.minecraft.resources.ResourceLocation.tryParse(market);
-                    var item = rl == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
-                    if (item == null || item == net.minecraft.world.item.Items.AIR) yield "无效物品";
-                    int max = Math.min(64, item.getDefaultMaxStackSize());
-                    int taken = wd.withdrawOverflow(box.fullAddress(), rl.toString(), max);
-                    if (taken <= 0) yield "没有可领取的 " + market;
-                    net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(item, taken);
-                    if (!player.getInventory().add(stack)) player.drop(stack, false);
-                    yield "已取出 " + rl + " x" + taken;
-                }
                 default -> "unknown_action";
             };
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("收货箱：" + result), false);

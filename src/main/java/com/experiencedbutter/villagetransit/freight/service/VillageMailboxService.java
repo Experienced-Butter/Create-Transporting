@@ -45,6 +45,18 @@ public final class VillageMailboxService {
         return "x:" + BuiltInRegistries.ITEM.getKey(stack.getItem()) + ":" + stack.getCount();
     }
 
+    public static boolean isSettledCreatePackage(ItemStack stack) {
+        if (!(stack.getItem() instanceof PackageItem)) return false;
+        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().getBoolean("cv_settled");
+    }
+
+    public static void markSettledCreatePackage(ItemStack stack) {
+        stack.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY,
+                data -> data.update(tag -> tag.putBoolean("cv_settled", true)));
+    }
+
     private static boolean firstKeptReport(java.util.Set<String> reported, String key) {
         return reported.add(key);
     }
@@ -152,10 +164,6 @@ public final class VillageMailboxService {
                                 FreightPackageItem.firstCarrier(stack).orElse(null));
                         if (result.settled()) {
                             buffer.setStackInSlot(i, ItemStack.EMPTY);
-                            if (!virtual) {
-                                wd.state().packageById(packageId).ifPresent(p -> recordSettledGoods(
-                                        wd, port.address, packageId, p.contents()));
-                            }
                             CreateVillageTransit.LOGGER.info(
                                     "[freight] mailbox {} received package {} for order {}: settled completed={}",
                                     port.address, packageId, orderId, result.completed());
@@ -169,6 +177,7 @@ public final class VillageMailboxService {
                             }
                         }
                     } else if (stack.getItem() instanceof PackageItem && PackageItem.matchAddress(stack, port.address)) {
+                        if (isSettledCreatePackage(stack)) continue;
                         Map<String, Integer> contents = new LinkedHashMap<>();
                         var handler = PackageItem.getContents(stack);
                         for (int s = 0; s < handler.getSlots(); s++) {
@@ -201,10 +210,10 @@ public final class VillageMailboxService {
                         wd.state().putPackage(pkg);
                         var result = wd.settlePackage(pkg);
                         if (result.settled()) {
-                            buffer.setStackInSlot(i, ItemStack.EMPTY);
-                            recordSettledGoods(wd, port.address, packageLogKey(stack), contents);
+                            markSettledCreatePackage(stack);
+                            buffer.setStackInSlot(i, stack);
                             CreateVillageTransit.LOGGER.info(
-                                    "[freight] mailbox {} received Create package for order {}: settled completed={}",
+                                    "[freight] mailbox {} received Create package for order {}: settled completed={} (original package kept)",
                                     port.address, order.id(), result.completed());
                         } else {
                             String key = packageLogKey(stack);
