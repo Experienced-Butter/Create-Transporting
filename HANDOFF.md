@@ -207,6 +207,12 @@
 - 子代理提出的 `ContainerReturn.offer` 预解析/惰性 chunk 缓存补丁先被主代理应用（`b43a55a`），但子代理最终复核指出无法证明第二阶段省略 `getChunk` 反射调用、loaded holder 集合变化及异常回退与原实现完全等价；按“不确定等价就不改”策略，主代理已 `git revert`（`6e787d7`），四文件恢复未改状态；
 - 重新离线构建通过（10s，44 套件 / 357 测试全部通过），工作区干净。
 
+### 2.26 核心世界/列车清单数据模块（`astra-perf-coredata`，已审核提交 `c3498de`）
+
+- `data/TrainManifest.java`：`MealValues` 保存改预分配 `int[]` 手动填充（去掉 stream/mapToInt；顺序/拆箱/null NPE 语义一致）；`SeatKeyList.load` 的 ArrayList 预分配 `list.size()`；
+- `data/VillageTransitData.java`：`getOrCreate`/`getOrCreateLamp` 复用一次 `pos.immutable()`；`registerRouteArrival` 新 key 原 put、已有 key 原地更新 `state[0]`（全项目 grep 确认 `routeFatigue` 私有且无数组外泄，LinkedHashMap 顺序/dirty/save/load/prune 语义不变）；
+- 子代理自报 23 轮真实助手回复，满足 ≥15 轮；主代理审核并离线构建通过（16s，44 套件 / 357 测试全部通过），提交 `c3498de`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
