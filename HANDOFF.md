@@ -188,6 +188,12 @@
 - `food/FoodShelfBlockEntity.java`：`hasFood`/`profile` 判空交给 `FoodRegistry`（其已拒绝空栈/包装物），`setHeld` 复用一次 blockstate/保留显式同步包与栈副本；
 - 子代理自报 28 轮（截至回报 27 轮），满足 ≥15 轮；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `fba0b25`；工作区干净。
 
+### 2.23 站点与钱包记录模块（`astra-perf-datarecords`，已审核提交 `cf311b1`）
+
+- `data/StationRecord.java`：`save` 乘客保存改索引循环（保留空栈过滤与 FIFO 顺序）；`load` 缓存 `Passenger` ListTag 的 `passengerCount = list.size()` 作为循环上限；公开字段/API/NBT 所有键（Pos/State/.../Passengers）逐项核对未改；
+- `data/LampRecord.java`、`data/WalletNames.java` 经调用方/异常路径/可变字段/快照语义复核后未改（缓存/合并会改变缺键异常、失效或覆盖语义）；
+- 子代理自报 25 个实质复核回合/26 个助手 turn，满足 ≥15 轮；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `cf311b1`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
