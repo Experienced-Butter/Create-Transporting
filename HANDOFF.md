@@ -81,6 +81,7 @@
 - `freight/box/ReceivingBox.java`：`autoOutputMatched` / `extractMismatched` 延迟创建结果列表，无输出返回 `List.of()`，保留 ACTIVE 门禁、迭代顺序、`iterator.remove` 与不可变返回语义；
 - `freight/box/FreightPackageItem.java`：抽取 `contents(CompoundTag)` helper，`appendHoverText` 保留 `FreightPackageItem` 类型门禁并只复制一次 `CustomData` 快照读取 packageId/orderId/target/contents；
 - 主代理已审核并随 `1d1bf8f` 提交；与下一项一起的离线构建通过。
+- 补轮后续：`freight/box/ReceiveResult.java` 的 `accepted()` 复用一次 clamp 的 `used`（公式/记录字段顺序不变），`StoredPackage.java` 复核后未改；已审核并提交 `2000299`；父会话离线构建通过（10s，44 套件 / 357 测试）。子代理在同一会话完成额外调用方/边界复核（StorageTest、FreightCommand、SettlementService 等）。
 
 ### 2.8 编解码会话补轮后续（`astra-perf-codec`，已审核提交 `d636937`）
 
