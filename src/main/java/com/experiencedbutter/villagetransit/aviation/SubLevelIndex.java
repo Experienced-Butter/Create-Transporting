@@ -32,18 +32,22 @@ public final class SubLevelIndex {
             return new Snapshot(0L, List.of(), Map.of());
         }
         long tick = level.getGameTime();
-        Snapshot cached = CACHE.get(level.dimension());
+        ResourceKey<Level> dimension = level.dimension();
+        Snapshot cached = CACHE.get(dimension);
         if (cached != null && cached.tick() == tick) {
             return cached;
         }
-        List<Object> all = SableBridge.allSubLevels(level);
-        Map<UUID, Object> byId = new HashMap<>(Math.max(4, all.size() * 2));
-        for (Object sub : all) {
-            SableBridge.uniqueId(sub).ifPresent(id -> byId.put(id, sub));
-        }
-        Snapshot fresh = new Snapshot(tick, List.copyOf(all), Map.copyOf(byId));
-        CACHE.put(level.dimension(), fresh);
-        return fresh;
+        return CACHE.compute(dimension, (ignored, current) -> {
+            if (current != null && current.tick() == tick) {
+                return current;
+            }
+            List<Object> all = SableBridge.allSubLevels(level);
+            Map<UUID, Object> byId = new HashMap<>(Math.max(4, all.size() * 2));
+            for (Object sub : all) {
+                SableBridge.uniqueId(sub).ifPresent(id -> byId.put(id, sub));
+            }
+            return new Snapshot(tick, List.copyOf(all), Map.copyOf(byId));
+        });
     }
 
     public static List<Object> all(ServerLevel level) {
