@@ -78,7 +78,14 @@ public final class FreightCatalog {
 
     /** Looks up an item spec; unknown / blank / {@code null} returns empty. */
     public Optional<ItemValueSpec> spec(String itemId) {
-        if (itemId == null || itemId.isBlank()) {
+        if (itemId == null) {
+            return Optional.empty();
+        }
+        ItemValueSpec direct = specs.get(itemId);
+        if (direct != null) {
+            return Optional.of(direct);
+        }
+        if (itemId.isBlank()) {
             return Optional.empty();
         }
         return Optional.ofNullable(specs.get(itemId.trim().toLowerCase(Locale.ROOT)));

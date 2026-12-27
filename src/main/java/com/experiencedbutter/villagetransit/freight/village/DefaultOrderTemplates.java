@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +39,8 @@ import java.util.Objects;
  * entries they do not define.</p>
  */
 public final class DefaultOrderTemplates implements OrderTemplateProvider {
+
+    private static final VillageProfession[] PROFESSIONS = VillageProfession.values();
 
     private final Map<VillageProfession, List<TemplateEntry>> professionSupply;
     private final Map<VillageProfession, List<TemplateEntry>> professionDemand;
@@ -93,7 +96,7 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
     public List<TradeTemplate> supplyTemplates(VillageEconomicProfile profile) {
         Objects.requireNonNull(profile, "profile");
         List<TradeTemplate> out = new ArrayList<>();
-        for (VillageProfession profession : VillageProfession.values()) {
+        for (VillageProfession profession : PROFESSIONS) {
             if (!profession.isEmployed() || profile.count(profession) <= 0) {
                 continue;
             }
@@ -103,10 +106,11 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
                         OrderKind.VILLAGE_SUPPLY, profession, null, false, 1, entries));
             }
         }
-        List<TemplateEntry> regional = biomeSupply.get(profile.biome());
+        BiomeCategory biome = profile.biome();
+        List<TemplateEntry> regional = biomeSupply.get(biome);
         if (regional != null && !regional.isEmpty()) {
-            out.add(new TradeTemplate("biome:" + profile.biome().id() + ":supply",
-                    OrderKind.VILLAGE_SUPPLY, null, profile.biome(), false, 1, regional));
+            out.add(new TradeTemplate("biome:" + biome.id() + ":supply",
+                    OrderKind.VILLAGE_SUPPLY, null, biome, false, 1, regional));
         }
         return Collections.unmodifiableList(out);
     }
@@ -115,7 +119,7 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
     public List<TradeTemplate> demandTemplates(VillageEconomicProfile profile) {
         Objects.requireNonNull(profile, "profile");
         List<TradeTemplate> out = new ArrayList<>();
-        for (VillageProfession profession : VillageProfession.values()) {
+        for (VillageProfession profession : PROFESSIONS) {
             if (!profession.isEmployed() || profile.count(profession) <= 0) {
                 continue;
             }
@@ -125,10 +129,11 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
                         OrderKind.VILLAGE_PURCHASE, profession, null, false, 1, entries));
             }
         }
-        List<TemplateEntry> regional = biomeDemand.get(profile.biome());
+        BiomeCategory biome = profile.biome();
+        List<TemplateEntry> regional = biomeDemand.get(biome);
         if (regional != null && !regional.isEmpty()) {
-            out.add(new TradeTemplate("biome:" + profile.biome().id() + ":demand",
-                    OrderKind.VILLAGE_PURCHASE, null, profile.biome(), false, 1, regional));
+            out.add(new TradeTemplate("biome:" + biome.id() + ":demand",
+                    OrderKind.VILLAGE_PURCHASE, null, biome, false, 1, regional));
         }
         if (!genericDemand.isEmpty()) {
             out.add(new TradeTemplate("generic:daily_demand", OrderKind.VILLAGE_PURCHASE,
@@ -138,10 +143,9 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
     }
 
     private static <K extends Enum<K>> Map<K, List<TemplateEntry>> copyEnumMap(Map<K, List<TemplateEntry>> source) {
-        Map<K, List<TemplateEntry>> copy = new EnumMap<>(source);
-        Map<K, List<TemplateEntry>> frozen = new java.util.LinkedHashMap<>();
-        for (K key : copy.keySet()) {
-            frozen.put(key, List.copyOf(copy.get(key)));
+        Map<K, List<TemplateEntry>> frozen = new LinkedHashMap<>(source.size());
+        for (Map.Entry<K, List<TemplateEntry>> entry : source.entrySet()) {
+            frozen.put(entry.getKey(), List.copyOf(entry.getValue()));
         }
         return Collections.unmodifiableMap(frozen);
     }
