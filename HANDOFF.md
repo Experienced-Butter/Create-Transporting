@@ -280,6 +280,12 @@
 - `license/LicensePlateBlockEntity.java`：NBT 键提为 TAG_OWNER/TAG_OWNER_NAME 常量，同步更新时只读一次 blockstate；NBT 键/同步标志 3/公开 API 不变；
 - 子代理自报 16 轮真实助手回复；主代理审核并离线构建通过（13s，44 套件 / 357 测试全部通过），提交 `7c35345`；工作区干净。
 
+### 2.36 主网络处理器模块（`astra-perf-modnetwork`，已审核提交 `8fecf40`）
+
+- `network/ModNetwork.java`：新增 `ACTION_RANGE_SQR=64*64` / `RECEIVING_BOX_RANGE_SQR=8*8` 常量与 `tooFar`（原坐标中心严格 `>` 语义不变）、`trimOrEmpty` helper；4 个客户端反射 hook 使用 volatile Method 成功缓存（失败不缓存可重试、仍只在 dist 检查后解析、外层 catch 与 enqueueWork 不变；不缓存玩家/世界/参数/结果）；各 handler 复用局部 pos/server/level/BE（Lamp 解锁/接收箱/灯数据读取各减少重复查询）；sendLampData 先用 hasConnector 局部值再查一次连接器锁定；发送数据用索引复制乘客列表；FreightConsole order_pack/order_create 复用 state/addresses/buyer/contents（inBox 会复制 contents，Map 只读）；接收箱 OVERVIEW/UNBIND 不再预取 market/suffix/actor；lamp connector 使用 connector.dimension；行为/顺序/日志/权限/协议/注册/API 不变；
+- 主代理按行块脚本应用时补齐了被行范围覆盖的私有构造器与 isConnectorLocked 闭合花括号（纯语法修复，行为不变）；
+- 子代理自报 19 轮/约 18 次调用；主代理审核并离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `8fecf40`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
