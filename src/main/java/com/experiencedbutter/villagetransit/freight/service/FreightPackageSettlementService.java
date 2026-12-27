@@ -50,6 +50,7 @@ public final class FreightPackageSettlementService {
     public static final String REASON_INVALID_PACKAGE = "invalid_package";
     /** Payment reason used while the order is not yet COMPLETED. */
     public static final String REASON_ORDER_NOT_COMPLETED = "order_not_completed";
+    private static final String REASON_DELIVERY_REJECTED = "delivery_rejected";
 
     private final FreightState state;
     private final FreightSettings settings;
@@ -114,22 +115,11 @@ public final class FreightPackageSettlementService {
                 ? order.applyVirtualDelivery(packageId, nowMillis)
                 : order.applyDelivery(packageId, contents, nowMillis);
         if (!delivery.accepted()) {
-            String rejectedReason = delivery.reason() == null || delivery.reason().isBlank()
-                    ? "delivery_rejected" : delivery.reason();
-            return new PackageSettlementResult(false, order.id(), packageId, order.status(), false,
-                    OrderSettlement.Outcome.notPaid(rejectedReason), rejectedReason, delivery);
+            return rejectedDelivery(order, packageId, delivery);
         }
         boolean completed = delivery.completed();
-        OrderSettlement.Outcome payment;
-        if (completed) {
-            boolean destinationActive = targetAddress != null && !targetAddress.isBlank()
-                    && state.addresses().canReceive(targetAddress);
-            payment = OrderSettlement.onDeliveryCompleted(order, destinationActive);
-        } else {
-            payment = OrderSettlement.Outcome.notPaid(REASON_ORDER_NOT_COMPLETED);
-        }
-        return new PackageSettlementResult(true, order.id(), packageId, order.status(), completed, payment, "",
-                delivery);
+        OrderSettlement.Outcome payment = paymentFor(order, delivery, targetAddress);
+        return settledDelivery(order, packageId, completed, payment, delivery);
     }
 
     /** Settles a {@link FreightPackage} using its own id, order, contents, virtual flag and target address. */
@@ -137,5 +127,31 @@ public final class FreightPackageSettlementService {
         Objects.requireNonNull(pkg, "pkg");
         return settlePackage(pkg.packageId(), pkg.orderId(), pkg.contents(), pkg.virtual(), pkg.targetAddress(),
                 clock.getAsLong());
+    }
+
+    /** Builds the rejected result while preserving the raw delivery for diagnostics. */
+    private static PackageSettlementResult rejectedDelivery(FreightOrder order, String packageId,
+                                                             DeliveryResult delivery) {
+        String reason = delivery.reason() == null || delivery.reason().isBlank()
+                ? REASON_DELIVERY_REJECTED : delivery.reason();
+        return new PackageSettlementResult(false, order.id(), packageId, order.status(), false,
+                OrderSettlement.Outcome.notPaid(reason), reason, delivery);
+    }
+
+    /** Computes payment only after an accepted delivery, so incomplete deliveries skip address lookup. */
+    private OrderSettlement.Outcome paymentFor(FreightOrder order, DeliveryResult delivery, String targetAddress) {
+        if (!delivery.completed()) {
+            return OrderSettlement.Outcome.notPaid(REASON_ORDER_NOT_COMPLETED);
+        }
+        boolean destinationActive = targetAddress != null && !targetAddress.isBlank()
+                && state.addresses().canReceive(targetAddress);
+        return OrderSettlement.onDeliveryCompleted(order, destinationActive);
+    }
+
+    /** Builds the successful result from the already-applied delivery and computed payment. */
+    private static PackageSettlementResult settledDelivery(FreightOrder order, String packageId, boolean completed,
+                                                           OrderSettlement.Outcome payment, DeliveryResult delivery) {
+        return new PackageSettlementResult(true, order.id(), packageId, order.status(), completed, payment, "",
+                delivery);
     }
 }

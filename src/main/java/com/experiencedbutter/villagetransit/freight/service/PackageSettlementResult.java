@@ -46,7 +46,7 @@ public record PackageSettlementResult(
     public PackageSettlementResult {
         orderId = orderId == null ? "" : orderId;
         packageId = packageId == null ? "" : packageId;
-        reason = reason == null ? "" : reason.trim();
+        reason = normalizeReason(reason, "", false);
         Objects.requireNonNull(payment, "payment");
         if (settled && !reason.isEmpty()) {
             throw new IllegalArgumentException("a settled result must not carry a failure reason");
@@ -66,10 +66,21 @@ public record PackageSettlementResult(
         return Optional.ofNullable(delivery);
     }
 
+    /** Creates a rejected result with a stable non-blank reason and no delivery payload. */
     public static PackageSettlementResult failure(String packageId, String orderId, OrderStatus orderStatus,
                                                   String reason) {
-        String normalized = reason == null || reason.isBlank() ? "settlement_rejected" : reason.trim();
+        String normalized = normalizeReason(reason, "settlement_rejected", true);
         return new PackageSettlementResult(false, orderId, packageId, orderStatus, false,
                 OrderSettlement.Outcome.notPaid(normalized), normalized, null);
+    }
+
+    private static String normalizeReason(String reason, String fallback, boolean fallbackOnBlank) {
+        if (reason == null) {
+            return fallback;
+        }
+        if (fallbackOnBlank && reason.isBlank()) {
+            return fallback;
+        }
+        return reason.trim();
     }
 }
