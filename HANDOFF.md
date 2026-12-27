@@ -293,6 +293,13 @@
 - `ClientShelfSync.java`、`PonderRegistration.java`、`ClientSetup.java` 复核后未改；
 - 子代理累计 28 个带工具调用的助手步骤，满足 ≥15；主代理收窄后离线构建通过（11s，44 套件 / 357 测试全部通过），提交 `ed0e32c`；工作区干净。
 
+### 2.38 食品货架挂载存储/分配器菜单模块（`astra-perf-foodrest`，已审核提交 `736ca24`）
+
+- `food/FoodShelfMountedStorage.java`：SLOT=0/SLOT_COUNT=1/NO_OP_CHANGE_LISTENER 常量与 singleStack helper；fromShelf 去掉外层 copy（唯一调用链 MountedStorageType.mount，Handler singleStack/copyWithCount 生成独立栈，无共享可变栈）；Handler 构造初始化时 no-op 回调、外层再赋 dirty callback，次序与旧实现一致；CODEC/unmount/afterSync/sync 语义不变；
+- `food/FoodDispenserMenu.java`：TARGET_DATA_SIZE=4 常量；服务端三参构造器单次 findServerBlockEntity 后委托 4 参私有构造到 5 参主构造（空 BE 仍 SimpleContainer(SLOTS)+null；客户端 create() 仍直接 5 参）；mayPlace/quickMove 统一 isAcceptedFood；targetLabel 对 TARGET_NONE 早退跳过无用 targetPos，STATION/CONNECTOR/未知类型输出与旧一致；槽位 18+27+9、同步数据索引/数量、stillValid 不变；
+- `food/DispenserTargets.java`、`food/FoodDispenserItem.java`、`food/FoodDebug.java` 复核后未改；
+- 子代理自报 16 轮真实助手回复；主代理审核并离线构建通过（12s，44 套件 / 357 测试全部通过），提交 `736ca24`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
