@@ -24,6 +24,7 @@ public final class AviationDocking {
 
     public static void poll(MinecraftServer server, VillageTransitData data) {
         long now = server.overworld().getGameTime();
+        VTConfig.Snapshot config = VTConfig.get();
         for (var entry : data.lampEntries()) {
             LampRecord lamp = entry.getValue();
             if (!lamp.hasConnector()) {
@@ -41,7 +42,7 @@ public final class AviationDocking {
                 if (lamp.boardingSuppressedUntilUndock) {
                     lamp.boardingSuppressedUntilUndock = false;
                     data.setDirty();
-                    if (VTConfig.get().logTransfers) {
+                    if (config.logTransfers) {
                         CreateVillageTransit.LOGGER.info(
                                 "[aviation] boarding hold cleared: connector removed at lamp {}",
                                 entry.getKey().pos().toShortString());
@@ -60,7 +61,7 @@ public final class AviationDocking {
                 if (lamp.boardingSuppressedUntilUndock && docked == null) {
                     lamp.boardingSuppressedUntilUndock = false;
                     data.setDirty();
-                    if (VTConfig.get().logTransfers) {
+                    if (config.logTransfers) {
                         CreateVillageTransit.LOGGER.info(
                                 "[aviation] boarding hold cleared: connector disconnected at lamp {}",
                                 entry.getKey().pos().toShortString());
@@ -86,7 +87,7 @@ public final class AviationDocking {
             if (live != null) {
                 AviationArrival.handle(level, data, lamp, subLevel, live, now);
             }
-            if (VTConfig.get().logTransfers) {
+            if (config.logTransfers) {
                 CreateVillageTransit.LOGGER.info("[aviation] docked at lamp {} structure {} village {}",
                         entry.getKey().pos().toShortString(),
                         subLevel.toString().substring(0, 8),
