@@ -1115,6 +1115,12 @@ public final class FreightWorldData extends SavedData {
      */
     private java.util.List<AutoVillage> effectiveAutoVillages(MinecraftServer server) {
         var transit = com.experiencedbutter.villagetransit.data.VillageTransitData.get(server);
+        java.util.Map<String, Integer> populationByVillage = new java.util.HashMap<>();
+        for (var entry : transit.entries()) {
+            String villageId = entry.getKey().dimension().location() + "@" + entry.getKey().pos().toShortString();
+            // Preserve first-match behaviour if the data source ever exposes duplicate keys.
+            populationByVillage.putIfAbsent(villageId, entry.getValue().villagers);
+        }
         java.util.Map<String, com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding> activeByVillage
                 = new java.util.LinkedHashMap<>();
         for (var binding : state.addresses().snapshot()) {
@@ -1127,13 +1133,13 @@ public final class FreightWorldData extends SavedData {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (AutoVillage cfg : autoVillages.values()) {
             if (!activeByVillage.containsKey(cfg.villageId())) continue;
-            if (villagePopulation(transit, cfg.villageId()) <= 0) continue;
+            if (populationByVillage.getOrDefault(cfg.villageId(), 0) <= 0) continue;
             result.add(cfg);
             seen.add(cfg.villageId());
         }
         for (var entry : activeByVillage.entrySet()) {
             if (seen.contains(entry.getKey())) continue;
-            int population = villagePopulation(transit, entry.getKey());
+            int population = populationByVillage.getOrDefault(entry.getKey(), 0);
             CreateVillageTransit.LOGGER.info("[freight] auto village candidate {} population={} market={} box={}",
                     entry.getKey(), population, entry.getValue().market(), entry.getValue().fullAddress());
             if (population <= 0) continue;
@@ -1148,17 +1154,6 @@ public final class FreightWorldData extends SavedData {
         return result;
     }
 
-    private static int villagePopulation(com.experiencedbutter.villagetransit.data.VillageTransitData transit,
-                                         String villageId) {
-        for (var entry : transit.entries()) {
-            String id = entry.getKey().dimension().location() + "@" + entry.getKey().pos().toShortString();
-            if (id.equals(villageId)) {
-                return entry.getValue().villagers;
-            }
-        }
-        return 0;
-    }
-
     /** Generates village demand/supply orders once per market cycle for eligible villages. */
     private void generateAutoVillageOrders(MinecraftServer server, long cycle) {
         java.util.List<AutoVillage> villages = effectiveAutoVillages(server);
@@ -1171,6 +1166,9 @@ public final class FreightWorldData extends SavedData {
             addressByVillage.put(v.villageId(), v.address());
         }
         long now = System.currentTimeMillis();
+        // The default catalog is immutable and identical for every village in a cycle.
+        var catalog = com.experiencedbutter.villagetransit.freight.village.FreightCatalog
+                .defaultCatalog(settings);
         for (AutoVillage cfg : villages) {
             try {
                 int room = MAX_ACTIVE_VILLAGE_ORDERS - activeOrderCountForVillage(cfg.villageId());
@@ -1190,9 +1188,7 @@ public final class FreightWorldData extends SavedData {
                     }
                 }
                 var generator = com.experiencedbutter.villagetransit.freight.village.VillageOrderGenerator
-                        .builder(settings,
-                                com.experiencedbutter.villagetransit.freight.village.FreightCatalog
-                                        .defaultCatalog(settings))
+                        .builder(settings, catalog)
                         .addresses(v -> {
                             String addr = addressByVillage.get(v.villageId());
                             return addr == null || addr.isBlank() ? java.util.Set.of() : java.util.Set.of(addr);

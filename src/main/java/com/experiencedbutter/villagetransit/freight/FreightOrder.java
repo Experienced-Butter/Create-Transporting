@@ -407,6 +407,10 @@ public final class FreightOrder {
         Map<String, Integer> consumed = new LinkedHashMap<>();
         Map<String, Integer> excess = new LinkedHashMap<>();
         Map<String, Integer> offeredByItem = new LinkedHashMap<>();
+        Set<String> requestedItems = new LinkedHashSet<>();
+        for (OrderLine line : lines) {
+            requestedItems.add(line.itemId());
+        }
         for (var e : contents.entrySet()) {
             if (e.getValue() > 0) {
                 offeredByItem.merge(e.getKey().trim(), e.getValue(), Integer::sum);
@@ -426,7 +430,7 @@ public final class FreightOrder {
         }
         // Items not requested by any line are entirely excess.
         for (var e : offeredByItem.entrySet()) {
-            boolean known = lines.stream().anyMatch(l -> l.itemId().equals(e.getKey()));
+            boolean known = requestedItems.contains(e.getKey());
             if (!known) {
                 excess.merge(e.getKey(), e.getValue(), Integer::sum);
             }
