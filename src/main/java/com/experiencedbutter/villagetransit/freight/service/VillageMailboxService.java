@@ -49,6 +49,24 @@ public final class VillageMailboxService {
         return reported.add(key);
     }
 
+    /**
+     * A Create package may contain only part of a multi-package order (e.g. 1024 bread split
+     * into 576 + 448 by packagers). Match when every contained item belongs to the order and
+     * at least one line still needs some of it; FreightOrder.applyDelivery handles PARTIAL.
+     */
+    public static boolean packageMatchesOrder(com.experiencedbutter.villagetransit.freight.FreightOrder order,
+                                               Map<String, Integer> contents) {
+        boolean anyNeeded = false;
+        for (var entry : contents.entrySet()) {
+            if (entry.getValue() == null || entry.getValue() <= 0) continue;
+            var line = order.lines().stream()
+                    .filter(l -> l.itemId().equals(entry.getKey())).findFirst().orElse(null);
+            if (line == null) return false;
+            if (line.remaining() > 0) anyNeeded = true;
+        }
+        return anyNeeded;
+    }
+
     public static void beforeMailTransfer(GlobalStation station) {
         try {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
@@ -144,8 +162,7 @@ public final class VillageMailboxService {
                                 .filter(o -> (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED
                                         || o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.PARTIAL)
                                         && o.deliveryAddresses().contains(port.address))
-                                .filter(o -> o.lines().stream().allMatch(line -> line.remaining() <= 0
-                                        || contents.getOrDefault(line.itemId(), 0) >= line.remaining()))
+                                .filter(o -> packageMatchesOrder(o, contents))
                                 .findFirst().orElse(null);
                         if (order == null) {
                             String key = packageLogKey(stack);

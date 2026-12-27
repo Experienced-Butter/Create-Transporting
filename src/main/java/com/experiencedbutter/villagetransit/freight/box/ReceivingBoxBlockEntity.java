@@ -489,8 +489,8 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                                         && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
                                         && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED
                                         && o.deliveryAddresses().contains(fullAddress))
-                                .filter(o -> o.lines().stream().allMatch(line -> line.remaining() <= 0
-                                        || contents.getOrDefault(line.itemId(), 0) >= line.remaining()))
+                                .filter(o -> com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
+                                        .packageMatchesOrder(o, contents))
                                 .findFirst().orElse(null);
                         if (order != null) {
                             long now = System.currentTimeMillis();
