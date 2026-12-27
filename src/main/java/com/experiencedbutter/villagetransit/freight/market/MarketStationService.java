@@ -136,14 +136,15 @@ public final class MarketStationService {
      */
     private static int orderSortRank(com.experiencedbutter.villagetransit.freight.FreightOrder o, String orgId) {
         boolean ourOrg = orgId != null && !orgId.isBlank();
-        boolean acceptedByUs = ourOrg && o.lockedOrganizationId().map(id -> id.equals(orgId)).orElse(false);
+        boolean acceptedByUs = ourOrg && orgId.equals(o.lockedOrganizationId().orElse(null));
         if (acceptedByUs) return 0;
         if (ourOrg && o.buyer().isOrganization() && o.buyer().id().equals(orgId)) return 1;
         boolean open = o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.OPEN;
         if (open && o.buyer().isOrganization()) return 2;
         if (open && o.buyer().isVillage()) return 3;
-        if (o.seller().isPresent() && o.seller().get().isOrganization()) return 4;
-        if (o.seller().isPresent() && o.seller().get().isVillage()) return 5;
+        TradeEntityRef seller = o.seller().orElse(null);
+        if (seller != null && seller.isOrganization()) return 4;
+        if (seller != null && seller.isVillage()) return 5;
         return 4;
     }
 
@@ -277,12 +278,7 @@ public final class MarketStationService {
                             && order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.PARTIAL)) {
                         yield "只有本组织已接下的订单可以补发货物";
                     }
-                    java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
-                    for (var line : order.lines()) {
-                        int remaining = line.remaining();
-                        if (remaining > 0) contents.merge(line.itemId(), remaining, Integer::sum);
-                    }
-                    if (contents.isEmpty()) {
+                    if (order.allSatisfied()) {
                         yield "订单货物已全部送达，无需补发";
                     }
                     var dispatch = dispatchViaStockKeeper(level, pos, order);
@@ -477,10 +473,7 @@ public final class MarketStationService {
         if (keeper == null) {
             return StockDispatch.fail("没有可用的仓储管理员（请在交易站相邻位置放置仓储管理员）");
         }
-        java.util.Map<String, Integer> contents = new java.util.LinkedHashMap<>();
-        for (var line : order.lines()) {
-            if (line.remaining() > 0) contents.merge(line.itemId(), line.remaining(), Integer::sum);
-        }
+        var contents = order.remainingByItem();
         if (contents.isEmpty()) {
             return StockDispatch.fail("没有需要发出的货物");
         }

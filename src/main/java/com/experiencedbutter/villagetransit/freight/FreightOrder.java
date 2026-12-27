@@ -407,34 +407,26 @@ public final class FreightOrder {
         Map<String, Integer> consumed = new LinkedHashMap<>();
         Map<String, Integer> excess = new LinkedHashMap<>();
         Map<String, Integer> offeredByItem = new LinkedHashMap<>();
-        Set<String> requestedItems = new LinkedHashSet<>();
-        for (OrderLine line : lines) {
-            requestedItems.add(line.itemId());
-        }
         for (var e : contents.entrySet()) {
             if (e.getValue() > 0) {
                 offeredByItem.merge(e.getKey().trim(), e.getValue(), Integer::sum);
             }
         }
+        // Line IDs are unique. Removing each offer leaves only unrequested items in package order.
         for (int i = 0; i < lines.size(); i++) {
             OrderLine line = lines.get(i);
-            int offered = offeredByItem.getOrDefault(line.itemId(), 0);
+            Integer offered = offeredByItem.remove(line.itemId());
+            if (offered == null) continue;
             OrderLine.Allocation allocation = line.allocate(offered);
             if (allocation.accepted() > 0) {
                 lines.set(i, allocation.updatedLine());
-                consumed.merge(line.itemId(), allocation.accepted(), Integer::sum);
+                consumed.put(line.itemId(), allocation.accepted());
             }
             if (allocation.excess() > 0) {
-                excess.merge(line.itemId(), allocation.excess(), Integer::sum);
+                excess.put(line.itemId(), allocation.excess());
             }
         }
-        // Items not requested by any line are entirely excess.
-        for (var e : offeredByItem.entrySet()) {
-            boolean known = requestedItems.contains(e.getKey());
-            if (!known) {
-                excess.merge(e.getKey(), e.getValue(), Integer::sum);
-            }
-        }
+        excess.putAll(offeredByItem);
         if (consumed.isEmpty()) {
             return new DeliveryResult(true, "no_matching_items", id, packageId, consumed, excess,
                     false, status, nowMillis);
@@ -537,7 +529,10 @@ public final class FreightOrder {
     }
 
     public boolean allSatisfied() {
-        return lines.stream().allMatch(OrderLine::satisfied);
+        for (OrderLine line : lines) {
+            if (!line.satisfied()) return false;
+        }
+        return true;
     }
 
     public Map<String, Integer> remainingByItem() {

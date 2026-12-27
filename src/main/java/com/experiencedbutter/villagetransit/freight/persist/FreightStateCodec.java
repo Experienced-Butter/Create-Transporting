@@ -239,9 +239,6 @@ public final class FreightStateCodec {
             int delivered = l.delivered == null ? 0 : l.delivered;
             lines.add(new OrderLine(itemId, requiredQuantity, delivered));
         }
-        if (dto.deliveryAddresses == null) {
-            throw new IllegalArgumentException(TYPE_ORDER + " JSON is missing required field 'deliveryAddresses'");
-        }
         LinkedHashSet<String> deliveryAddresses = toStringSet(dto.deliveryAddresses, "deliveryAddresses", TYPE_ORDER,
                 true);
         if (deliveryAddresses.isEmpty()) {
@@ -344,13 +341,11 @@ public final class FreightStateCodec {
         if (dto.members == null) {
             throw new IllegalArgumentException(TYPE_ORGANIZATION + " JSON is missing required field 'members'");
         }
-        List<String> members = new ArrayList<>(dto.members.size());
         for (String member : dto.members) {
             if (member == null || member.isBlank()) {
                 throw new IllegalArgumentException(
                         TYPE_ORGANIZATION + " JSON field 'members' must not contain blank ids");
             }
-            members.add(member);
         }
         if (dto.weightsBasisPoints == null) {
             throw new IllegalArgumentException(
@@ -369,7 +364,7 @@ public final class FreightStateCodec {
                     toStringSet(r.allowedCategories, "autoAcceptRules.allowedCategories", TYPE_ORGANIZATION, false));
         }
         boolean dissolved = Boolean.TRUE.equals(dto.dissolved);
-        return TradeOrganization.restore(id, name, leaderId, members, dto.weightsBasisPoints, rules, dissolved);
+        return TradeOrganization.restore(id, name, leaderId, dto.members, dto.weightsBasisPoints, rules, dissolved);
     }
 
     // ------------------------------------------------------------------ shared helpers

@@ -104,7 +104,7 @@ public final class FreightPackageSettlementService {
      */
     public PackageSettlementResult settlePackage(String packageId, String orderId, Map<String, Integer> contents,
                                                  boolean virtual, String targetAddress, long nowMillis) {
-        FreightOrder order = orderId == null || orderId.isBlank() ? null : state.order(orderId).orElse(null);
+        FreightOrder order = state.order(orderId).orElse(null);
         if (order == null) {
             return PackageSettlementResult.failure(packageId, orderId, null, REASON_ORDER_NOT_FOUND);
         }
