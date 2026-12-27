@@ -183,6 +183,14 @@ public class MarketStationBlockEntity extends BlockEntity {
         StockTickerBlockEntity keeper = null;
         com.simibubi.create.content.logistics.packager.InventorySummary summary = null;
         boolean keeperResolved = false;
+        java.util.Map<String, Long> minimumUnitPriceByItem = new java.util.HashMap<>();
+        if (!be.acceptAllStockedOrders) {
+            for (AutoAcceptConfig cfg : be.autoAcceptConfigs) {
+                if (!cfg.enabled() || cfg.itemId().isBlank()) continue;
+                String key = normalizeItemId(cfg.itemId()).toLowerCase(java.util.Locale.ROOT);
+                minimumUnitPriceByItem.merge(key, cfg.minUnitPrice(), Math::min);
+            }
+        }
         for (var order : wd.state().orders().values()) {
             if (order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.OPEN) {
                 continue;
@@ -217,15 +225,9 @@ public class MarketStationBlockEntity extends BlockEntity {
                 long minimumTotal = 0L;
                 for (var line : order.lines()) {
                     if (line.remaining() <= 0) continue;
-                    long minimumUnit = -1L;
-                    for (AutoAcceptConfig cfg : be.autoAcceptConfigs) {
-                        if (!cfg.enabled() || cfg.itemId().isBlank()) continue;
-                        if (!sameItemId(cfg.itemId(), line.itemId())) continue;
-                        if (minimumUnit < 0L || cfg.minUnitPrice() < minimumUnit) {
-                            minimumUnit = cfg.minUnitPrice();
-                        }
-                    }
-                    if (minimumUnit < 0L) {
+                    String key = normalizeItemId(line.itemId()).toLowerCase(java.util.Locale.ROOT);
+                    Long minimumUnit = minimumUnitPriceByItem.get(key);
+                    if (minimumUnit == null || minimumUnit < 0L) {
                         match = false;
                         break;
                     }
@@ -279,10 +281,6 @@ public class MarketStationBlockEntity extends BlockEntity {
         if (raw == null) return "";
         String s = raw.trim();
         return s.contains(":") ? s : "minecraft:" + s;
-    }
-
-    private static boolean sameItemId(String a, String b) {
-        return normalizeItemId(a).equalsIgnoreCase(normalizeItemId(b));
     }
 
     private static ItemStack itemStackFor(String itemId) {

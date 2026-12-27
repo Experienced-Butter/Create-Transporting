@@ -10,6 +10,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -47,6 +49,14 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
 
     private static final String GZ_PREFIX = "GZ:";
     private static final int MAX_ORDERS_PAYLOAD = 32000;
+    private static final int COMPRESSED_CACHE_LIMIT = 8;
+    private static final Map<String, String> COMPRESSED_ORDERS_CACHE =
+            new LinkedHashMap<>(COMPRESSED_CACHE_LIMIT, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > COMPRESSED_CACHE_LIMIT;
+                }
+            };
 
     /** Orders text as sent by the server, transparently decompressing the large-list form. */
     public String ordersText() {
@@ -69,7 +79,7 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
     public MarketStationDataPayload withCompressedOrders() {
         String plain = ordersList == null ? "" : ordersList;
         if (plain.length() <= 28000) return this;
-        String encoded = encodeOrders(plain);
+        String encoded = cachedEncodeOrders(plain);
         if (encoded != null && encoded.length() <= MAX_ORDERS_PAYLOAD) {
             return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
                     marketsList, orgsList, encoded, configsList, refreshOnly);
@@ -77,7 +87,7 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
         String[] lines = plain.split("\\n", -1);
         int lo = 0;
         int hi = lines.length;
-        String best = encodeOrders("");
+        String best = cachedEncodeOrders("");
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
             StringBuilder candidate = new StringBuilder();
@@ -85,7 +95,7 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
                 if (i > 0) candidate.append('\n');
                 candidate.append(lines[i]);
             }
-            String enc = encodeOrders(candidate.toString());
+            String enc = cachedEncodeOrders(candidate.toString());
             if (enc != null && enc.length() <= MAX_ORDERS_PAYLOAD) {
                 best = enc;
                 lo = mid + 1;
@@ -101,6 +111,27 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
     public MarketStationDataPayload withRefreshOnly() {
         return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
                 marketsList, orgsList, ordersList, configsList, true);
+    }
+
+    /**
+     * Refresh packets for nearby players carry the same order text. Reuse the bounded
+     * compression result instead of allocating a GZIP/Base64 buffer once per player.
+     */
+    private static String cachedEncodeOrders(String plain) {
+        synchronized (COMPRESSED_ORDERS_CACHE) {
+            String cached = COMPRESSED_ORDERS_CACHE.get(plain);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        String encoded = encodeOrders(plain);
+        if (encoded == null) {
+            return null;
+        }
+        synchronized (COMPRESSED_ORDERS_CACHE) {
+            COMPRESSED_ORDERS_CACHE.put(plain, encoded);
+        }
+        return encoded;
     }
 
     private static String encodeOrders(String plain) {

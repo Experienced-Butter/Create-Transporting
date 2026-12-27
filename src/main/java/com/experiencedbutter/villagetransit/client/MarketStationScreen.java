@@ -61,6 +61,12 @@ public class MarketStationScreen extends Screen {
     private net.minecraft.world.item.ItemStack configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
     private net.minecraft.world.item.ItemStack tradeHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
     private int left, top;
+    // Parsed rows are reused across render/updateButtonStates calls. The server payload is
+    // immutable between updates, and the search text/tab are the only local inputs.
+    private int cachedRowsTab = -1;
+    private String cachedRowsSource = "";
+    private String cachedRowsFilter = "";
+    private List<String[]> cachedRows = List.of();
 
     public MarketStationScreen(MarketStationDataPayload data) {
         super(Component.translatable("block.create_village_transit.market_station"));
@@ -73,6 +79,7 @@ public class MarketStationScreen extends Screen {
 
     public void update(MarketStationDataPayload newData) {
         this.data = newData;
+        invalidateRowsCache();
         refreshStockOption();
         if (tab == 0 && !selectedRow.isBlank() && selectedOrderRow() == null) {
             selectedRow = "";
@@ -331,13 +338,18 @@ public class MarketStationScreen extends Screen {
     }
 
     private List<String[]> rows() {
-        String raw = switch (tab) {
+        String source = switch (tab) {
             case 1 -> data.marketsList();
             case 2 -> data.orgsList();
             case 4 -> data.configsList();
-            default -> data.ordersText();
+            default -> data.ordersList();
         };
         String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        if (tab == cachedRowsTab && java.util.Objects.equals(source, cachedRowsSource)
+                && filter.equals(cachedRowsFilter)) {
+            return cachedRows;
+        }
+        String raw = tab == 0 ? data.ordersText() : source;
         List<String[]> out = new ArrayList<>();
         for (String line : raw.split("\\n")) {
             if (line.isBlank()) continue;
@@ -371,7 +383,18 @@ public class MarketStationScreen extends Screen {
                 out.add(new String[]{parts[0], label});
             }
         }
-        return out;
+        cachedRowsTab = tab;
+        cachedRowsSource = source;
+        cachedRowsFilter = filter;
+        cachedRows = List.copyOf(out);
+        return cachedRows;
+    }
+
+    private void invalidateRowsCache() {
+        cachedRowsTab = -1;
+        cachedRowsSource = "";
+        cachedRowsFilter = "";
+        cachedRows = List.of();
     }
 
     private String currentBinding() {

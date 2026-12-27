@@ -69,12 +69,17 @@ public final class VillageMailboxService {
     public static boolean packageMatchesOrder(com.experiencedbutter.villagetransit.freight.FreightOrder order,
                                                Map<String, Integer> contents) {
         boolean anyNeeded = false;
+        java.util.Map<String, Integer> remainingByItem = new java.util.HashMap<>();
+        for (var line : order.lines()) {
+            // Preserve the previous stream().findFirst() behavior for malformed orders
+            // containing duplicate item lines while avoiding a scan for every content entry.
+            remainingByItem.putIfAbsent(line.itemId(), line.remaining());
+        }
         for (var entry : contents.entrySet()) {
             if (entry.getValue() == null || entry.getValue() <= 0) continue;
-            var line = order.lines().stream()
-                    .filter(l -> l.itemId().equals(entry.getKey())).findFirst().orElse(null);
-            if (line == null) return false;
-            if (line.remaining() > 0) anyNeeded = true;
+            Integer remaining = remainingByItem.get(entry.getKey());
+            if (remaining == null) return false;
+            if (remaining > 0) anyNeeded = true;
         }
         return anyNeeded;
     }
