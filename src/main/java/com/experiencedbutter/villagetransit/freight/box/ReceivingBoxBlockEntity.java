@@ -504,7 +504,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                             var result = wd.settlePackage(pkg);
                             if (result.settled()) {
                                 com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
-                                        .recordSettledGoods(wd, fullAddress, contents);
+                                        .recordSettledGoods(wd, fullAddress,
+                                                com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
+                                                        .packageLogKey(stack), contents);
                                 inventory.setStackInSlot(i, ItemStack.EMPTY);
                                 processed++;
                             }
@@ -525,7 +527,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                 if (!FreightPackageItem.virtual(stack)) {
                     wd.state().packageById(FreightPackageItem.packageId(stack)).ifPresent(
                             p -> com.experiencedbutter.villagetransit.freight.service.VillageMailboxService
-                                    .recordSettledGoods(wd, fullAddress, p.contents()));
+                                    .recordSettledGoods(wd, fullAddress, FreightPackageItem.packageId(stack), p.contents()));
                 }
                 inventory.setStackInSlot(i, ItemStack.EMPTY);
                 processed++;

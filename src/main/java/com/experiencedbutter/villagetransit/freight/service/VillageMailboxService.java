@@ -31,7 +31,7 @@ public final class VillageMailboxService {
 
     private static final Map<String, java.util.Set<String>> KEPT_REPORTED = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static String packageLogKey(ItemStack stack) {
+    public static String packageLogKey(ItemStack stack) {
         if (FreightPackageItem.isPackage(stack)) return "f:" + FreightPackageItem.packageId(stack);
         if (stack.getItem() instanceof PackageItem) {
             var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
@@ -68,16 +68,17 @@ public final class VillageMailboxService {
     }
 
     /** Organization receiving boxes keep physical goods of settled packages for withdrawal. */
-    public static void recordSettledGoods(FreightWorldData wd, String address, Map<String, Integer> contents) {
+    public static void recordSettledGoods(FreightWorldData wd, String address, String packageKey,
+                                          Map<String, Integer> contents) {
         if (wd == null || address == null || address.isBlank() || contents == null || contents.isEmpty()) return;
         boolean orgBox = wd.state().addresses().findActive(address)
                 .map(b -> b.mode() == com.experiencedbutter.villagetransit.freight.AddressRegistry.Mode.ORGANIZATION)
                 .orElse(false);
         if (orgBox) {
-            wd.addOverflow(address, contents);
+            boolean credited = wd.creditOverflowOnce(address, packageKey, contents);
             int total = contents.values().stream().mapToInt(Integer::intValue).sum();
-            CreateVillageTransit.LOGGER.info("[freight] mailbox {} recorded {} settled item(s) into withdrawable overflow: {}",
-                    address, total, contents);
+            CreateVillageTransit.LOGGER.info("[freight] mailbox {} {} {} settled item(s) into withdrawable overflow: {}",
+                    address, credited ? "recorded" : "already recorded", total, contents);
         }
     }
 
@@ -152,7 +153,8 @@ public final class VillageMailboxService {
                         if (result.settled()) {
                             buffer.setStackInSlot(i, ItemStack.EMPTY);
                             if (!virtual) {
-                                wd.state().packageById(packageId).ifPresent(p -> recordSettledGoods(wd, port.address, p.contents()));
+                                wd.state().packageById(packageId).ifPresent(p -> recordSettledGoods(
+                                        wd, port.address, packageId, p.contents()));
                             }
                             CreateVillageTransit.LOGGER.info(
                                     "[freight] mailbox {} received package {} for order {}: settled completed={}",
@@ -200,7 +202,7 @@ public final class VillageMailboxService {
                         var result = wd.settlePackage(pkg);
                         if (result.settled()) {
                             buffer.setStackInSlot(i, ItemStack.EMPTY);
-                            recordSettledGoods(wd, port.address, contents);
+                            recordSettledGoods(wd, port.address, packageLogKey(stack), contents);
                             CreateVillageTransit.LOGGER.info(
                                     "[freight] mailbox {} received Create package for order {}: settled completed={}",
                                     port.address, order.id(), result.completed());

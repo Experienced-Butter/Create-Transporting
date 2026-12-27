@@ -128,6 +128,7 @@ public final class FreightWorldData extends SavedData {
     private final Map<String, PendingWaybill> pendingWaybills = new java.util.LinkedHashMap<>();
     private final Map<String, net.minecraft.core.BlockPos> mailboxBoxes = new java.util.LinkedHashMap<>();
     private final Map<String, Map<String, Long>> mailboxOverflow = new java.util.LinkedHashMap<>();
+    private final java.util.Set<String> overflowCreditedPackages = new java.util.LinkedHashSet<>();
 
     public void registerMailbox(String address, net.minecraft.core.BlockPos boxPos) {
         if (address == null || address.isBlank() || boxPos == null) return;
@@ -184,6 +185,27 @@ public final class FreightWorldData extends SavedData {
             changed = true;
         }
         if (changed) markDirty();
+    }
+
+    /**
+     * Credits a settled package's goods exactly once. Guards against duplicate credit if the
+     * same package is processed again by another settlement/tick path.
+     */
+    public boolean creditOverflowOnce(String address, String packageKey, Map<String, Integer> contents) {
+        if (packageKey == null || packageKey.isBlank()) {
+            addOverflow(address, contents);
+            return true;
+        }
+        String key = address + "|" + packageKey;
+        if (overflowCreditedPackages.contains(key)) return false;
+        overflowCreditedPackages.add(key);
+        while (overflowCreditedPackages.size() > 5000) {
+            var it = overflowCreditedPackages.iterator();
+            if (it.hasNext()) { it.next(); it.remove(); } else break;
+        }
+        addOverflow(address, contents);
+        markDirty();
+        return true;
     }
 
     public Map<String, Long> overflowFor(String address) {
@@ -995,6 +1017,9 @@ public final class FreightWorldData extends SavedData {
             }
         }
         tag.put("MailboxOverflow", overflowList);
+        net.minecraft.nbt.ListTag creditedList = new net.minecraft.nbt.ListTag();
+        for (String key : overflowCreditedPackages) creditedList.add(net.minecraft.nbt.StringTag.valueOf(key));
+        tag.put("OverflowCreditedPackages", creditedList);
         tag.put("PendingActions", encodePendingActions());
         return tag;
     }
@@ -1077,6 +1102,12 @@ public final class FreightWorldData extends SavedData {
                 data.mailboxOverflow.computeIfAbsent(address, k -> new java.util.LinkedHashMap<>())
                         .merge(item, count, Long::sum);
             }
+        }
+        data.overflowCreditedPackages.clear();
+        var creditedList = tag.getList("OverflowCreditedPackages", net.minecraft.nbt.Tag.TAG_STRING);
+        for (int i = 0; i < creditedList.size(); i++) {
+            String key = creditedList.getString(i);
+            if (!key.isBlank()) data.overflowCreditedPackages.add(key);
         }
         data.restorePendingActions(tag.getList("PendingActions", net.minecraft.nbt.Tag.TAG_COMPOUND));
         // Market membership is derived from receiving-box address bindings (ACTIVE/SUSPENDED).
