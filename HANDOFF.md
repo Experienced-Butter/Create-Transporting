@@ -91,6 +91,12 @@
 - `FreightPersistence.java` 未改；主代理独立验证 `gradlew.bat build --offline --no-watch-fs --console=plain` → BUILD SUCCESSFUL in 33s，覆盖 boxrule + codec 后续共 4 个文件，357 测试全部通过；提交 `d636937`；
 - 提醒：平台质量页按助手回复回合数 ≥15 判定；若其他会话结束时不足 15，必须在同一会话追加真实任务补齐，禁止撤回/机械凑数（用户明确要求）。
 
+### 2.9 包裹结算服务模块（`astra-perf-settlement`，已审核提交 `1fe4c56`）
+
+- `freight/service/FreightPackageSettlementService.java`：抽出 `rejectedDelivery(...)`、`paymentFor(...)`、`settledDelivery(...)` 与私有常量 `REASON_DELIVERY_REJECTED`；主路径（订单查找→空 ID 校验→virtual/real 分派→拒绝/接受→仅在 completed 时查地址+结算）保持原顺序与行为；
+- `freight/service/PackageSettlementResult.java`：compact constructor 与 `failure(...)` 共用 `normalizeReason`；主代理审核发现纯 `trim` 对 Unicode 空白与原 `isBlank` 在 `failure` 路径存在细小差异，已补 `fallbackOnBlank` 参数保证两者语义逐字等价（构造器仅 `null→""` + `trim`；failure `null || isBlank` → `settlement_rejected`，否则 `trim`）；
+- 子代理报告本会话约 37 轮真实分步工作（达到 ≥15 轮要求）；主代理离线构建通过（12s，44 套件 / 357 测试全部通过），工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
