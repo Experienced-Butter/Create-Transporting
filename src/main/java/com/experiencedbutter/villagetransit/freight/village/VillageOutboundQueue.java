@@ -5,6 +5,7 @@ import com.experiencedbutter.villagetransit.freight.FreightSettings;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -142,6 +143,8 @@ public final class VillageOutboundQueue {
     private final String villageId;
     private final int capacity;
     private final Deque<String> queued = new ArrayDeque<>();
+    /** All queued or materialized order ids, kept in sync for O(1) duplicate checks. */
+    private final Set<String> pendingOrderIds = new HashSet<>();
     private final Set<String> completedOrderIds = new LinkedHashSet<>();
     private QueuedPackage boxPackage;
     private long packageSequence;
@@ -195,6 +198,7 @@ public final class VillageOutboundQueue {
             return false;
         }
         queued.addLast(id);
+        pendingOrderIds.add(id);
         return true;
     }
 
@@ -226,6 +230,7 @@ public final class VillageOutboundQueue {
         }
         QueuedPackage taken = boxPackage;
         boxPackage = null;
+        pendingOrderIds.remove(taken.orderId());
         materializeNextToBox();
         return Optional.of(taken);
     }
@@ -255,12 +260,14 @@ public final class VillageOutboundQueue {
         int remaining = freeStorageSlots;
         if (boxPackage != null && remaining > 0) {
             loaded.add(boxPackage);
+            pendingOrderIds.remove(boxPackage.orderId());
             boxPackage = null;
             fromBox = 1;
             remaining--;
         }
         while (remaining > 0 && !queued.isEmpty()) {
             String orderId = queued.pollFirst();
+            pendingOrderIds.remove(orderId);
             loaded.add(new QueuedPackage(nextPackageId(), orderId));
             fromQueue++;
             remaining--;
@@ -289,10 +296,12 @@ public final class VillageOutboundQueue {
         boolean removedFromBox = false;
         if (boxPackage != null && boxPackage.orderId().equals(id)) {
             boxPackage = null;
+            pendingOrderIds.remove(id);
             removedFromBox = true;
             changed = true;
         }
         if (queued.remove(id)) {
+            pendingOrderIds.remove(id);
             changed = true;
         }
         if (removedFromBox) {
@@ -305,6 +314,7 @@ public final class VillageOutboundQueue {
     public void clear() {
         queued.clear();
         boxPackage = null;
+        pendingOrderIds.clear();
     }
 
     // ------------------------------------------------------------------ read-only queries
@@ -351,11 +361,7 @@ public final class VillageOutboundQueue {
         if (orderId == null || orderId.isBlank()) {
             return false;
         }
-        String id = orderId.trim();
-        if (boxPackage != null && boxPackage.orderId().equals(id)) {
-            return true;
-        }
-        return queued.contains(id);
+        return pendingOrderIds.contains(orderId.trim());
     }
 
     /** Snapshot of the queued order ids, head first. */
