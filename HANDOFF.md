@@ -103,6 +103,12 @@
 - `freight/village/VillageOrderGenerator.java`：`EntryBag` 复用 `cycle` 列表且保持同一 `Collections.shuffle(cycle, random)` 调用位置/随机消费顺序；`filterDemandPools` 空排除集直接返回原列表（已核对两调用点只读）；`generateSingleVillageSide` 在 supply 生成时同步收集 `soldItems`，移除 supplyOrders 事后二次扫描；
 - 子代理自报约 33 个真实助手回复回合（满足 ≥15 轮）；主代理审核通过并离线构建 → BUILD SUCCESSFUL in 11s，44 套件 / 357 测试全部通过；工作区干净。
 
+### 2.11 村庄订单模板与货运目录模块（`astra-perf-catalog`，已审核提交 `a47b3c7`）
+
+- `freight/village/DefaultOrderTemplates.java`：新增静态 `PROFESSIONS = VillageProfession.values()` 缓存；supply/demand 各缓存一次 `BiomeCategory biome`；`copyEnumMap` 直接遍历 Builder 的 EnumMap `entrySet()` 写入预分配 LinkedHashMap 并 `List.copyOf`，保持枚举声明顺序与输出；
+- `freight/village/FreightCatalog.java`：`spec` 增加 canonical 键直查快路径（null→empty，direct hit→返回，isBlank→empty，否则原 trim+lowerCase 回退），保持 null/blank/大小写/首尾空白/未知物品语义；
+- 子代理因 delegated 会话 edit 工具同样被 justification 校验拦截，由主代理按设计精确应用补丁并审核；子代理只读核对实际 diff 一致，自报约 25 轮真实助手回复（满足 ≥15 轮）；主代理离线构建通过（14s，44 套件 / 357 测试全部通过），提交 `a47b3c7`，工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
