@@ -163,6 +163,15 @@ public final class FreightPackage {
         return true;
     }
 
+    /** Legacy/reconciliation: a package belonging to a COMPLETED order is delivered even if it was still IN_BOX. */
+    public boolean markDeliveredForCompletedOrder(long nowMillis) {
+        if (state == State.IN_TRANSIT || state == State.IN_BOX) {
+            this.state = State.DELIVERED;
+            return true;
+        }
+        return false;
+    }
+
     /** Called by the periodic expiry pass; deletes the package once its 24h timer elapsed. */
     public boolean expireIfDue(long nowMillis) {
         if (state == State.IN_TRANSIT && nowMillis >= expiresAtMillis) {

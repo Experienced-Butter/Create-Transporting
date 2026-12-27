@@ -79,21 +79,6 @@ public final class VillageMailboxService {
         return anyNeeded;
     }
 
-    /** Organization receiving boxes keep physical goods of settled packages for withdrawal. */
-    public static void recordSettledGoods(FreightWorldData wd, String address, String packageKey,
-                                          Map<String, Integer> contents) {
-        if (wd == null || address == null || address.isBlank() || contents == null || contents.isEmpty()) return;
-        boolean orgBox = wd.state().addresses().findActive(address)
-                .map(b -> b.mode() == com.experiencedbutter.villagetransit.freight.AddressRegistry.Mode.ORGANIZATION)
-                .orElse(false);
-        if (orgBox) {
-            boolean credited = wd.creditOverflowOnce(address, packageKey, contents);
-            int total = contents.values().stream().mapToInt(Integer::intValue).sum();
-            CreateVillageTransit.LOGGER.info("[freight] mailbox {} {} {} settled item(s) into withdrawable overflow: {}",
-                    address, credited ? "recorded" : "already recorded", total, contents);
-        }
-    }
-
     public static void beforeMailTransfer(GlobalStation station) {
         try {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();

@@ -127,8 +127,6 @@ public final class FreightWorldData extends SavedData {
 
     private final Map<String, PendingWaybill> pendingWaybills = new java.util.LinkedHashMap<>();
     private final Map<String, net.minecraft.core.BlockPos> mailboxBoxes = new java.util.LinkedHashMap<>();
-    private final Map<String, Map<String, Long>> mailboxOverflow = new java.util.LinkedHashMap<>();
-    private final java.util.Set<String> overflowCreditedPackages = new java.util.LinkedHashSet<>();
 
     public void registerMailbox(String address, net.minecraft.core.BlockPos boxPos) {
         if (address == null || address.isBlank() || boxPos == null) return;
@@ -174,59 +172,6 @@ public final class FreightWorldData extends SavedData {
         }
     }
 
-    /** Persistent withdrawable goods from settled packages at organization receiving boxes. */
-    public void addOverflow(String address, Map<String, Integer> contents) {
-        if (address == null || address.isBlank() || contents == null || contents.isEmpty()) return;
-        var map = mailboxOverflow.computeIfAbsent(address, k -> new java.util.LinkedHashMap<>());
-        boolean changed = false;
-        for (var e : contents.entrySet()) {
-            if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null || e.getValue() <= 0) continue;
-            map.merge(e.getKey(), e.getValue().longValue(), Long::sum);
-            changed = true;
-        }
-        if (changed) markDirty();
-    }
-
-    /**
-     * Credits a settled package's goods exactly once. Guards against duplicate credit if the
-     * same package is processed again by another settlement/tick path.
-     */
-    public boolean creditOverflowOnce(String address, String packageKey, Map<String, Integer> contents) {
-        if (packageKey == null || packageKey.isBlank()) {
-            addOverflow(address, contents);
-            return true;
-        }
-        String key = address + "|" + packageKey;
-        if (overflowCreditedPackages.contains(key)) return false;
-        overflowCreditedPackages.add(key);
-        while (overflowCreditedPackages.size() > 5000) {
-            var it = overflowCreditedPackages.iterator();
-            if (it.hasNext()) { it.next(); it.remove(); } else break;
-        }
-        addOverflow(address, contents);
-        markDirty();
-        return true;
-    }
-
-    public Map<String, Long> overflowFor(String address) {
-        if (address == null) return Map.of();
-        var map = mailboxOverflow.get(address);
-        return map == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(map));
-    }
-
-    public int withdrawOverflow(String address, String itemId, int maxCount) {
-        if (address == null || itemId == null || maxCount <= 0) return 0;
-        var map = mailboxOverflow.get(address);
-        if (map == null) return 0;
-        long have = map.getOrDefault(itemId, 0L);
-        int taken = (int) Math.min(have, (long) maxCount);
-        if (taken <= 0) return 0;
-        long left = have - taken;
-        if (left <= 0) map.remove(itemId); else map.put(itemId, left);
-        if (map.isEmpty()) mailboxOverflow.remove(address);
-        markDirty();
-        return taken;
-    }
     private boolean clockBackwardsWarned;
     /** Server the data was last obtained/ticked for; used to align the engine clock before submissions. */
     private MinecraftServer server;
@@ -634,6 +579,11 @@ public final class FreightWorldData extends SavedData {
     private void afterSettlement(PackageSettlementResult result,
                                  com.experiencedbutter.villagetransit.freight.CarrierRef fallbackCarrier) {
         if (result.settled()) {
+            long now = System.currentTimeMillis();
+            var pkg = state.packageById(result.packageId()).orElse(null);
+            if (pkg != null && pkg.state() == com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_TRANSIT) {
+                pkg.markDelivered(now);
+            }
             markDirty();
         }
         if (result.completed()) {
@@ -1006,20 +956,6 @@ public final class FreightWorldData extends SavedData {
             waybillList.add(t);
         }
         tag.put("PendingWaybills", waybillList);
-        net.minecraft.nbt.ListTag overflowList = new net.minecraft.nbt.ListTag();
-        for (var e : mailboxOverflow.entrySet()) {
-            for (var item : e.getValue().entrySet()) {
-                CompoundTag t = new CompoundTag();
-                t.putString("Address", e.getKey());
-                t.putString("Item", item.getKey());
-                t.putLong("Count", item.getValue());
-                overflowList.add(t);
-            }
-        }
-        tag.put("MailboxOverflow", overflowList);
-        net.minecraft.nbt.ListTag creditedList = new net.minecraft.nbt.ListTag();
-        for (String key : overflowCreditedPackages) creditedList.add(net.minecraft.nbt.StringTag.valueOf(key));
-        tag.put("OverflowCreditedPackages", creditedList);
         tag.put("PendingActions", encodePendingActions());
         return tag;
     }
@@ -1091,28 +1027,53 @@ public final class FreightWorldData extends SavedData {
                         t.getString("SellerAddress"), t.getString("TargetAddress")));
             }
         }
-        data.mailboxOverflow.clear();
-        var overflowList = tag.getList("MailboxOverflow", net.minecraft.nbt.Tag.TAG_COMPOUND);
-        for (int i = 0; i < overflowList.size(); i++) {
-            CompoundTag t = overflowList.getCompound(i);
-            String address = t.getString("Address");
-            String item = t.getString("Item");
-            long count = t.getLong("Count");
-            if (!address.isBlank() && !item.isBlank() && count > 0) {
-                data.mailboxOverflow.computeIfAbsent(address, k -> new java.util.LinkedHashMap<>())
-                        .merge(item, count, Long::sum);
-            }
-        }
-        data.overflowCreditedPackages.clear();
-        var creditedList = tag.getList("OverflowCreditedPackages", net.minecraft.nbt.Tag.TAG_STRING);
-        for (int i = 0; i < creditedList.size(); i++) {
-            String key = creditedList.getString(i);
-            if (!key.isBlank()) data.overflowCreditedPackages.add(key);
-        }
         data.restorePendingActions(tag.getList("PendingActions", net.minecraft.nbt.Tag.TAG_COMPOUND));
         // Market membership is derived from receiving-box address bindings (ACTIVE/SUSPENDED).
         data.state.syncMarketMembershipsFromAddresses();
+        data.reconcilePackageStates();
+        data.pruneTerminalHistory(500);
         return data;
+    }
+
+    /** Legacy cleanup: domain packages of COMPLETED orders must show DELIVERED, not IN_TRANSIT/IN_BOX. */
+    private void reconcilePackageStates() {
+        long now = System.currentTimeMillis();
+        boolean changed = false;
+        for (var pkg : state.packages().values()) {
+            var order = state.order(pkg.orderId()).orElse(null);
+            if (order == null || order.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED) continue;
+            if (pkg.markDeliveredForCompletedOrder(now)) changed = true;
+        }
+        if (changed) markDirty();
+    }
+
+    /** Keep the persisted order history bounded: retain active orders + newest 500 terminal orders. */
+    private void pruneTerminalHistory(int maxTerminal) {
+        java.util.List<com.experiencedbutter.villagetransit.freight.FreightOrder> terminal = new java.util.ArrayList<>();
+        for (var o : state.orders().values()) {
+            if (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
+                    || o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
+                    || o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
+                terminal.add(o);
+            }
+        }
+        if (terminal.size() <= maxTerminal) return;
+        terminal.sort(java.util.Comparator.comparingLong(
+                com.experiencedbutter.villagetransit.freight.FreightOrder::createdAtMillis));
+        int removeCount = terminal.size() - maxTerminal;
+        java.util.Set<String> removedIds = new java.util.HashSet<>();
+        for (int i = 0; i < removeCount; i++) {
+            String id = terminal.get(i).id();
+            if (state.removeOrder(id)) removedIds.add(id);
+        }
+        if (!removedIds.isEmpty()) {
+            java.util.List<String> pkgIds = new java.util.ArrayList<>();
+            for (var p : state.packages().values()) {
+                if (removedIds.contains(p.orderId())) pkgIds.add(p.packageId());
+            }
+            for (String id : pkgIds) state.removePackage(id);
+            markDirty();
+        }
     }
 
     public static final int MAX_ACTIVE_VILLAGE_ORDERS = 32;
