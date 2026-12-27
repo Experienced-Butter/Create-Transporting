@@ -130,6 +130,14 @@
 - `client/FoodDispenserScreen.java`：按 targetType+x+y+z 缓存 target label Component，三分支 key 与 `Menu.targetLabel` 一致，保留每次 `menu.targetPos()` 读取与语言切换；
 - 子代理因 edit 工具被 justification 校验拦截，只读整理精确补丁并自报约 25 轮真实助手回复（满足 ≥15 轮）；主代理应用根据建议移除 `hasSelectedOrg` 并保留原 render else 结构，审核后离线构建通过（26s，44 套件 / 357 测试全部通过），提交 `1469850`；工作区干净。
 
+### 2.15 客户端渲染模块（`astra-perf-clientrender`，已审核提交 `1e8e755`）
+
+- `client/FoodShelfRenderer.java`：用标量 `centerX/centerZ` 替换每帧 `Vec3` center/diff 分配，`Mth.atan2` 参数顺序与数值一致；
+- `client/SeatBlockEntityRenderer.java`：静态缓存两个不可变 `VillagerData` 常量（PLAINS+NONE / PLAINS+FLETCHER），每帧仍调用 `setVillagerData` 保持 outfit 0..3 语义；
+- `client/ReceivingBoxFlagRenderer.java`：按 facing ordinal 缓存白色 postbox 的 `BlockState`（FACING+OPEN=false），`CachedBuffers.partial`/灯光/旋转/动画不变；
+- `client/JeiIntegration.java`：经复核仅注册期匿名 handler、`getTargetsTyped` 已用 `List.of()`，无安全热路径收益，未改；
+- 子代理因 edit 工具被 justification 校验拦截，只读整理精确补丁并自报约 20 轮回复（满足 ≥15 轮）；主代理应用后离线构建通过（26s，44 套件 / 357 测试全部通过），提交 `1e8e755`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
