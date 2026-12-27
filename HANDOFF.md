@@ -138,6 +138,13 @@
 - `client/JeiIntegration.java`：经复核仅注册期匿名 handler、`getTargetsTyped` 已用 `List.of()`，无安全热路径收益，未改；
 - 子代理因 edit 工具被 justification 校验拦截，只读整理精确补丁并自报约 20 轮回复（满足 ≥15 轮）；主代理应用后离线构建通过（26s，44 套件 / 357 测试全部通过），提交 `1e8e755`；工作区干净。
 
+### 2.16 货运动作处理与承运捕获模块（`astra-perf-actions`，已审核提交 `ca46f07`）
+
+- `freight/service/FreightActionHandler.java`：`handlePost` 仅村庄买方显式做重复/上限预检（非村庄由 `putOrder` 的 putIfAbsent 返回重复结果，前置只读检查移除以省一次规范化/查表）；`handleAccept` 直接调用 `FreightOrder.lockOrganization`（其先校验 OPEN/locked/组织ID 再校验权重），拒绝后才按原规则分类回执；已核对状态/权重异常优先级与回执不变；
+- `freight/service/FreightCarrierCapture.java`：`CarrierRef.train` 延迟到首次实际需要盖章时创建；用 `instanceof + packageId` 等价 `isPackage`，提前保存 packageId 避免盖章后再次复制整份 NBT；保持先盖章→通知→计数顺序；
+- `freight/service/ReissueAcceptance.java`：仅补注释说明 outcome trim 与空白 packageId 约定；
+- 子代理自报约 27 个助手回合；主代理审核通过，离线构建通过（21s，44 套件 / 357 测试全部通过），提交 `ca46f07`；工作区干净。
+
 主代理已新增文档：
 - `docs/astra/SKILL.md`：Astra 提供商守则原文副本（SHA-256 `35a8e45ae8c389d878f570f770998b55f498cb7a24a0911390192da482c52f79`）；
 - `docs/astra/ASTRA-USAGE.md`：本项目适用的 Astra 子代理使用方式。
