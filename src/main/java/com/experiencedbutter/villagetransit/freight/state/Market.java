@@ -33,6 +33,8 @@ public final class Market {
     private final long createdAtMillis;
     private final LinkedHashSet<String> memberOrganizationIds = new LinkedHashSet<>();
     private final LinkedHashSet<String> joinedVillageIds = new LinkedHashSet<>();
+    private final Set<String> memberOrganizationIdsView;
+    private final Set<String> joinedVillageIdsView;
 
     public Market(String id, String name, String ownerPlayerId, long createdAtMillis) {
         if (id == null || id.isBlank()) {
@@ -58,6 +60,8 @@ public final class Market {
         this.normalizedName = normalized;
         this.ownerPlayerId = ownerPlayerId.trim();
         this.createdAtMillis = createdAtMillis;
+        this.memberOrganizationIdsView = Collections.unmodifiableSet(memberOrganizationIds);
+        this.joinedVillageIdsView = Collections.unmodifiableSet(joinedVillageIds);
     }
 
     /**
@@ -114,11 +118,11 @@ public final class Market {
     }
 
     public Set<String> memberOrganizationIds() {
-        return Collections.unmodifiableSet(memberOrganizationIds);
+        return memberOrganizationIdsView;
     }
 
     public Set<String> joinedVillageIds() {
-        return Collections.unmodifiableSet(joinedVillageIds);
+        return joinedVillageIdsView;
     }
 
     public boolean isOwner(String playerId) {
