@@ -31,7 +31,11 @@ public final class ReceivingBoxTargeting {
     private static final String KEY_NO_TARGET = "message.create_village_transit.receiving_box_target_none";
     private static final String KEY_CANCELLED = "message.create_village_transit.receiving_box_placement_cancelled";
     private static final double BIND_RANGE = 8.0;
+    private static final String TARGET_OUTLINE = "cvtransit_receiving_box_target";
+    private static final String PLACEMENT_PREVIEW = "cvtransit_receiving_box_placement";
 
+    private static boolean targetShown;
+    private static boolean placementShown;
     private static int activeType = FoodDispenserBlockEntity.TARGET_NONE;
     private static BlockPos activeTargetPos;
     private static Vec3 exactPositionOfTarget = Vec3.ZERO;
@@ -59,6 +63,20 @@ public final class ReceivingBoxTargeting {
         lastStatusTick = Long.MIN_VALUE;
         lastStatusKey = null;
         lastStatusColor = 0;
+        removeOutlines();
+    }
+
+    private static void removeOutlines() {
+        if (!targetShown && !placementShown) {
+            return;
+        }
+        var outliner = Outliner.getInstance();
+        if (outliner != null) {
+            if (targetShown) outliner.remove(TARGET_OUTLINE);
+            if (placementShown) outliner.remove(PLACEMENT_PREVIEW);
+        }
+        targetShown = false;
+        placementShown = false;
     }
 
     public static BlockPos placementPosFor(Level level, BlockHitResult hit) {
@@ -74,7 +92,8 @@ public final class ReceivingBoxTargeting {
         if (!hasTarget()) {
             return KEY_NO_TARGET;
         }
-        if (level == null || !DispenserTargets.isValid(activeType, level, activeTargetPos)) {
+        if (level == null || !level.hasChunkAt(activeTargetPos) || !level.hasChunkAt(placementPos)
+                || !DispenserTargets.isValid(activeType, level, activeTargetPos)) {
             return KEY_INVALID_TARGET;
         }
         if (exactPositionOfTarget.distanceTo(Vec3.atBottomCenterOf(placementPos)) > BIND_RANGE) {
@@ -118,6 +137,7 @@ public final class ReceivingBoxTargeting {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || minecraft.level == null) {
+            clear();
             return;
         }
         if (!(player.getMainHandItem().getItem() instanceof ReceivingBoxItem)) {
@@ -130,8 +150,14 @@ public final class ReceivingBoxTargeting {
         if (!hasTarget()) {
             return;
         }
+        if (!minecraft.level.hasChunkAt(activeTargetPos)) {
+            clear();
+            return;
+        }
         HitResult hitResult = minecraft.hitResult;
-        if (!(hitResult instanceof BlockHitResult hit)) {
+        if (!(hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+                || !minecraft.level.hasChunkAt(hit.getBlockPos())) {
+            removeOutlines();
             return;
         }
         BlockPos placementPos = placementPosFor(minecraft.level, hit);
@@ -140,29 +166,37 @@ public final class ReceivingBoxTargeting {
         Color color = new Color(valid ? COLOR_VALID : COLOR_INVALID);
         sendStatus(minecraft, valid ? KEY_VALID : error, color.getRGB());
 
-        Outliner.getInstance()
-                .chaseAABB("cvtransit_receiving_box_target", new AABB(exactPositionOfTarget, exactPositionOfTarget))
+        var outliner = Outliner.getInstance();
+        outliner.chaseAABB(TARGET_OUTLINE, new AABB(exactPositionOfTarget, exactPositionOfTarget))
                 .colored(color).lineWidth(0.2F).disableLineNormals();
-        var placementState = minecraft.level.getBlockState(placementPos);
-        if (!placementState.canBeReplaced()) {
+        targetShown = true;
+        if (!minecraft.level.hasChunkAt(placementPos) || !minecraft.level.getBlockState(placementPos).canBeReplaced()) {
+            if (placementShown) outliner.remove(PLACEMENT_PREVIEW);
+            placementShown = false;
             return;
         }
-        Outliner.getInstance()
-                .chaseAABB("cvtransit_receiving_box_placement",
-                        new AABB(placementPos).contract(0.0D, 1.0D, 0.0D).deflate(0.125D, 0.0D, 0.125D))
+        outliner.chaseAABB(PLACEMENT_PREVIEW,
+                new AABB(placementPos).contract(0.0D, 1.0D, 0.0D).deflate(0.125D, 0.0D, 0.125D))
                 .colored(color).lineWidth(0.0625F).disableLineNormals();
+        placementShown = true;
         PackagePortTargetSelectionHandler.animateConnection(minecraft, Vec3.atBottomCenterOf(placementPos),
                 exactPositionOfTarget, color);
     }
 
     public static void flushSettings(BlockPos placedPos) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (!ClientEvents.readyForInteraction(minecraft)) {
+            return;
+        }
         if (!hasTarget()) {
             clear();
             return;
         }
         if (validate(minecraft.level, placedPos) == null) {
-            PacketDistributor.sendToServer(new DispenserTargetApplyPayload(activeType, activeTargetPos, placedPos));
+            var payload = new DispenserTargetApplyPayload(activeType, activeTargetPos, placedPos);
+            clear();
+            PacketDistributor.sendToServer(payload);
+            return;
         }
         clear();
     }

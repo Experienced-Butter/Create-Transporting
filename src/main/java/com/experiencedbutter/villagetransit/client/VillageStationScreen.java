@@ -88,8 +88,7 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         super.render(graphics, mouseX, mouseY, partialTick);
         List<Component> tooltip = passengerTooltip(mouseX, mouseY);
         if (tooltip != null) {
-            graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(),
-                    mouseX - this.leftPos, mouseY - this.topPos);
+            graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(), mouseX, mouseY);
         }
     }
 
@@ -103,7 +102,7 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         graphics.fill(x, y + imageHeight - 1, x + imageWidth, y + imageHeight, BORDER);
         graphics.fill(x, y, x + 1, y + imageHeight, BORDER);
         graphics.fill(x + imageWidth - 1, y, x + imageWidth, y + imageHeight, BORDER);
-        graphics.fill(LIST_X - 4, y + 22, LIST_X - 3, y + imageHeight - 24, 0xFF4A4A4A);
+        graphics.fill(x + LIST_X - 4, y + 22, x + LIST_X - 3, y + imageHeight - 24, 0xFF4A4A4A);
 
         StationDataPayload data = ClientStationCache.get(menu.pos());
         int buttonColor = isRefreshEnabled(data) ? 0xFF4A5D3A : 0xFF3A3A3A;
@@ -268,7 +267,7 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         }
         List<ItemStack> passengers = data.passengers();
         int index = row + this.scroll;
-        if (index >= passengers.size()) {
+        if (index < 0 || index >= passengers.size()) {
             return null;
         }
         PassengerData passenger = passengers.get(index).get(ModDataComponents.PASSENGER.get());

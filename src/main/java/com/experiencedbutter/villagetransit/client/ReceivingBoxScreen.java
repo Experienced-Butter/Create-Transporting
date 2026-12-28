@@ -53,7 +53,9 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     private static final Component[] GUIDE_LABELS = translatedComponents(GUIDE_KEYS);
     private static final Component LOADING_LABEL = Component.translatable("gui.create_village_transit.loading");
 
-    private static final int LIST_X = 68, LIST_Y = 42, LIST_W = 200, ROW_H = 16, VISIBLE_ROWS = 7;
+    // End at y=92: the first container slot border starts at STORAGE_Y - 1 (95).
+    private static final int LIST_X = 68, LIST_Y = 42, LIST_W = 200, ROW_H = 10, VISIBLE_ROWS = 5;
+    private static final int SEARCH_W = LIST_W - 72;
 
     private static Component[] translatedComponents(String[] keys) {
         Component[] components = new Component[keys.length];
@@ -64,6 +66,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     }
 
     private int tab;
+    private int marketScroll;
     private ReceivingBoxDataPayload data;
     private String selectedMarketId = "";
     private String selectedMarketName = "";
@@ -97,7 +100,11 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     }
 
     public void update(ReceivingBoxDataPayload newData) {
+        // Keep the current window when the server acknowledges SELECT_MARKET.
+        if (data == null || !newData.marketsList().equals(data.marketsList())) marketScroll = 0;
         this.data = newData;
+        selectedMarketId = "";
+        selectedMarketName = "";
         if (!newData.currentMarket().isBlank()) {
             selectMarketByName(newData.currentMarket());
         }
@@ -107,14 +114,22 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     }
 
     private void selectMarketByName(String name) {
+        // currentMarket is a name; a different market's ID can be identical.
+        String[] byId = null;
         for (String[] m : markets()) {
-            if (m[1].equalsIgnoreCase(name) || m[0].equalsIgnoreCase(name)) {
+            if (m[1].equalsIgnoreCase(name)) {
                 selectedMarketId = m[0];
                 selectedMarketName = m[1];
                 return;
             }
+            if (m[0].equalsIgnoreCase(name)) byId = m;
         }
-        selectedMarketName = name;
+        if (byId != null) {
+            selectedMarketId = byId[0];
+            selectedMarketName = byId[1];
+        } else {
+            selectedMarketName = name;
+        }
     }
 
     private List<String[]> markets() {
@@ -127,7 +142,8 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         for (String line : source.split("\n")) {
             if (line.isBlank()) continue;
             String[] p = line.split("\\|", -1);
-            if (p.length >= 2) out.add(new String[]{p[0], p[1], p[1] + "  (" + p[0] + ")"});
+            if (p.length < 2 || p[0].isBlank() || p[1].isBlank()) continue;
+            out.add(new String[]{p[0], p[1], p[1] + "  (" + p[0] + ")"});
         }
         cachedMarketsSource = source;
         cachedMarkets = List.copyOf(out);
@@ -161,11 +177,15 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         int left = this.leftPos;
         int top = this.topPos;
         data = ReceivingBoxClientHooks.get(menu.pos());
-        searchBox = new EditBox(this.font, left + LIST_X, top + 24, LIST_W, 14,
+        searchBox = new EditBox(this.font, left + LIST_X, top + 24, SEARCH_W, 14,
                 Component.translatable("gui.create_village_transit.receiving_box.tab_market"));
-        searchBox.setHint(Component.literal("搜索市场"));
+        searchBox.setHint(Component.translatable("gui.create_village_transit.market_station.search")
+                .append(" ").append(Component.translatable("gui.create_village_transit.receiving_box.tab_market")));
         searchBox.setMaxLength(64);
-        searchBox.setResponder(s -> searchText = s);
+        searchBox.setResponder(s -> {
+            searchText = s;
+            marketScroll = 0;
+        });
         searchBox.setValue(searchText);
         addRenderableWidget(searchBox);
         suffixBox = new EditBox(this.font, left + 68, top + 26, 150, 14,
@@ -194,6 +214,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
 
     private void setTab(int newTab) {
         this.tab = Math.floorMod(newTab, TAB_KEYS.length);
+        marketScroll = 0;
         updateTabVisibility();
     }
 
@@ -238,8 +259,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             var itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
             lines.add(Component.literal("ID: " + itemId + "  x" + stack.getCount())
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
-            graphics.renderTooltip(this.font, lines, java.util.Optional.empty(),
-                    mouseX - this.leftPos, mouseY - this.topPos);
+            graphics.renderTooltip(this.font, lines, java.util.Optional.empty(), mouseX, mouseY);
         }
     }
 
@@ -294,31 +314,30 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             box = be;
         }
         if (tab == 0) {
-            List<String[]> list = filteredMarkets();
+            List<String[]> list = marketWindow();
             if (data == null) {
                 graphics.drawString(this.font, LOADING_LABEL, LIST_X, LIST_Y, SUBTLE, false);
             } else if (list.isEmpty()) {
-                graphics.drawString(this.font, "暂无市场，请先在交易站创建市场", LIST_X, LIST_Y, WARN, false);
+                graphics.drawString(this.font, markets().isEmpty() ? "暂无市场，请先在交易站创建市场" : "没有匹配的市场",
+                        LIST_X, LIST_Y, WARN, false);
             }
-            int visible = Math.min(VISIBLE_ROWS, list.size());
+            int visible = Math.min(VISIBLE_ROWS, list.size() - marketScroll);
             for (int i = 0; i < visible; i++) {
-                String[] m = list.get(i);
+                int idx = marketScroll + i;
+                String[] m = list.get(idx);
                 int ry = LIST_Y + i * ROW_H;
-                boolean hover = mouseX >= leftPos + LIST_X && mouseX <= leftPos + LIST_X + LIST_W
-                        && mouseY >= topPos + ry && mouseY <= topPos + ry + ROW_H - 1;
+                boolean hover = mouseX >= leftPos + LIST_X && mouseX < leftPos + LIST_X + LIST_W
+                        && mouseY >= topPos + ry && mouseY < topPos + ry + ROW_H;
                 graphics.fill(LIST_X, ry, LIST_X + LIST_W, ry + ROW_H - 1,
-                        hover ? 0xFF3A4350 : (i % 2 == 0 ? 0xFF262D36 : 0xFF2B323C));
-                int bx = LIST_X + 3, by = ry + 3;
-                boolean checked = m[1].equals(selectedMarketName);
-                if (checked) {
-                    graphics.fill(bx, by, bx + 10, by + 10, GOOD);
-                } else {
-                    graphics.fill(bx, by, bx + 10, by + 10, 0xFF11151A);
-                }
-                graphics.drawString(this.font, m[2], LIST_X + 18, ry + 4, TEXT, false);
+                        hover ? 0xFF3A4350 : (idx % 2 == 0 ? 0xFF262D36 : 0xFF2B323C));
+                int bx = LIST_X + 4, by = ry + 1;
+                boolean checked = m[0].equals(selectedMarketId);
+                graphics.fill(bx, by, bx + 8, by + 8, checked ? GOOD : 0xFF11151A);
+                graphics.drawString(this.font, m[2], LIST_X + 18, ry + 1, TEXT, false);
             }
             if (list.size() > VISIBLE_ROWS) {
-                graphics.drawString(this.font, "共 " + list.size() + " 个市场，使用搜索筛选", LIST_X, LIST_Y + VISIBLE_ROWS * ROW_H + 4, SUBTLE, false);
+                String range = "↕ " + (marketScroll + 1) + "-" + (marketScroll + visible) + "/" + list.size();
+                graphics.drawString(this.font, range, LIST_X + SEARCH_W + 6, 27, SUBTLE, false);
             }
         } else if (tab == 1) {
             String full = (selectedMarketName.isBlank() ? "未选择市场" : selectedMarketName) + "/"
@@ -352,6 +371,31 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         }
     }
 
+    private static boolean inMarketList(double x, double y) {
+        return x >= LIST_X && x < LIST_X + LIST_W && y >= LIST_Y && y < LIST_Y + VISIBLE_ROWS * ROW_H;
+    }
+
+    private void clampMarketScroll(int size) {
+        marketScroll = Math.max(0, Math.min(marketScroll, size - VISIBLE_ROWS));
+    }
+
+    private List<String[]> marketWindow() {
+        List<String[]> list = filteredMarkets();
+        clampMarketScroll(list.size());
+        return list;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (tab == 0 && scrollY != 0 && inMarketList(mouseX - leftPos, mouseY - topPos)) {
+            int size = marketWindow().size();
+            marketScroll -= (int) Math.signum(scrollY);
+            clampMarketScroll(size);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double localX = mouseX - this.leftPos;
@@ -365,10 +409,9 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
                 }
             }
         }
-        if (button == 0 && tab == 0 && localX >= LIST_X && localX <= LIST_X + LIST_W
-                && localY >= LIST_Y && localY < LIST_Y + VISIBLE_ROWS * ROW_H) {
-            int idx = (int) ((localY - LIST_Y) / ROW_H);
-            List<String[]> list = filteredMarkets();
+        if (button == 0 && tab == 0 && inMarketList(localX, localY)) {
+            List<String[]> list = marketWindow();
+            int idx = marketScroll + (int) ((localY - LIST_Y) / ROW_H);
             if (idx >= 0 && idx < list.size()) {
                 selectedMarketId = list.get(idx)[0];
                 selectedMarketName = list.get(idx)[1];

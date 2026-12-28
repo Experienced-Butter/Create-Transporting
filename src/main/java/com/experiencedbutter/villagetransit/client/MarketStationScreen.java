@@ -24,6 +24,8 @@ public class MarketStationScreen extends Screen {
     private static final int W = 320, H = 210;
     private static final int TAB_X = 6, TAB_W = 54, TAB_H = 22, TAB_Y = 26;
     private static final int LIST_X = 68, LIST_Y = 46, LIST_W = 242, ROW_H = 16, VISIBLE_ROWS = 7;
+    private static final int ORDER_ROWS = 2, ORDER_H = 64, AUTO_ROWS = 5, AUTO_H = 20;
+    private static final int CONFIG_ACTION_X = 112;
     private static final String[] CONFIG_ACTION_LABELS = {"改名", "货物", "价格", "删"};
     private static final int[] CONFIG_ACTION_WIDTHS = {30, 30, 30, 24};
     private static final Component[] TAB_LABELS = {
@@ -87,13 +89,19 @@ public class MarketStationScreen extends Screen {
     }
 
     public void update(MarketStationDataPayload newData) {
-        this.data = newData;
-        invalidateRowsCache();
-        refreshStockOption();
-        if (tab == 0 && !selectedRow.isBlank() && selectedOrderRow() == null) {
-            selectedRow = "";
+        // Snapshot and filter are already part of each row cache key.
+        if (!newData.configsList().equals(data.configsList())) {
+            if (tab == 4) scroll = 0;
+            cachedConfigStacks.clear();
+            if (!editingUuid.isBlank() && newData.configsList().lines().noneMatch(s -> s.startsWith(editingUuid + "|"))) {
+                editingUuid = "";
+                editingOp = "";
+                if (configEditBox != null) configEditBox.setFocused(false);
+            }
         }
-        updateButtonStates();
+        this.data = newData;
+        if (tab == 0 && !selectedRow.isBlank() && selectedOrderRow() == null) selectedRow = "";
+        updateVisibility();
     }
 
     private void refreshStockOption() {
@@ -145,9 +153,13 @@ public class MarketStationScreen extends Screen {
         searchBox = new EditBox(this.font, left + LIST_X, top + 24, LIST_W - 82, 14,
                 Component.translatable("gui.create_village_transit.market_station.search"));
         searchBox.setHint(Component.translatable("gui.create_village_transit.market_station.search_hint"));
-        searchBox.setResponder(s -> { scroll = 0; });
+        searchBox.setValue(searchTexts[tab] == null ? "" : searchTexts[tab]);
+        searchBox.setResponder(s -> {
+            searchTexts[tab] = s;
+            scroll = 0;
+            if (tab == 0) updateButtonStates();
+        });
         addRenderableWidget(searchBox);
-        searchBox.setValue(searchTexts[0] == null ? "" : searchTexts[0]);
         createButton = addRenderableWidget(Button.builder(
                         Component.translatable("gui.create_village_transit.market_station.create_market"),
                         b -> createFromSearch())
@@ -207,7 +219,6 @@ public class MarketStationScreen extends Screen {
         this.scroll = 0;
         this.selectedRow = "";
         updateVisibility();
-        updateButtonStates();
     }
 
     private void updateVisibility() {
@@ -347,10 +358,11 @@ public class MarketStationScreen extends Screen {
     }
 
     private List<String[]> rows() {
+        if (tab != 0 && tab != 1 && tab != 2) return List.of();
+        refreshItemLanguage();
         String source = switch (tab) {
             case 1 -> data.marketsList();
             case 2 -> data.orgsList();
-            case 4 -> data.configsList();
             default -> data.ordersList();
         };
         String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
@@ -363,13 +375,8 @@ public class MarketStationScreen extends Screen {
         for (String line : raw.split("\n")) {
             if (line.isBlank()) continue;
             String[] parts = line.split("\\|", -1);
-            if (tab == 4) {
-                String label = parts.length >= 4
-                        ? parts[1] + "  [" + parts[2] + " >= " + parts[3] + "分]  #" + parts[0].substring(0, Math.min(8, parts[0].length()))
-                        : parts[0];
-                if (!filter.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(filter)) continue;
-                out.add(new String[]{parts[0], label});
-            } else if (tab == 0) {
+            if (parts[0].isBlank()) continue;
+            if (tab == 0) {
                 // id|status|buyer|seller|items|goods|freight|markets|address|boxPos|
                 // buyerKind|buyerId|buyerLabel|sellerKind|sellerId|sellerLabel
                 if (parts.length < 16) continue;
@@ -377,9 +384,14 @@ public class MarketStationScreen extends Screen {
                         || "EXPIRED".equals(parts[1])) continue;
                 String line1 = "下单方: " + parts[12] + " [" + parts[1] + "]";
                 String line2 = "物品: " + localizedItems(parts[4]);
-                String line3 = "货款" + formatCoins(Long.parseLong(parts[5]))
-                        + "+运费" + formatCoins(Long.parseLong(parts[6])) + " | 市场:" + parts[7]
-                        + " | 箱:" + parts[9];
+                String line3;
+                try {
+                    line3 = "货款" + formatCoins(Long.parseLong(parts[5]))
+                            + "+运费" + formatCoins(Long.parseLong(parts[6])) + " | 市场:" + parts[7]
+                            + " | 箱:" + parts[9];
+                } catch (NumberFormatException invalidAmount) {
+                    continue;
+                }
                 String sellerLine = parts[13].equals("-") ? "" : "接单方: " + parts[15];
                 if (!filter.isEmpty()) {
                     String all = (line1 + " " + line2 + " " + line3 + " " + sellerLine).toLowerCase(Locale.ROOT);
@@ -411,12 +423,30 @@ public class MarketStationScreen extends Screen {
         cachedConfigStacks.clear();
     }
 
+    private void clampScroll(int size, int visible) {
+        scroll = Math.max(0, Math.min(scroll, size - visible));
+    }
+
+    // As in TradeStationScreen, resource reload installs a new Language even for the same locale.
+    private boolean refreshItemLanguage() {
+        var language = net.minecraft.locale.Language.getInstance();
+        if (itemLanguage == language) return false;
+        itemLanguage = language;
+        englishItemNames.clear();
+        cachedRowsTab = -1;
+        cachedRows = List.of();
+        if (tab == 0) scroll = 0;
+        if (!orderGhostStack.isEmpty()) orderNameText = orderGhostStack.getHoverName().getString();
+        return true;
+    }
+
     private String currentBinding() {
         return tab == 1 ? data.marketId() : tab == 2 ? data.orgId() : tab == 4 ? selectedRow : "";
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (refreshItemLanguage()) updateButtonStates();
         configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
         tradeHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
         // Panel
@@ -508,15 +538,14 @@ public class MarketStationScreen extends Screen {
     private void drawRows(GuiGraphics g, int mouseX, int mouseY) {
         List<String[]> list = rows();
         if (tab == 0) {
-            final int rowH = 64;
-            int visible = 2;
-            int maxScroll = Math.max(0, list.size() - visible);
-            if (scroll > maxScroll) scroll = maxScroll;
+            final int rowH = ORDER_H;
+            int visible = ORDER_ROWS;
+            clampScroll(list.size(), visible);
             for (int i = 0; i < visible && scroll + i < list.size(); i++) {
                 String[] row = list.get(scroll + i);
                 int y = top + LIST_Y + i * rowH;
-                boolean hover = mouseX >= left + LIST_X && mouseX <= left + LIST_X + LIST_W
-                        && mouseY >= y && mouseY <= y + rowH - 1;
+                boolean hover = mouseX >= left + LIST_X && mouseX < left + LIST_X + LIST_W
+                        && mouseY >= y && mouseY < y + rowH;
                 boolean selected = row[0].equals(selectedRow);
                 g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + rowH - 2,
                         selected ? 0xFF3D5068 : (hover ? 0xFF3A4350
@@ -572,19 +601,18 @@ public class MarketStationScreen extends Screen {
             }
             return;
         }
-        int maxScroll = Math.max(0, list.size() - VISIBLE_ROWS);
-        if (scroll > maxScroll) scroll = maxScroll;
+        clampScroll(list.size(), VISIBLE_ROWS);
         String current = currentBinding();
         for (int i = 0; i < VISIBLE_ROWS; i++) {
             int idx = scroll + i;
             if (idx >= list.size()) break;
             String[] row = list.get(idx);
             int y = top + LIST_Y + i * ROW_H;
-            boolean hover = mouseX >= left + LIST_X && mouseX <= left + LIST_X + LIST_W
-                    && mouseY >= y && mouseY <= y + ROW_H;
+            boolean hover = mouseX >= left + LIST_X && mouseX < left + LIST_X + LIST_W
+                    && mouseY >= y && mouseY < y + ROW_H;
             g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + ROW_H - 1,
                     hover ? 0xFF3A4350 : (idx % 2 == 0 ? 0xFF262D36 : 0xFF2B323C));
-            boolean checked = (tab == 0 || tab == 4) ? row[0].equals(selectedRow) : row[0].equals(current);
+            boolean checked = row[0].equals(current);
             int bx = left + LIST_X + 3, by = y + 3;
             if (checked) {
                 g.fill(bx, by, bx + 10, by + 10, 0xFF2FD27A);
@@ -610,8 +638,14 @@ public class MarketStationScreen extends Screen {
         for (String line : source.split("\n")) {
             if (line.isBlank()) continue;
             String[] p = line.split("\\|", -1);
-            if (p.length < 5) continue;
-            String price = formatCoins(Long.parseLong(p[3]));
+            if (p.length < 5 || p[0].isBlank() || "option".equals(p[0])
+                    || !("true".equalsIgnoreCase(p[4]) || "false".equalsIgnoreCase(p[4]))) continue;
+            String price;
+            try {
+                price = formatCoins(Long.parseLong(p[3]));
+            } catch (NumberFormatException invalidPrice) {
+                continue;
+            }
             if (!filter.isEmpty()) {
                 String label = p[1] + (p[2].isBlank() ? " [未设货物]" : " [" + p[2] + "]")
                         + " >= " + price + "铜";
@@ -626,7 +660,8 @@ public class MarketStationScreen extends Screen {
         return cachedAutoRows;
     }
 
-    private static final java.util.Map<String, String> ENGLISH_ITEM_NAMES = new java.util.HashMap<>();
+    private net.minecraft.locale.Language itemLanguage = net.minecraft.locale.Language.getInstance();
+    private final java.util.Map<String, String> englishItemNames = new java.util.HashMap<>();
 
     private boolean matchesItemName(String itemsCsv, String filter) {
         for (String token : itemsCsv.split(",")) {
@@ -658,9 +693,9 @@ public class MarketStationScreen extends Screen {
         return out.length() == 0 ? itemsCsv : out.toString();
     }
 
-    private static String englishItemName(String itemId) {
+    private String englishItemName(String itemId) {
         String key = itemId.contains(":") ? itemId : "minecraft:" + itemId;
-        String cached = ENGLISH_ITEM_NAMES.get(key);
+        String cached = englishItemNames.get(key);
         if (cached != null) return cached;
         String result = "";
         try {
@@ -683,7 +718,7 @@ public class MarketStationScreen extends Screen {
         } catch (Exception ignored) {
         }
         result = result.toLowerCase(Locale.ROOT);
-        ENGLISH_ITEM_NAMES.put(key, result);
+        englishItemNames.put(key, result);
         return result;
     }
 
@@ -695,12 +730,12 @@ public class MarketStationScreen extends Screen {
     private void drawConfigRows(GuiGraphics g, int mouseX, int mouseY) {
         configHoverStack = net.minecraft.world.item.ItemStack.EMPTY;
         List<AutoRow> list = autoRows();
-        int maxScroll = Math.max(0, list.size() - 5);
-        if (scroll > maxScroll) scroll = maxScroll;
-        for (int i = 0; i < 5 && scroll + i < list.size(); i++) {
+        clampScroll(list.size(), AUTO_ROWS);
+        for (int i = 0; i < AUTO_ROWS && scroll + i < list.size(); i++) {
             AutoRow row = list.get(scroll + i);
-            int y = top + LIST_Y + i * 20;
-            g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + 19, (scroll + i) % 2 == 0 ? 0xFF262D36 : 0xFF2B323C);
+            int y = top + LIST_Y + i * AUTO_H;
+            g.fill(left + LIST_X, y, left + LIST_X + LIST_W, y + AUTO_H - 1,
+                    (scroll + i) % 2 == 0 ? 0xFF262D36 : 0xFF2B323C);
             int bx = left + LIST_X + 2, by = y + 4;
             if (row.enabled()) {
                 g.fill(bx, by, bx + 11, by + 11, 0xFF2FD27A);
@@ -719,9 +754,8 @@ public class MarketStationScreen extends Screen {
                 }
             }
             g.drawString(font, row.label(), left + LIST_X + 38, y + 6, 0xFFE8E8E8, false);
-            int bx0 = left + LIST_X + 112;
-            int x = bx0;
-            for (int k = 0; k < 4; k++) {
+            int x = left + LIST_X + CONFIG_ACTION_X;
+            for (int k = 0; k < CONFIG_ACTION_WIDTHS.length; k++) {
                 boolean hover = mouseX >= x && mouseX < x + CONFIG_ACTION_WIDTHS[k] && mouseY >= y + 3 && mouseY < y + 17;
                 g.fill(x, y + 3, x + CONFIG_ACTION_WIDTHS[k], y + 17, hover ? 0xFF4A5563 : 0xFF3E4754);
                 g.drawString(font, CONFIG_ACTION_LABELS[k], x + 2, y + 6, 0xFFFFFFFF, false);
@@ -757,55 +791,53 @@ public class MarketStationScreen extends Screen {
                 }
             }
         }
-        if (button == 0 && tab == 4 && lx >= LIST_X && lx <= LIST_X + LIST_W
-                && ly >= LIST_Y && ly < LIST_Y + 5 * 20) {
-            List<AutoRow> list = autoRows();
-            int idx = scroll + (int) ((ly - LIST_Y) / 20);
-            if (idx >= 0 && idx < list.size()) {
-                AutoRow row = list.get(idx);
-                int relX = (int) lx - LIST_X;
-                int rel = relX - 112;
-                if (relX <= 14) {
-                    PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "config_toggle", row.id()));
-                } else if (rel >= 0 && rel < 30) {
-                    openEditor("config_rename", row.id(), row.name());
-                } else if (rel >= 31 && rel < 61) {
-                    openEditor("config_item", row.id(), row.itemId());
-                } else if (rel >= 62 && rel < 92) {
-                    openEditor("config_price", row.id(), row.price());
-                } else if (rel >= 93 && rel < 117) {
-                    PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "config_delete", row.id()));
-                } else {
-                    selectedRow = row.id();
-                }
-                return true;
-            }
-        }
-        if (button == 0 && tab == 0 && bound() && lx >= LIST_X && lx <= LIST_X + LIST_W
-                && ly >= LIST_Y && ly < LIST_Y + 2 * 64) {
-            int idx = scroll + (int) ((ly - LIST_Y) / 64);
-            List<String[]> list = rows();
-            if (idx >= 0 && idx < list.size()) {
-                selectedRow = list.get(idx)[0];
-                updateButtonStates();
-                return true;
-            }
-        }
-        if (button == 0 && (tab == 1 || tab == 2)) {
-            if (lx >= LIST_X && lx <= LIST_X + LIST_W && ly >= LIST_Y
-                    && ly <= LIST_Y + VISIBLE_ROWS * ROW_H) {
-                int rowIdx = scroll + (int) ((ly - LIST_Y) / ROW_H);
-                List<String[]> list = rows();
-                if (rowIdx >= 0 && rowIdx < list.size()) {
-                    String id = list.get(rowIdx)[0];
-                    if (tab == 1) {
-                        PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "bind_market", id));
-                    } else if (tab == 2) {
-                        PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "bind_org", id));
-                    } else {
-                        selectedRow = id;
+        if (button == 0 && lx >= LIST_X && lx < LIST_X + LIST_W && ly >= LIST_Y) {
+            double dy = ly - LIST_Y;
+            if (tab == 4 && dy < AUTO_ROWS * AUTO_H) {
+                List<AutoRow> list = autoRows();
+                clampScroll(list.size(), AUTO_ROWS);
+                int idx = scroll + (int) (dy / AUTO_H);
+                if (idx >= 0 && idx < list.size()) {
+                    AutoRow row = list.get(idx);
+                    double x = lx - LIST_X, y = dy % AUTO_H;
+                    if (x >= 2 && x < 13 && y >= 4 && y < 15) {
+                        PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "config_toggle", row.id()));
+                        return true;
                     }
+                    int start = CONFIG_ACTION_X;
+                    for (int k = 0; k < CONFIG_ACTION_WIDTHS.length; k++) {
+                        if (y >= 3 && y < 17 && x >= start && x < start + CONFIG_ACTION_WIDTHS[k]) {
+                            switch (k) {
+                                case 0 -> openEditor("config_rename", row.id(), row.name());
+                                case 1 -> openEditor("config_item", row.id(), row.itemId());
+                                case 2 -> openEditor("config_price", row.id(), row.price());
+                                case 3 -> PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(), "config_delete", row.id()));
+                            }
+                            return true;
+                        }
+                        start += CONFIG_ACTION_WIDTHS[k] + 1;
+                    }
+                    selectedRow = row.id();
                     return true;
+                }
+            } else if ((tab == 0 && bound()) || tab == 1 || tab == 2) {
+                int visible = tab == 0 ? ORDER_ROWS : VISIBLE_ROWS;
+                int height = tab == 0 ? ORDER_H : ROW_H;
+                if (dy < visible * height) {
+                    List<String[]> list = rows();
+                    clampScroll(list.size(), visible);
+                    int idx = scroll + (int) (dy / height);
+                    if (idx >= 0 && idx < list.size()) {
+                        String id = list.get(idx)[0];
+                        if (tab == 0) {
+                            selectedRow = id;
+                            updateButtonStates();
+                        } else {
+                            PacketDistributor.sendToServer(new MarketStationActionPayload(data.pos(),
+                                    tab == 1 ? "bind_market" : "bind_org", id));
+                        }
+                        return true;
+                    }
                 }
             }
         }
@@ -814,10 +846,12 @@ public class MarketStationScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if ((tab == 0 && bound()) || tab == 1 || tab == 2 || tab == 4) {
-            int visible = tab == 0 ? 2 : VISIBLE_ROWS;
-            int max = Math.max(0, rows().size() - visible);
-            scroll = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
+        if (scrollY != 0 && ((tab == 0 && bound()) || tab == 1 || tab == 2 || tab == 4)) {
+            int visible = tab == 4 ? AUTO_ROWS : tab == 0 ? ORDER_ROWS : VISIBLE_ROWS;
+            int size = tab == 4 ? autoRows().size() : rows().size();
+            clampScroll(size, visible);
+            scroll -= (int) Math.signum(scrollY);
+            clampScroll(size, visible);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

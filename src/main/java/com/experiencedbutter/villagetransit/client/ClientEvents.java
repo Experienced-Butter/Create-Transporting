@@ -11,7 +11,9 @@ import com.experiencedbutter.villagetransit.network.LampBindPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,6 +21,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -34,23 +37,65 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = CreateVillageTransit.MOD_ID, value = Dist.CLIENT)
 public final class ClientEvents {
 
+    // Client thread only. Different servers can use the same dimension key.
+    private static Level interactionLevel;
+
     private ClientEvents() {
+    }
+
+    private static void clearSelections() {
+        SelectionMode.clear();
+        FoodDispenserTargeting.clear();
+        ReceivingBoxTargeting.clear();
+    }
+
+    private static void clearWorld() {
+        interactionLevel = null;
+        ClientStationCache.clear();
+        ClientLampCache.clear();
+        LampOutline.lamp = null;
+        LampOutline.village = null;
+        LampOutline.station = null;
+        LampOutline.dimension = null;
+        clearSelections();
+    }
+
+    private static void observeLevel(Level level) {
+        if (interactionLevel != null && interactionLevel != level) {
+            clearWorld();
+        }
+        interactionLevel = level;
+    }
+
+    /** Input and queued placement replies can precede the first post-tick of a new world. */
+    static boolean readyForInteraction(Minecraft minecraft) {
+        observeLevel(minecraft.level);
+        LocalPlayer player = minecraft.player;
+        if (minecraft.level == null || player == null || player.level() != minecraft.level
+                || minecraft.getConnection() == null || !player.connection.getConnection().isConnected()) {
+            clearSelections();
+            return false;
+        }
+        return true;
     }
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!event.getLevel().isClientSide()) {
+        if (!event.getLevel().isClientSide() || !SelectionMode.isActive()) {
             return;
         }
-        if (!SelectionMode.isActive()) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!readyForInteraction(minecraft) || event.getEntity() != minecraft.player
+                || event.getLevel() != minecraft.level || !SelectionMode.validate(minecraft)
+                || !minecraft.level.hasChunkAt(event.getPos())) {
             return;
         }
         event.setUseBlock(net.neoforged.neoforge.common.util.TriState.FALSE);
         event.setUseItem(net.neoforged.neoforge.common.util.TriState.FALSE);
         event.setCanceled(true);
-        PacketDistributor.sendToServer(new LampBindPayload(
-                SelectionMode.lampPos(), SelectionMode.slot(), event.getPos()));
+        var payload = new LampBindPayload(SelectionMode.lampPos(), SelectionMode.slot(), event.getPos());
         SelectionMode.clear();
+        PacketDistributor.sendToServer(payload);
     }
 
     /** Same hook Create's InputEvents uses for postbox target selection. */
@@ -60,20 +105,24 @@ public final class ClientEvents {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        LocalPlayer player = minecraft.player;
-        if (player == null || minecraft.level == null) {
+        if (!readyForInteraction(minecraft)) {
             return;
         }
+        LocalPlayer player = minecraft.player;
         var heldItem = player.getMainHandItem().getItem();
         boolean isDispenser = heldItem instanceof FoodDispenserItem;
         boolean isReceivingBox = heldItem instanceof ReceivingBoxItem;
         if (!isDispenser && !isReceivingBox) {
             return;
         }
-        if (!(minecraft.hitResult instanceof BlockHitResult hit)) {
+        if (!(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             return;
         }
         BlockPos clicked = hit.getBlockPos();
+        if (!minecraft.level.hasChunkAt(clicked)) {
+            event.setCanceled(true);
+            return;
+        }
         int targetType = DispenserTargets.classify(minecraft.level, clicked);
         boolean sneaking = player.isShiftKeyDown();
         if (!sneaking && targetType != FoodDispenserBlockEntity.TARGET_NONE) {
@@ -107,14 +156,30 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!readyForInteraction(minecraft)) {
+            return;
+        }
+        SelectionMode.validate(minecraft);
         FoodDispenserTargeting.tick();
-        com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.tick();
+        ReceivingBoxTargeting.tick();
     }
 
-    /** Drop position-keyed snapshots when leaving a world so another server cannot inherit stale data. */
+    @SubscribeEvent
+    public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+        observeLevel(event.getPlayer().level());
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        // Ignore integrated-server events and unrelated virtual client levels.
+        if (event.getLevel().isClientSide() && event.getLevel() == interactionLevel) {
+            clearWorld();
+        }
+    }
+
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        ClientStationCache.clear();
-        ClientLampCache.clear();
+        clearWorld();
     }
 }

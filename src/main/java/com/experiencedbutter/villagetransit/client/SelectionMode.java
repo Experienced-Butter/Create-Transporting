@@ -1,5 +1,7 @@
 package com.experiencedbutter.villagetransit.client;
 
+import com.experiencedbutter.villagetransit.village.PlatformLampBlock;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -16,8 +18,25 @@ public final class SelectionMode {
     }
 
     public static void start(BlockPos pos, int slotIndex) {
-        lampPos = pos;
+        if (pos == null || slotIndex < 0) {
+            clear();
+            return;
+        }
+        lampPos = pos.immutable();
         slot = slotIndex;
+    }
+
+    /** The lamp screen closes when picking starts. A subsequent screen ends that interaction. */
+    static boolean validate(Minecraft minecraft) {
+        if (!isActive()) {
+            return false;
+        }
+        if (minecraft.screen != null || minecraft.level == null || !minecraft.level.hasChunkAt(lampPos)
+                || !(minecraft.level.getBlockState(lampPos).getBlock() instanceof PlatformLampBlock)) {
+            clear();
+            return false;
+        }
+        return true;
     }
 
     public static boolean isActive() {

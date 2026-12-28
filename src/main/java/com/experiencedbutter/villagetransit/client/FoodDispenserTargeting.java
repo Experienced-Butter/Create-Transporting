@@ -37,7 +37,11 @@ public final class FoodDispenserTargeting {
     private static final String KEY_NO_TARGET = "message.create_village_transit.dispenser_target_none";
     private static final String KEY_CANCELLED = "message.create_village_transit.dispenser_placement_cancelled";
     private static final int COLOR_CANCELLED = 0xFF5555;
+    private static final String TARGET_OUTLINE = "cvtransit_dispenser_target";
+    private static final String PLACEMENT_PREVIEW = "cvtransit_dispenser_placement";
 
+    private static boolean targetShown;
+    private static boolean placementShown;
     private static int activeType = FoodDispenserBlockEntity.TARGET_NONE;
     private static BlockPos activeTargetPos;
     private static Vec3 exactPositionOfTarget = Vec3.ZERO;
@@ -74,6 +78,20 @@ public final class FoodDispenserTargeting {
         lastStatusTick = Long.MIN_VALUE;
         lastStatusKey = null;
         lastStatusColor = 0;
+        removeOutlines();
+    }
+
+    private static void removeOutlines() {
+        if (!targetShown && !placementShown) {
+            return;
+        }
+        var outliner = Outliner.getInstance();
+        if (outliner != null) {
+            if (targetShown) outliner.remove(TARGET_OUTLINE);
+            if (placementShown) outliner.remove(PLACEMENT_PREVIEW);
+        }
+        targetShown = false;
+        placementShown = false;
     }
 
     /** Same placement position rule as Create's postbox targeting tick. */
@@ -90,7 +108,8 @@ public final class FoodDispenserTargeting {
         if (!hasTarget()) {
             return KEY_NO_TARGET;
         }
-        if (level == null || !DispenserTargets.isValid(activeType, level, activeTargetPos)) {
+        if (level == null || !level.hasChunkAt(activeTargetPos) || !level.hasChunkAt(placementPos)
+                || !DispenserTargets.isValid(activeType, level, activeTargetPos)) {
             return KEY_INVALID_TARGET;
         }
         double range = VTConfig.cateringDispenserBindRange();
@@ -139,6 +158,7 @@ public final class FoodDispenserTargeting {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || minecraft.level == null) {
+            clear();
             return;
         }
         if (!(player.getMainHandItem().getItem() instanceof FoodDispenserItem)) {
@@ -152,8 +172,14 @@ public final class FoodDispenserTargeting {
         if (!hasTarget()) {
             return;
         }
+        if (!minecraft.level.hasChunkAt(activeTargetPos)) {
+            clear();
+            return;
+        }
         HitResult hitResult = minecraft.hitResult;
-        if (!(hitResult instanceof BlockHitResult hit)) {
+        if (!(hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+                || !minecraft.level.hasChunkAt(hit.getBlockPos())) {
+            removeOutlines();
             return;
         }
         BlockPos placementPos = placementPosFor(minecraft.level, hit);
@@ -162,18 +188,19 @@ public final class FoodDispenserTargeting {
         Color color = new Color(valid ? COLOR_VALID : COLOR_INVALID);
         sendStatus(minecraft, valid ? KEY_VALID : error, color.getRGB());
 
-        Outliner.getInstance()
-                .chaseAABB("cvtransit_dispenser_target", new AABB(exactPositionOfTarget, exactPositionOfTarget))
+        var outliner = Outliner.getInstance();
+        outliner.chaseAABB(TARGET_OUTLINE, new AABB(exactPositionOfTarget, exactPositionOfTarget))
                 .colored(color).lineWidth(0.2F).disableLineNormals();
+        targetShown = true;
 
-        var placementState = minecraft.level.getBlockState(placementPos);
-        if (!placementState.canBeReplaced()) {
+        if (!minecraft.level.hasChunkAt(placementPos) || !minecraft.level.getBlockState(placementPos).canBeReplaced()) {
+            if (placementShown) outliner.remove(PLACEMENT_PREVIEW);
+            placementShown = false;
             return;
         }
-        Outliner.getInstance()
-                .chaseAABB("cvtransit_dispenser_placement",
-                        PLACEMENT_OUTLINE.move(placementPos))
+        outliner.chaseAABB(PLACEMENT_PREVIEW, PLACEMENT_OUTLINE.move(placementPos))
                 .colored(color).lineWidth(0.0625F).disableLineNormals();
+        placementShown = true;
         PackagePortTargetSelectionHandler.animateConnection(minecraft, Vec3.atBottomCenterOf(placementPos),
                 exactPositionOfTarget, color);
     }
@@ -181,6 +208,9 @@ public final class FoodDispenserTargeting {
     /** Called when the server reports that a dispenser was placed; sends the selected target and clears state. */
     public static void flushSettings(BlockPos placedPos) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (!ClientEvents.readyForInteraction(minecraft)) {
+            return;
+        }
         if (!hasTarget()) {
             sendStatus(minecraft, KEY_NO_TARGET, COLOR_INVALID);
             clear();
@@ -188,10 +218,12 @@ public final class FoodDispenserTargeting {
         }
         String error = validate(minecraft.level, placedPos);
         if (error == null) {
-            PacketDistributor.sendToServer(new DispenserTargetApplyPayload(activeType, activeTargetPos, placedPos));
-        } else {
-            sendStatus(minecraft, error, COLOR_INVALID);
+            var payload = new DispenserTargetApplyPayload(activeType, activeTargetPos, placedPos);
+            clear();
+            PacketDistributor.sendToServer(payload);
+            return;
         }
+        sendStatus(minecraft, error, COLOR_INVALID);
         clear();
     }
 }

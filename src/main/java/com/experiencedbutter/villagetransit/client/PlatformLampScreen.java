@@ -178,6 +178,9 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        var client = this.minecraft;
+        if (client == null || client.screen != this || client.player == null || client.level == null
+                || client.getConnection() == null) return false;
         double localX = mouseX - this.leftPos;
         double localY = mouseY - this.topPos;
         LampDataPayload cache = ClientLampCache.get(menu.pos());
@@ -190,11 +193,15 @@ public class PlatformLampScreen extends AbstractContainerScreen<PlatformLampMenu
             for (int i = 0; i < 2; i++) {
                 int rowY = ROW_Y + i * ROW_H;
                 if (localY >= rowY - 2 && localY <= rowY + SLOT_SIZE + 2) {
+                    var player = client.player;
+                    var level = client.level;
                     SelectionMode.start(menu.pos(), i);
-                    if (this.minecraft != null) {
-                        this.minecraft.setScreen(null);
-                        this.minecraft.player.displayClientMessage(
+                    client.setScreen(null);
+                    if (client.player == player && client.level == level && client.getConnection() != null) {
+                        player.displayClientMessage(
                                 Component.translatable("message.create_village_transit.pick_target"), true);
+                    } else {
+                        SelectionMode.clear();
                     }
                     return true;
                 }
