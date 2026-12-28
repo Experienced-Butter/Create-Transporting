@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,10 +44,15 @@ public final class ArrivalSettlement {
         int alighted = 0;
         int stayed = 0;
         Set<GlobalPos> origins = new HashSet<>();
+        Map<TrainManifest.SeatKey, Integer> mealCount = manifest.mealCount();
+        Map<TrainManifest.SeatKey, Integer> mealBonus = manifest.mealBonus();
+        Map<TrainManifest.SeatKey, List<Integer>> mealValues = manifest.mealValues();
+        Map<TrainManifest.SeatKey, Double> seatTravelDistance = manifest.seatTravelDistance();
 
         for (Iterator<Map.Entry<TrainManifest.SeatKey, ItemStack>> iterator = manifest.seats().entrySet().iterator();
              iterator.hasNext(); ) {
             Map.Entry<TrainManifest.SeatKey, ItemStack> entry = iterator.next();
+            TrainManifest.SeatKey seat = entry.getKey();
             if (Travellers.isMarker(entry.getValue())) {
                 // A player is sitting here; the seat stays occupied.
                 stayed++;
@@ -54,10 +60,7 @@ public final class ArrivalSettlement {
             }
             PassengerData passenger = Travellers.data(entry.getValue());
             if (passenger == null) {
-                manifest.mealCount().remove(entry.getKey());
-                manifest.mealBonus().remove(entry.getKey());
-                manifest.mealValues().remove(entry.getKey());
-                manifest.seatTravelDistance().remove(entry.getKey());
+                clearSeatData(mealCount, mealBonus, mealValues, seatTravelDistance, seat);
                 iterator.remove();
                 continue;
             }
@@ -67,10 +70,7 @@ public final class ArrivalSettlement {
             if (forceAll && village != null && DisembarkRules.isOriginAtStation(passenger, villageKey)) {
                 // Boarded at this very station (or native to it): just step off and wait here again.
                 village.passengers.add((aged != null ? aged : entry.getValue()).copy());
-                manifest.mealCount().remove(entry.getKey());
-                manifest.mealBonus().remove(entry.getKey());
-                manifest.mealValues().remove(entry.getKey());
-                manifest.seatTravelDistance().remove(entry.getKey());
+                clearSeatData(mealCount, mealBonus, mealValues, seatTravelDistance, seat);
                 iterator.remove();
                 alighted++;
                 continue;
@@ -94,12 +94,13 @@ public final class ArrivalSettlement {
                         String.format("%.2f", village.unemployedRatio()), wantsOff);
             }
             double distance = distanceBetween(passenger.origin(), villageKey, cfg);
-            double routeDistance = manifest.seatTravelDistance().getOrDefault(entry.getKey(), 0.0);
+            double routeDistance = seatTravelDistance.getOrDefault(seat, 0.0);
             double mealDistance = Math.max(distance, routeDistance);
-            java.util.List<Integer> mealPortions = manifest.mealValues().get(entry.getKey());
-            int fullMeals = MealAllowance.fullMeals(mealDistance, VTConfig.cateringFullMealSpeed(),
-                    VTConfig.foodFeedIntervalTicks());
-            long mealPaid = distance > cfg.freeDistance ? MealAllowance.payout(mealPortions, mealDistance) : 0L;
+            List<Integer> mealPortions = mealValues.get(seat);
+            int fullMeals = cfg.logTransfers && mealPortions != null
+                    ? MealAllowance.fullMeals(mealDistance, VTConfig.cateringFullMealSpeed(), VTConfig.foodFeedIntervalTicks()) : 0;
+            long mealPaid = distance > cfg.freeDistance && mealPortions != null
+                    ? MealAllowance.payout(mealPortions, mealDistance) : 0L;
             if (cfg.logTransfers && mealPortions != null && !mealPortions.isEmpty()) {
                 int raw = 0;
                 for (Integer portion : mealPortions) {
@@ -118,14 +119,22 @@ public final class ArrivalSettlement {
                 total += mealPaid;
             }
             origins.add(passenger.origin());
-            manifest.mealCount().remove(entry.getKey());
-            manifest.mealBonus().remove(entry.getKey());
-            manifest.mealValues().remove(entry.getKey());
-            manifest.seatTravelDistance().remove(entry.getKey());
+            clearSeatData(mealCount, mealBonus, mealValues, seatTravelDistance, seat);
             iterator.remove();
             alighted++;
         }
         return new Result(total, alighted, stayed, origins);
+    }
+
+    private static void clearSeatData(Map<TrainManifest.SeatKey, Integer> mealCount,
+                                      Map<TrainManifest.SeatKey, Integer> mealBonus,
+                                      Map<TrainManifest.SeatKey, List<Integer>> mealValues,
+                                      Map<TrainManifest.SeatKey, Double> seatTravelDistance,
+                                      TrainManifest.SeatKey seat) {
+        mealCount.remove(seat);
+        mealBonus.remove(seat);
+        mealValues.remove(seat);
+        seatTravelDistance.remove(seat);
     }
 
     public static double distanceBetween(GlobalPos from, GlobalPos to, VTConfig.Snapshot cfg) {

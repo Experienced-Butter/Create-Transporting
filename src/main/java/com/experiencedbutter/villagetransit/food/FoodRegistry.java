@@ -36,6 +36,8 @@ public final class FoodRegistry {
             TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("cvtransit", "food_blacklist"));
 
     private static final Map<Item, Optional<FoodProfile>> CACHE = new ConcurrentHashMap<>();
+    /** Item classes are immutable; avoid walking the superclass chain for every shelf probe. */
+    private static final Map<Item, Boolean> TAVERN_DRINK_CLASS_CACHE = new ConcurrentHashMap<>();
 
     private FoodRegistry() {
     }
@@ -53,7 +55,7 @@ public final class FoodRegistry {
             return null;
         }
         if (isKaleidoscopeTavernDrink(stack.getItem()) && stack.get(DataComponents.FOOD) == null) {
-            return buildTavernDrink(stack).orElse(null);
+            return buildTavernDrink(stack);
         }
         return CACHE.computeIfAbsent(stack.getItem(), FoodRegistry::build).orElse(null);
     }
@@ -193,6 +195,10 @@ public final class FoodRegistry {
         if (item == null) {
             return false;
         }
+        return TAVERN_DRINK_CLASS_CACHE.computeIfAbsent(item, FoodRegistry::detectKaleidoscopeTavernDrink);
+    }
+
+    private static boolean detectKaleidoscopeTavernDrink(Item item) {
         for (Class<?> type = item.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
             String name = type.getName();
             if (name.equals("com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem")
@@ -203,15 +209,15 @@ public final class FoodRegistry {
         return false;
     }
 
-    private static Optional<FoodProfile> buildTavernDrink(ItemStack stack) {
+    private static FoodProfile buildTavernDrink(ItemStack stack) {
         String id = stackId(stack);
         if (id == null || !FoodRules.isSupported(id, stack.is(FOOD_BLACKLIST) ? List.of(id) : List.of())) {
-            return Optional.empty();
+            return null;
         }
         List<FoodEffect> effects = tavernEffects(stack);
         String container = tavernContainerId(stack.getItem());
-        return Optional.of(new FoodProfile(id, 0, 0.0F, true, true, effects, container, null,
-                "kaleidoscope_tavern_drink"));
+        return new FoodProfile(id, 0, 0.0F, true, true, effects, container, null,
+                "kaleidoscope_tavern_drink");
     }
 
     private static List<FoodEffect> tavernEffects(ItemStack stack) {

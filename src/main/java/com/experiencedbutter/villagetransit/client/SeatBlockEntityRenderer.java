@@ -20,6 +20,10 @@ import net.minecraft.world.entity.npc.VillagerType;
  */
 public class SeatBlockEntityRenderer implements BlockEntityRenderer<SeatBlockEntity> {
 
+    private static final VillagerData PLAINS_VILLAGER_DATA = new VillagerData(
+            VillagerType.PLAINS, VillagerProfession.NONE, 1);
+    private static final VillagerData FLETCHER_VILLAGER_DATA = new VillagerData(
+            VillagerType.PLAINS, VillagerProfession.FLETCHER, 1);
     private Villager dummy;
 
     public SeatBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
@@ -50,8 +54,7 @@ public class SeatBlockEntityRenderer implements BlockEntityRenderer<SeatBlockEnt
         dummy.yBodyRot = 0.0F;
         dummy.yHeadRotO = 0.0F;
         dummy.yBodyRotO = 0.0F;
-        dummy.setVillagerData(new VillagerData(VillagerType.PLAINS,
-                outfit == 2 ? VillagerProfession.FLETCHER : VillagerProfession.NONE, 1));
+        dummy.setVillagerData(outfit == 2 ? FLETCHER_VILLAGER_DATA : PLAINS_VILLAGER_DATA);
 
         pose.pushPose();
         pose.translate(0.5D, 0.05D, 0.5D);

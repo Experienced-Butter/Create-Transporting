@@ -25,20 +25,22 @@ public final class FoodFeeding {
     /** Bookkeeping for one feeding round (one shelf -> one traveller, one traveller -> one portion). */
     private static final class Round {
         final TrainManifest manifest;
-        final List<TrainManifest.SeatKey> seats;
+        final TrainManifest.SeatKey[] seats;
         final boolean[] served;
         final int[] carriage;
         final int[] timesServed;
 
         Round(TrainManifest manifest) {
             this.manifest = manifest;
-            this.seats = new ArrayList<>(manifest.seats().keySet());
-            this.served = new boolean[seats.size()];
-            this.carriage = new int[seats.size()];
-            this.timesServed = new int[seats.size()];
-            for (int i = 0; i < seats.size(); i++) {
-                carriage[i] = seats.get(i).carriage();
-                timesServed[i] = manifest.mealCount().getOrDefault(seats.get(i), 0);
+            // Snapshot in manifest order: seat order breaks ties for the entire round.
+            this.seats = manifest.seats().keySet().toArray(TrainManifest.SeatKey[]::new);
+            this.served = new boolean[seats.length];
+            this.carriage = new int[seats.length];
+            this.timesServed = new int[seats.length];
+            for (int i = 0; i < seats.length; i++) {
+                TrainManifest.SeatKey seat = seats[i];
+                carriage[i] = seat.carriage();
+                timesServed[i] = manifest.mealCount().getOrDefault(seat, 0);
             }
         }
 
@@ -49,7 +51,7 @@ public final class FoodFeeding {
             }
             served[index] = true;
             timesServed[index]++;
-            return seats.get(index);
+            return seats[index];
         }
 
         /**
@@ -76,6 +78,14 @@ public final class FoodFeeding {
         }
         FoodProfile profile = FoodRegistry.profile(food);
         if (profile == null) {
+            return 0;
+        }
+        return scoreFood(food, profile, server);
+    }
+
+    /** Scores a portion with a profile already resolved by the caller. */
+    private static int scoreFood(ItemStack food, FoodProfile profile, MinecraftServer server) {
+        if (food == null || food.isEmpty() || profile == null || server == null) {
             return 0;
         }
         double complexity = FoodComplexity.complexityOf(food, server);
@@ -112,7 +122,8 @@ public final class FoodFeeding {
             if (food.isEmpty()) {
                 continue;
             }
-            if (FoodRegistry.profile(food) == null) {
+            FoodProfile profile = FoodRegistry.profile(food);
+            if (profile == null) {
                 // Defensive: a returned empty container or other non-food item must never stay on a food shelf.
                 shelf.setItem(ItemStack.EMPTY);
                 manifest.pendingContainers().add(food.copyWithCount(1));
@@ -124,9 +135,9 @@ public final class FoodFeeding {
             if (rider == null) {
                 break;
             }
-            round.commit(rider, food, scoreFood(food, server));
+            round.commit(rider, food, scoreFood(food, profile, server));
             shelf.setItem(ItemStack.EMPTY);
-            addContainer(manifest, FoodRegistry.profile(food));
+            addContainer(manifest, profile);
             served++;
         }
         return served;
@@ -144,7 +155,8 @@ public final class FoodFeeding {
             if (food == null || food.isEmpty()) {
                 continue;
             }
-            if (FoodRegistry.profile(food) == null) {
+            FoodProfile profile = FoodRegistry.profile(food);
+            if (profile == null) {
                 manifest.shelves().remove(shelfKey);
                 manifest.pendingContainers().add(food.copyWithCount(1));
                 com.experiencedbutter.villagetransit.util.CateringLog.conversion(
@@ -155,9 +167,9 @@ public final class FoodFeeding {
             if (rider == null) {
                 break;
             }
-            round.commit(rider, food, scoreFood(food, server));
+            round.commit(rider, food, scoreFood(food, profile, server));
             manifest.shelves().remove(shelfKey);
-            addContainer(manifest, FoodRegistry.profile(food));
+            addContainer(manifest, profile);
             served++;
         }
         return served;
@@ -217,7 +229,7 @@ public final class FoodFeeding {
                 if (rider == null) {
                     break;
                 }
-                round.commit(rider, shelf.held(), scoreFood(shelf.held(), server));
+                round.commit(rider, shelf.held(), scoreFood(shelf.held(), profile, server));
                 shelf.setHeld(ItemStack.EMPTY);
                 addContainer(manifest, profile);
                 served++;

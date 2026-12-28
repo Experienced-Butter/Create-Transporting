@@ -10,6 +10,7 @@ import com.experiencedbutter.villagetransit.freight.persist.FreightPersistence;
 import com.experiencedbutter.villagetransit.freight.persist.FreightStateCodec;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -18,6 +19,7 @@ import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -87,8 +89,9 @@ public final class FreightStatePersistence {
         dto.schemaVersion = SCHEMA_VERSION;
         dto.names = JsonParser.parseString(FreightStateCodec.toJson(state.names()));
         dto.addresses = JsonParser.parseString(FreightStateCodec.toJson(state.addresses()));
-        dto.markets = new ArrayList<>();
-        for (Market market : state.markets().values()) {
+        Map<String, Market> markets = state.markets();
+        dto.markets = new ArrayList<>(markets.size());
+        for (Market market : markets.values()) {
             MarketDto m = new MarketDto();
             m.id = market.id();
             m.name = market.name();
@@ -98,16 +101,19 @@ public final class FreightStatePersistence {
             m.joinedVillageIds = new ArrayList<>(market.joinedVillageIds());
             dto.markets.add(m);
         }
-        dto.organizations = new ArrayList<>();
-        for (TradeOrganization organization : state.organizations().values()) {
+        Map<String, TradeOrganization> organizations = state.organizations();
+        dto.organizations = new ArrayList<>(organizations.size());
+        for (TradeOrganization organization : organizations.values()) {
             dto.organizations.add(JsonParser.parseString(FreightStateCodec.toJson(organization)));
         }
-        dto.orders = new ArrayList<>();
-        for (FreightOrder order : state.orders().values()) {
+        Map<String, FreightOrder> orders = state.orders();
+        dto.orders = new ArrayList<>(orders.size());
+        for (FreightOrder order : orders.values()) {
             dto.orders.add(JsonParser.parseString(FreightStateCodec.toJson(order)));
         }
-        dto.packages = new ArrayList<>();
-        for (FreightPackage pkg : state.packages().values()) {
+        Map<String, FreightPackage> packages = state.packages();
+        dto.packages = new ArrayList<>(packages.size());
+        for (FreightPackage pkg : packages.values()) {
             dto.packages.add(JsonParser.parseString(FreightStateCodec.toJson(pkg)));
         }
         return GSON.toJson(dto);
@@ -148,24 +154,25 @@ public final class FreightStatePersistence {
      * market timestamp type first and keep the error actionable (path + field name).
      */
     private static void validateMarketNumericFields(JsonObject root) {
-        if (!root.has("markets") || root.get("markets").isJsonNull()) {
+        JsonElement markets = root.get("markets");
+        if (markets == null || markets.isJsonNull()) {
             return;
         }
-        JsonElement markets = root.get("markets");
         if (!markets.isJsonArray()) {
             return; // the DTO pass reports the structural error
         }
-        for (int i = 0; i < markets.getAsJsonArray().size(); i++) {
-            JsonElement element = markets.getAsJsonArray().get(i);
+        JsonArray marketArray = markets.getAsJsonArray();
+        for (int i = 0; i < marketArray.size(); i++) {
+            JsonElement element = marketArray.get(i);
             if (element == null || !element.isJsonObject()) {
                 continue;
             }
             JsonObject market = element.getAsJsonObject();
-            if (!market.has("createdAtMillis")) {
+            JsonElement value = market.get("createdAtMillis");
+            if (value == null) {
                 continue;
             }
-            JsonElement value = market.get("createdAtMillis");
-            if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+            if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
                 throw new IllegalArgumentException("invalid " + TYPE + " JSON markets[" + i
                         + "].createdAtMillis must be a number");
             }
@@ -355,7 +362,7 @@ public final class FreightStatePersistence {
                     + FreightPersistence.FIELD_SCHEMA_VERSION + "' must be an integer");
         }
         String raw = versionElement.getAsString();
-        if (!raw.matches("-?\\d+")) {
+        if (!isIntegerLiteral(raw)) {
             throw new IllegalArgumentException(TYPE + " JSON field '"
                     + FreightPersistence.FIELD_SCHEMA_VERSION + "' must be an integer: " + raw);
         }
@@ -370,6 +377,25 @@ public final class FreightStatePersistence {
             throw new IllegalArgumentException("unsupported schemaVersion " + version + " in " + TYPE
                     + " JSON (supported: " + SCHEMA_VERSION + ")");
         }
+    }
+
+    /** Checks the exact ASCII integer syntax without compiling a regex per document. */
+    private static boolean isIntegerLiteral(String value) {
+        int length = value.length();
+        if (length == 0) {
+            return false;
+        }
+        int start = value.charAt(0) == '-' ? 1 : 0;
+        if (start == length) {
+            return false;
+        }
+        for (int i = start; i < length; i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String requiredString(String value, String field) {
@@ -390,18 +416,19 @@ public final class FreightStatePersistence {
     }
 
     private static LinkedHashSet<String> optionalStringSet(List<String> values, String field) {
-        LinkedHashSet<String> set = new LinkedHashSet<>();
         if (values == null) {
-            return set;
+            return new LinkedHashSet<>();
         }
+        LinkedHashSet<String> set = new LinkedHashSet<>(values.size());
         for (String value : values) {
             if (value == null || value.isBlank()) {
                 throw new IllegalArgumentException(TYPE + " JSON field '" + field
                         + "' must not contain blank entries");
             }
-            if (!set.add(value.trim())) {
+            String trimmed = value.trim();
+            if (!set.add(trimmed)) {
                 throw new IllegalArgumentException(TYPE + " JSON field '" + field
-                        + "' contains duplicate entry: " + value.trim());
+                        + "' contains duplicate entry: " + trimmed);
             }
         }
         return set;

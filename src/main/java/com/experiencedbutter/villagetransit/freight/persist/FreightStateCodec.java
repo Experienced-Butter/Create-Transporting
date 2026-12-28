@@ -70,10 +70,11 @@ public final class FreightStateCodec {
         if (registry == null) {
             throw new IllegalArgumentException("registry must not be null");
         }
+        Map<String, NameRegistry.Entry> snapshot = registry.snapshot();
         NameRegistryDto dto = new NameRegistryDto();
         dto.schemaVersion = FreightPersistence.SCHEMA_VERSION;
-        dto.entries = new ArrayList<>();
-        for (NameRegistry.Entry entry : registry.snapshot().values()) {
+        dto.entries = new ArrayList<>(snapshot.size());
+        for (NameRegistry.Entry entry : snapshot.values()) {
             NameEntryDto e = new NameEntryDto();
             e.displayName = entry.displayName();
             e.normalized = entry.normalized();
@@ -90,7 +91,8 @@ public final class FreightStateCodec {
     public static NameRegistry fromJsonNameRegistry(String json) {
         JsonObject root = parseRoot(json, TYPE_NAME_REGISTRY);
         NameRegistryDto dto = readDto(root, NameRegistryDto.class, TYPE_NAME_REGISTRY);
-        List<NameRegistry.Entry> entries = new ArrayList<>();
+        List<NameRegistry.Entry> entries = dto.entries == null ? new ArrayList<>()
+                : new ArrayList<>(dto.entries.size());
         if (dto.entries != null) {
             for (NameEntryDto e : dto.entries) {
                 if (e == null) {
@@ -117,10 +119,11 @@ public final class FreightStateCodec {
         if (registry == null) {
             throw new IllegalArgumentException("registry must not be null");
         }
+        List<AddressRegistry.Binding> snapshot = registry.snapshot();
         AddressRegistryDto dto = new AddressRegistryDto();
         dto.schemaVersion = FreightPersistence.SCHEMA_VERSION;
-        dto.bindings = new ArrayList<>();
-        for (AddressRegistry.Binding binding : registry.snapshot()) {
+        dto.bindings = new ArrayList<>(snapshot.size());
+        for (AddressRegistry.Binding binding : snapshot) {
             AddressBindingDto b = new AddressBindingDto();
             b.fullAddress = binding.fullAddress();
             b.market = binding.market();
@@ -139,7 +142,8 @@ public final class FreightStateCodec {
     public static AddressRegistry fromJsonAddressRegistry(String json) {
         JsonObject root = parseRoot(json, TYPE_ADDRESS_REGISTRY);
         AddressRegistryDto dto = readDto(root, AddressRegistryDto.class, TYPE_ADDRESS_REGISTRY);
-        List<AddressRegistry.Binding> bindings = new ArrayList<>();
+        List<AddressRegistry.Binding> bindings = dto.bindings == null ? new ArrayList<>()
+                : new ArrayList<>(dto.bindings.size());
         if (dto.bindings != null) {
             for (AddressBindingDto b : dto.bindings) {
                 if (b == null) {
@@ -175,8 +179,9 @@ public final class FreightStateCodec {
         dto.buyer = toDto(order.buyer());
         dto.seller = order.seller().map(FreightStateCodec::toDto).orElse(null);
         dto.paymentMode = order.paymentMode().name();
-        dto.lines = new ArrayList<>();
-        for (OrderLine line : order.lines()) {
+        List<OrderLine> orderLines = order.lines();
+        dto.lines = new ArrayList<>(orderLines.size());
+        for (OrderLine line : orderLines) {
             OrderLineDto l = new OrderLineDto();
             l.itemId = line.itemId();
             l.required = line.required();
@@ -224,7 +229,7 @@ public final class FreightStateCodec {
         if (dto.lines == null) {
             throw new IllegalArgumentException(TYPE_ORDER + " JSON is missing required field 'lines'");
         }
-        List<OrderLine> lines = new ArrayList<>();
+        List<OrderLine> lines = new ArrayList<>(dto.lines.size());
         for (OrderLineDto l : dto.lines) {
             if (l == null) {
                 throw new IllegalArgumentException(TYPE_ORDER + " JSON field 'lines' must not contain null entries");
@@ -233,9 +238,6 @@ public final class FreightStateCodec {
             int requiredQuantity = required(l.required, "lines[].required", TYPE_ORDER);
             int delivered = l.delivered == null ? 0 : l.delivered;
             lines.add(new OrderLine(itemId, requiredQuantity, delivered));
-        }
-        if (dto.deliveryAddresses == null) {
-            throw new IllegalArgumentException(TYPE_ORDER + " JSON is missing required field 'deliveryAddresses'");
         }
         LinkedHashSet<String> deliveryAddresses = toStringSet(dto.deliveryAddresses, "deliveryAddresses", TYPE_ORDER,
                 true);
@@ -339,13 +341,11 @@ public final class FreightStateCodec {
         if (dto.members == null) {
             throw new IllegalArgumentException(TYPE_ORGANIZATION + " JSON is missing required field 'members'");
         }
-        List<String> members = new ArrayList<>();
         for (String member : dto.members) {
             if (member == null || member.isBlank()) {
                 throw new IllegalArgumentException(
                         TYPE_ORGANIZATION + " JSON field 'members' must not contain blank ids");
             }
-            members.add(member);
         }
         if (dto.weightsBasisPoints == null) {
             throw new IllegalArgumentException(
@@ -364,7 +364,7 @@ public final class FreightStateCodec {
                     toStringSet(r.allowedCategories, "autoAcceptRules.allowedCategories", TYPE_ORGANIZATION, false));
         }
         boolean dissolved = Boolean.TRUE.equals(dto.dissolved);
-        return TradeOrganization.restore(id, name, leaderId, members, dto.weightsBasisPoints, rules, dissolved);
+        return TradeOrganization.restore(id, name, leaderId, dto.members, dto.weightsBasisPoints, rules, dissolved);
     }
 
     // ------------------------------------------------------------------ shared helpers
@@ -398,7 +398,7 @@ public final class FreightStateCodec {
                     type + " JSON field '" + FreightPersistence.FIELD_SCHEMA_VERSION + "' must be an integer");
         }
         String raw = versionElement.getAsString();
-        if (!raw.matches("-?\\d+")) {
+        if (!isIntegerLiteral(raw)) {
             throw new IllegalArgumentException(
                     type + " JSON field '" + FreightPersistence.FIELD_SCHEMA_VERSION + "' must be an integer: " + raw);
         }
@@ -413,6 +413,28 @@ public final class FreightStateCodec {
             throw new IllegalArgumentException("unsupported schemaVersion " + version + " in " + type
                     + " JSON (supported: " + FreightPersistence.SCHEMA_VERSION + ")");
         }
+    }
+
+    /**
+     * Checks the exact ASCII integer syntax accepted by the former {@code -?\\d+}
+     * regular expression without compiling a pattern for every loaded document.
+     */
+    private static boolean isIntegerLiteral(String value) {
+        int length = value.length();
+        if (length == 0) {
+            return false;
+        }
+        int start = value.charAt(0) == '-' ? 1 : 0;
+        if (start == length) {
+            return false;
+        }
+        for (int i = start; i < length; i++) {
+            char c = value.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static <T> T readDto(JsonObject root, Class<T> dtoType, String type) {

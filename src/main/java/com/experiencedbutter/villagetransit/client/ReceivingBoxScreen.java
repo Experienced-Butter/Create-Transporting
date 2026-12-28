@@ -49,8 +49,19 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             "gui.create_village_transit.receiving_box.guide_3",
             "gui.create_village_transit.receiving_box.guide_4",
             "gui.create_village_transit.receiving_box.guide_5"};
+    private static final Component[] TAB_LABELS = translatedComponents(TAB_KEYS);
+    private static final Component[] GUIDE_LABELS = translatedComponents(GUIDE_KEYS);
+    private static final Component LOADING_LABEL = Component.translatable("gui.create_village_transit.loading");
 
     private static final int LIST_X = 68, LIST_Y = 42, LIST_W = 200, ROW_H = 16, VISIBLE_ROWS = 7;
+
+    private static Component[] translatedComponents(String[] keys) {
+        Component[] components = new Component[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            components[i] = Component.translatable(keys[i]);
+        }
+        return components;
+    }
 
     private int tab;
     private ReceivingBoxDataPayload data;
@@ -64,6 +75,13 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     private Button renameButton;
     private Button unbindButton;
     private Button overviewButton;
+    // Market rows are reused by both the selector and every render frame. Cache the parsed
+    // server payload and the filtered view instead of splitting the same text repeatedly.
+    private String cachedMarketsSource = "";
+    private List<String[]> cachedMarkets = List.of();
+    private String cachedFilteredMarketsSource = "";
+    private String cachedFilteredMarketsFilter = "";
+    private List<String[]> cachedFilteredMarkets = List.of();
 
     public ReceivingBoxScreen(ReceivingBoxMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -100,26 +118,41 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     }
 
     private List<String[]> markets() {
+        if (data == null) return List.of();
+        String source = data.marketsList();
+        if (source.equals(cachedMarketsSource)) {
+            return cachedMarkets;
+        }
         List<String[]> out = new ArrayList<>();
-        if (data == null) return out;
-        for (String line : data.marketsList().split("\n")) {
+        for (String line : source.split("\n")) {
             if (line.isBlank()) continue;
             String[] p = line.split("\\|", -1);
-            if (p.length >= 2) out.add(new String[]{p[0], p[1]});
+            if (p.length >= 2) out.add(new String[]{p[0], p[1], p[1] + "  (" + p[0] + ")"});
         }
-        return out;
+        cachedMarketsSource = source;
+        cachedMarkets = List.copyOf(out);
+        cachedFilteredMarketsSource = "";
+        cachedFilteredMarkets = List.of();
+        return cachedMarkets;
     }
 
     private List<String[]> filteredMarkets() {
         String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        if (filter.isEmpty()) return markets();
+        String source = data == null ? "" : data.marketsList();
+        if (source.equals(cachedFilteredMarketsSource) && filter.equals(cachedFilteredMarketsFilter)) {
+            return cachedFilteredMarkets;
+        }
         List<String[]> out = new ArrayList<>();
         for (String[] m : markets()) {
-            if (filter.isEmpty() || m[1].toLowerCase(Locale.ROOT).contains(filter)
-                    || m[0].toLowerCase(Locale.ROOT).contains(filter)) {
+            if (m[1].toLowerCase(Locale.ROOT).contains(filter) || m[0].toLowerCase(Locale.ROOT).contains(filter)) {
                 out.add(m);
             }
         }
-        return out;
+        cachedFilteredMarketsSource = source;
+        cachedFilteredMarketsFilter = filter;
+        cachedFilteredMarkets = List.copyOf(out);
+        return cachedFilteredMarkets;
     }
 
     @Override
@@ -196,10 +229,11 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
+            Minecraft minecraft = Minecraft.getInstance();
             net.minecraft.world.item.ItemStack stack = this.hoveredSlot.getItem();
             List<Component> lines = new ArrayList<>(stack.getTooltipLines(
-                    net.minecraft.world.item.Item.TooltipContext.of(Minecraft.getInstance().level),
-                    Minecraft.getInstance().player,
+                    net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
+                    minecraft.player,
                     net.minecraft.world.item.TooltipFlag.Default.NORMAL));
             var itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
             lines.add(Component.literal("ID: " + itemId + "  x" + stack.getCount())
@@ -248,20 +282,21 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TEXT, false);
         for (int i = 0; i < TAB_KEYS.length; i++) {
-            Component label = Component.translatable(TAB_KEYS[i]);
+            Component label = TAB_LABELS[i];
             int ty = TAB_Y0 + i * TAB_GAP + 6;
             graphics.drawString(this.font, label, TAB_X + (TAB_W - this.font.width(label)) / 2, ty,
                     i == tab ? 0xFFFFFFFF : SUBTLE, false);
         }
         ReceivingBoxBlockEntity box = null;
-        if (Minecraft.getInstance().level != null
-                && Minecraft.getInstance().level.getBlockEntity(menu.pos()) instanceof ReceivingBoxBlockEntity be) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level != null
+                && minecraft.level.getBlockEntity(menu.pos()) instanceof ReceivingBoxBlockEntity be) {
             box = be;
         }
         if (tab == 0) {
             List<String[]> list = filteredMarkets();
             if (data == null) {
-                graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"), LIST_X, LIST_Y, SUBTLE, false);
+                graphics.drawString(this.font, LOADING_LABEL, LIST_X, LIST_Y, SUBTLE, false);
             } else if (list.isEmpty()) {
                 graphics.drawString(this.font, "暂无市场，请先在交易站创建市场", LIST_X, LIST_Y, WARN, false);
             }
@@ -280,7 +315,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
                 } else {
                     graphics.fill(bx, by, bx + 10, by + 10, 0xFF11151A);
                 }
-                graphics.drawString(this.font, m[1] + "  (" + m[0] + ")", LIST_X + 18, ry + 4, TEXT, false);
+                graphics.drawString(this.font, m[2], LIST_X + 18, ry + 4, TEXT, false);
             }
             if (list.size() > VISIBLE_ROWS) {
                 graphics.drawString(this.font, "共 " + list.size() + " 个市场，使用搜索筛选", LIST_X, LIST_Y + VISIBLE_ROWS * ROW_H + 4, SUBTLE, false);
@@ -293,7 +328,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         } else if (tab == 2) {
             int line = 22;
             if (box == null) {
-                graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"), 68, line, SUBTLE, false);
+                graphics.drawString(this.font, LOADING_LABEL, 68, line, SUBTLE, false);
             } else {
                 graphics.drawString(this.font, Component.translatable("gui.create_village_transit.receiving_box.status_line",
                         box.status(), box.hasAddress() ? box.fullAddress() : "-"), 68, line, TEXT, false);
@@ -310,8 +345,8 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
             }
         } else {
             int line = 24;
-            for (String key : GUIDE_KEYS) {
-                graphics.drawString(this.font, Component.translatable(key), 68, line, TEXT, false);
+            for (Component guide : GUIDE_LABELS) {
+                graphics.drawString(this.font, guide, 68, line, TEXT, false);
                 line += 12;
             }
         }

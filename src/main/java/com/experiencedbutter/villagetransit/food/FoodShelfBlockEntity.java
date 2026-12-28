@@ -70,12 +70,12 @@ public class FoodShelfBlockEntity extends BlockEntity {
     }
 
     public boolean hasFood() {
-        return !held.isEmpty() && FoodRegistry.isSupportedFood(held);
+        return FoodRegistry.isSupportedFood(held);
     }
 
     /** Profile of the portion currently on the shelf, or null when empty / not a supported food. */
     public FoodProfile profile() {
-        return held.isEmpty() ? null : FoodRegistry.profile(held);
+        return FoodRegistry.profile(held);
     }
 
     public void setHeld(ItemStack stack) {
@@ -85,7 +85,8 @@ public class FoodShelfBlockEntity extends BlockEntity {
         }
         setChanged();
         if (level instanceof ServerLevel serverLevel) {
-            serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            BlockState state = getBlockState();
+            serverLevel.sendBlockUpdated(worldPosition, state, state, 3);
             // Explicit sync: the vanilla block-update path does not reliably broadcast block entity data
             // when only the held item changes (notably when it becomes empty), which left the client renderer
             // showing the removed food forever.

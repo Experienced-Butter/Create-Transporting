@@ -22,11 +22,16 @@ public class OrganizationScreen extends Screen {
     private EditBox input;
     private Button createButton;
     private int left, top;
+    private String selectedNameLine = "";
+    private String selectedOwnerLine = "";
+    private List<String> selectedMemberLines = List.of();
+    private String selectedRoleHint = "";
 
     public OrganizationScreen(OrgDataPayload data) {
         super(Component.literal("组织管理"));
         this.data = data;
         parse();
+        refreshSelectionView();
     }
 
     public void update(OrgDataPayload newData) {
@@ -39,6 +44,7 @@ public class OrganizationScreen extends Screen {
         }
         if (createButton != null) createButton.visible = data.allowCreate();
         if (selected >= orgs.size()) selected = Math.max(0, orgs.size() - 1);
+        refreshSelectionView();
     }
 
     private void parse() {
@@ -48,6 +54,26 @@ public class OrganizationScreen extends Screen {
             String[] p = line.split("\\|", -1);
             if (p.length >= 5) orgs.add(p);
         }
+    }
+
+    private void refreshSelectionView() {
+        if (selected < 0 || selected >= orgs.size()) {
+            selectedNameLine = "";
+            selectedOwnerLine = "";
+            selectedMemberLines = List.of();
+            selectedRoleHint = "";
+            return;
+        }
+        String[] o = orgs.get(selected);
+        boolean owner = Boolean.parseBoolean(o[3]);
+        selectedNameLine = "名称：" + o[1];
+        selectedOwnerLine = "拥有者：" + o[2] + (owner ? "（你）" : "");
+        List<String> memberLines = new ArrayList<>();
+        for (String member : o[4].split(",")) memberLines.add("· " + member);
+        selectedMemberLines = memberLines;
+        selectedRoleHint = owner
+                ? "你是拥有者：可添加/移除成员、解散组织"
+                : "普通成员：可查看并退出组织";
     }
 
     @Override
@@ -106,23 +132,16 @@ public class OrganizationScreen extends Screen {
             g.drawString(font, "你还没有加入任何组织", left + 116, top + 34, 0xFF9A9A9A, false);
             g.drawString(font, "在下方输入名称并点击「创建组织」", left + 116, top + 50, 0xFF9A9A9A, false);
         } else {
-            String[] o = orgs.get(selected);
-            g.drawString(font, "名称：" + o[1], left + 116, top + 28, 0xFFE8E8E8, false);
-            g.drawString(font, "拥有者：" + o[2] + (Boolean.parseBoolean(o[3]) ? "（你）" : ""), left + 116, top + 42, 0xFFE8E8E8, false);
+            g.drawString(font, selectedNameLine, left + 116, top + 28, 0xFFE8E8E8, false);
+            g.drawString(font, selectedOwnerLine, left + 116, top + 42, 0xFFE8E8E8, false);
             g.drawString(font, "成员：", left + 116, top + 58, 0xFFE8E8E8, false);
-            StringBuilder members = new StringBuilder(o[4]);
-            if (members.length() > 28) members.insert(28, "\n");
             int my = top + 70;
-            for (String m : o[4].split(",")) {
-                g.drawString(font, "· " + m, left + 122, my, 0xFFC9D4E0, false);
+            for (String memberLine : selectedMemberLines) {
+                g.drawString(font, memberLine, left + 122, my, 0xFFC9D4E0, false);
                 my += 11;
                 if (my > top + 120) break;
             }
-            if (Boolean.parseBoolean(o[3])) {
-                g.drawString(font, "你是拥有者：可添加/移除成员、解散组织", left + 116, top + 124, 0xFF9A9A9A, false);
-            } else {
-                g.drawString(font, "普通成员：可查看并退出组织", left + 116, top + 124, 0xFF9A9A9A, false);
-            }
+            g.drawString(font, selectedRoleHint, left + 116, top + 124, 0xFF9A9A9A, false);
         }
         super.render(g, mouseX, mouseY, partialTick);
         g.drawString(font, "按 Esc 关闭", left + 8, top + H - 11, 0xFF9A9A9A, false);
@@ -136,6 +155,7 @@ public class OrganizationScreen extends Screen {
                 int y = 24 + i * 16;
                 if (ly >= y && ly <= y + 15) {
                     selected = i;
+                    refreshSelectionView();
                     return true;
                 }
             }

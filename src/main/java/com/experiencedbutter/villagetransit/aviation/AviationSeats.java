@@ -115,8 +115,13 @@ public final class AviationSeats {
             // Only planes/structures belong here. A train manifest has ordinary carriage seat keys and is never
             // present in the Sable sub-level index; treating it as a vanished structure would eject its riders
             // after the grace period (and clear their seats mid-journey).
-            boolean structureManifest = manifest.seats().keySet().stream()
-                    .anyMatch(key -> key.kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL);
+            boolean structureManifest = false;
+            for (TrainManifest.SeatKey key : manifest.seats().keySet()) {
+                if (key.kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+                    structureManifest = true;
+                    break;
+                }
+            }
             if (!structureManifest) {
                 MISSING_SINCE.remove(id);
                 continue;
@@ -167,13 +172,16 @@ public final class AviationSeats {
             if (registered.isEmpty()) {
                 continue;
             }
-            List<TrainManifest.SeatKey> stale = new ArrayList<>();
+            List<TrainManifest.SeatKey> stale = null;
             for (TrainManifest.SeatKey key : manifest.seats().keySet()) {
                 if (key.kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL && !registered.contains(key.local())) {
+                    if (stale == null) {
+                        stale = new ArrayList<>();
+                    }
                     stale.add(key);
                 }
             }
-            if (!stale.isEmpty()) {
+            if (stale != null) {
                 stale.forEach(manifest.seats()::remove);
                 data.setDirty();
                 if (VTConfig.get().logTransfers) {

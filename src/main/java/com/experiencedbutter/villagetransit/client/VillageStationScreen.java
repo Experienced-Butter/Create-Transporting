@@ -4,11 +4,12 @@ import com.experiencedbutter.villagetransit.data.VillageStationState;
 import com.experiencedbutter.villagetransit.network.StationActionPayload;
 import com.experiencedbutter.villagetransit.network.StationDataPayload;
 import com.experiencedbutter.villagetransit.passenger.PassengerData;
+import com.experiencedbutter.villagetransit.passenger.PassengerPurpose;
+import com.experiencedbutter.villagetransit.passenger.Travellers;
 import com.experiencedbutter.villagetransit.registry.ModDataComponents;
 import com.experiencedbutter.villagetransit.village.VillageStationMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -43,6 +44,21 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
     private static final int BUTTON_W = 76;
     private static final int BUTTON_H = 14;
 
+    private static final VillageStationState[] STATES = VillageStationState.values();
+    private static final Component LOADING = Component.translatable("gui.create_village_transit.loading");
+    private static final Component REFRESH = Component.translatable("gui.create_village_transit.refresh");
+    private static final Component REFRESHING = Component.translatable("gui.create_village_transit.refreshing");
+
+    private record StationLine(Component text, int color) {}
+    private record PassengerLabel(PassengerPurpose purposeKey, int patienceKey,
+                                  Component purpose, String patience, int patienceColor) {}
+
+    private final List<StationLine> summary = new ArrayList<>(10);
+    private final PassengerLabel[] rowLabels = new PassengerLabel[ROWS];
+    private StationDataPayload summarySource;
+    private int summaryPassengerCount;
+    private String overflowLabel;
+
     private int ticks;
     private int refreshCooldown;
 
@@ -70,13 +86,10 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        StationDataPayload data = ClientStationCache.get(menu.pos());
-        if (data != null) {
-            List<Component> tooltip = passengerTooltip(data, mouseX, mouseY);
-            if (tooltip != null) {
-                graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(),
-                        mouseX - this.leftPos, mouseY - this.topPos);
-            }
+        List<Component> tooltip = passengerTooltip(mouseX, mouseY);
+        if (tooltip != null) {
+            graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(),
+                    mouseX - this.leftPos, mouseY - this.topPos);
         }
     }
 
@@ -105,88 +118,101 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
 
         StationDataPayload data = ClientStationCache.get(menu.pos());
         if (data == null) {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.loading"),
-                    8, 30, SUBTLE, false);
+            summarySource = null;
+            graphics.drawString(this.font, LOADING, 8, 30, SUBTLE, false);
             return;
         }
 
-        VillageStationState state = VillageStationState.values()[Math.floorMod(data.state(), VillageStationState.values().length)];
-        int stateColor = switch (state) {
-            case ACTIVE -> GOOD;
-            case INVALID -> BAD;
-            case STALE, UNBOUND -> WARN;
-        };
-        int ly = 24;
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.state",
-                Component.translatable("state.create_village_transit." + state.name().toLowerCase(java.util.Locale.ROOT))),
-                8, ly, stateColor, false);
-        ly += 12;
-        // Only explain failures: an active station keeps working from its last census even when a
-        // later survey could not run, so a stale reason there would just be noise.
-        if (state != VillageStationState.ACTIVE && !data.reason().isEmpty()) {
-            graphics.drawString(this.font, reasonText(data.reason()), 8, ly, WARN, false);
-            ly += 12;
+        List<ItemStack> passengers = data.passengers();
+        int count = passengers.size();
+        if (summarySource != data || summaryPassengerCount != count) {
+            rebuildSummary(data, count);
         }
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.villagers",
-                data.villagers(), data.employed()), 8, ly, TEXT, false);
-        ly += 12;
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.pois",
-                data.workstations(), data.beds()), 8, ly, TEXT, false);
-        ly += 12;
-        graphics.drawString(this.font, Component.translatable("gui.create_village_transit.travellers",
-                data.passengers().size(), data.capacity()), 8, ly, TEXT, false);
-        ly += 12;
-        graphics.drawString(this.font, Component.literal("订单: " + data.activeVillageOrders() + "/32"),
-                8, ly, data.activeVillageOrders() >= 32 ? BAD : TEXT, false);
-        ly += 12;
-        graphics.drawString(this.font, Component.literal("待发包裹: " + data.pendingVillagePackages()),
-                8, ly, TEXT, false);
-        ly += 12;
-        if (data.secondsToUpdate() > 0) {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.next_arrival",
-                    data.secondsToUpdate()), 8, ly, SUBTLE, false);
-            ly += 12;
-        }
-        if (data.hourlyCap() > 0) {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.payout",
-                    data.payoutWindowSum(), data.hourlyCap()), 8, ly,
-                    data.payoutWindowSum() >= data.hourlyCap() ? BAD : SUBTLE, false);
-            ly += 12;
-        }
-        if (data.refreshInFlight()) {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.refreshing"),
-                    8, ly, WARN, false);
-        } else {
-            graphics.drawString(this.font, Component.translatable("gui.create_village_transit.next",
-                    data.secondsToCensus()), 8, ly, SUBTLE, false);
+        for (int i = 0; i < summary.size(); i++) {
+            StationLine line = summary.get(i);
+            graphics.drawString(this.font, line.text(), 8, 24 + i * 12, line.color(), false);
         }
 
-        List<ItemStack> passengers = data.passengers();
-        int maxScroll = Math.max(0, passengers.size() - ROWS);
+        int maxScroll = Math.max(0, count - ROWS);
         this.scroll = net.minecraft.util.Mth.clamp(this.scroll, 0, maxScroll);
-        for (int i = 0; i < Math.min(ROWS, passengers.size() - this.scroll); i++) {
+        int visible = Math.min(ROWS, count - this.scroll);
+        for (int i = 0; i < visible; i++) {
             ItemStack stack = passengers.get(i + this.scroll);
             PassengerData passenger = stack.get(ModDataComponents.PASSENGER.get());
             int rowY = LIST_Y + i * ROW_HEIGHT;
             graphics.renderItem(stack, LIST_X, rowY);
             if (passenger != null) {
-                Component label = Component.translatable(passenger.purpose().getDescriptionId())
-                        .withStyle(passenger.isUltra() ? ChatFormatting.AQUA : ChatFormatting.WHITE);
-                graphics.drawString(this.font, label, LIST_X + 20, rowY + 4, TEXT, false);
-                graphics.drawString(this.font, String.valueOf(passenger.patience()),
-                        LIST_X + 74, rowY + 4, passenger.isUltra() ? 0xFF55FFFF : SUBTLE, false);
+                PassengerLabel label = passengerLabel(i, passenger);
+                graphics.drawString(this.font, label.purpose(), LIST_X + 20, rowY + 4, TEXT, false);
+                graphics.drawString(this.font, label.patience(), LIST_X + 74, rowY + 4, label.patienceColor(), false);
             }
         }
-        if (passengers.size() > ROWS) {
-            graphics.drawString(this.font, "+" + (passengers.size() - ROWS), LIST_X + 20,
+        if (count > ROWS) {
+            graphics.drawString(this.font, overflowLabel, LIST_X + 20,
                     LIST_Y + ROWS * ROW_HEIGHT, SUBTLE, false);
         }
 
-        Component buttonLabel = data.refreshInFlight()
-                ? Component.translatable("gui.create_village_transit.refreshing")
-                : Component.translatable("gui.create_village_transit.refresh");
+        Component buttonLabel = data.refreshInFlight() ? REFRESHING : REFRESH;
         graphics.drawString(this.font, buttonLabel, BUTTON_X + 6, BUTTON_Y + 3,
                 isRefreshEnabled(data) ? TEXT : SUBTLE, false);
+    }
+
+    private void rebuildSummary(StationDataPayload data, int count) {
+        summary.clear();
+        VillageStationState state = STATES[Math.floorMod(data.state(), STATES.length)];
+        int stateColor = switch (state) {
+            case ACTIVE -> GOOD;
+            case INVALID -> BAD;
+            case STALE, UNBOUND -> WARN;
+        };
+        summary.add(new StationLine(Component.translatable("gui.create_village_transit.state",
+                Component.translatable("state.create_village_transit." + state.name().toLowerCase(java.util.Locale.ROOT))),
+                stateColor));
+        // Only explain failures: an active station keeps working from its last census even when a
+        // later survey could not run, so a stale reason there would just be noise.
+        if (state != VillageStationState.ACTIVE && !data.reason().isEmpty()) {
+            summary.add(new StationLine(reasonText(data.reason()), WARN));
+        }
+        summary.add(new StationLine(Component.translatable("gui.create_village_transit.villagers",
+                data.villagers(), data.employed()), TEXT));
+        summary.add(new StationLine(Component.translatable("gui.create_village_transit.pois",
+                data.workstations(), data.beds()), TEXT));
+        summary.add(new StationLine(Component.translatable("gui.create_village_transit.travellers",
+                count, data.capacity()), TEXT));
+        summary.add(new StationLine(Component.literal("订单: " + data.activeVillageOrders() + "/32"),
+                data.activeVillageOrders() >= 32 ? BAD : TEXT));
+        summary.add(new StationLine(Component.literal("待发包裹: " + data.pendingVillagePackages()), TEXT));
+        if (data.secondsToUpdate() > 0) {
+            summary.add(new StationLine(Component.translatable("gui.create_village_transit.next_arrival",
+                    data.secondsToUpdate()), SUBTLE));
+        }
+        if (data.hourlyCap() > 0) {
+            summary.add(new StationLine(Component.translatable("gui.create_village_transit.payout",
+                    data.payoutWindowSum(), data.hourlyCap()), data.payoutWindowSum() >= data.hourlyCap() ? BAD : SUBTLE));
+        }
+        if (data.refreshInFlight()) {
+            summary.add(new StationLine(REFRESHING, WARN));
+        } else {
+            summary.add(new StationLine(Component.translatable("gui.create_village_transit.next",
+                    data.secondsToCensus()), SUBTLE));
+        }
+        overflowLabel = count > ROWS ? "+" + (count - ROWS) : null;
+        summarySource = data;
+        summaryPassengerCount = count;
+    }
+
+    private PassengerLabel passengerLabel(int row, PassengerData passenger) {
+        // Fresh snapshots can replace equivalent records. Only purpose and patience affect this row's text and style.
+        PassengerLabel label = rowLabels[row];
+        if (label == null || label.purposeKey() != passenger.purpose() || label.patienceKey() != passenger.patience()) {
+            boolean ultra = passenger.isUltra();
+            Component purpose = Component.translatable(passenger.purpose().getDescriptionId())
+                    .withStyle(ultra ? ChatFormatting.AQUA : ChatFormatting.WHITE);
+            label = new PassengerLabel(passenger.purpose(), passenger.patience(), purpose,
+                    String.valueOf(passenger.patience()), ultra ? 0xFF55FFFF : SUBTLE);
+            rowLabels[row] = label;
+        }
+        return label;
     }
 
     private static Component reasonText(String reason) {
@@ -226,7 +252,7 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private List<Component> passengerTooltip(StationDataPayload data, int mouseX, int mouseY) {
+    private List<Component> passengerTooltip(int mouseX, int mouseY) {
         int localX = mouseX - this.leftPos;
         int localY = mouseY - this.topPos;
         if (localX < LIST_X || localX > LIST_X + 88) {
@@ -234,6 +260,10 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         }
         int row = (localY - LIST_Y) / ROW_HEIGHT;
         if (row < 0 || row >= ROWS || localY < LIST_Y) {
+            return null;
+        }
+        StationDataPayload data = ClientStationCache.get(menu.pos());
+        if (data == null) {
             return null;
         }
         List<ItemStack> passengers = data.passengers();
@@ -245,12 +275,13 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         if (passenger == null) {
             return null;
         }
-        List<Component> lines = new ArrayList<>();
+        List<Component> lines = new ArrayList<>(4);
         lines.add(Component.translatable(passenger.purpose().getDescriptionId()).withStyle(ChatFormatting.GOLD));
         lines.add(Component.translatable("item.create_village_transit.passenger.patience", passenger.patience())
                 .withStyle(ChatFormatting.GRAY));
-        if (!com.experiencedbutter.villagetransit.passenger.Travellers.originText(passenger).isEmpty()) {
-            lines.add(Component.translatable("item.create_village_transit.passenger.origin", com.experiencedbutter.villagetransit.passenger.Travellers.originText(passenger))
+        String origin = Travellers.originText(passenger);
+        if (!origin.isEmpty()) {
+            lines.add(Component.translatable("item.create_village_transit.passenger.origin", origin)
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
         lines.add(Component.translatable("gui.create_village_transit.hint." + passenger.purpose().getSerializedName())

@@ -46,8 +46,8 @@ import java.util.UUID;
  * {@link FreightSettings#DEFAULTS} when the config is unavailable). A missing
  * {@code State} tag yields an empty state; unreadable JSON is logged with
  * {@code LOGGER.error} and also falls back to an empty state so a corrupt file can never
- * crash the server. The action queue itself (pending actions and engine history) is
- * in-memory only and is not persisted.
+ * crash the server. Supported pending actions are saved and resubmitted on load;
+ * terminal receipts and engine history are in-memory only.
  *
  * <h2>Clock and restart handling</h2>
  * The engine clock is the overworld game time
@@ -58,14 +58,13 @@ import java.util.UUID;
  * server's current game tick in one forward jump. The engine rejects backwards ticks,
  * so if the supplied game tick is ever behind the engine clock (for example after a
  * world rollback while this data object is still alive) the engine clock is held at its
- * current value, a warning is logged once, and no exception is thrown. Because pending
- * actions are not persisted, a restart never replays old actions.
+ * current value, a warning is logged once, and no exception is thrown.
  *
  * <h2>Per-tick work</h2>
  * {@link #tick(MinecraftServer)} drives {@link MarketCycleEngine#tick(long)} every server
  * tick and, every {@value #MAINTENANCE_INTERVAL_TICKS} ticks, drops expired address
  * quarantine tombstones ({@code state.addresses().purgeExpired(System.currentTimeMillis())}).
- * No automatic order generation or package expiry is performed here.
+ * Automatic village order generation runs when the market cycle changes.
  *
  * <p>All access is expected on the server main thread. This class does not load chunks.</p>
  */
@@ -78,6 +77,7 @@ public final class FreightWorldData extends SavedData {
     public static final String TAG_DATA_VERSION = "DataVersion";
     public static final String TAG_STATE = "State";
     public static final String TAG_STATE_COMPRESSED = "StateCompressed";
+    private static final int INLINE_STATE_UTF8_LIMIT = 60_000;
 
     /** Maximum number of terminal action records kept by {@link #recentResults()}. */
     public static final int RECENT_RESULT_LIMIT = 64;
@@ -909,9 +909,10 @@ public final class FreightWorldData extends SavedData {
         tag.putInt(TAG_DATA_VERSION, DATA_VERSION);
         try {
             String json = FreightStatePersistence.toJson(state);
-            byte[] utf8 = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            // NBT strings use a 2-byte length; large order books must not overflow 65535 bytes.
-            if (utf8.length <= 60000) {
+            // UTF-8 uses at most three bytes per UTF-16 code unit. Small states need no byte array.
+            byte[] utf8 = json.length() <= INLINE_STATE_UTF8_LIMIT / 3
+                    ? null : json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (utf8 == null || utf8.length <= INLINE_STATE_UTF8_LIMIT) {
                 tag.remove(TAG_STATE_COMPRESSED);
                 tag.putString(TAG_STATE, json);
             } else {
@@ -1098,10 +1099,11 @@ public final class FreightWorldData extends SavedData {
                     .map(s -> villageId.equals(s.id())).orElse(false);
             if (seller) orderIds.add(order.id());
         }
+        if (orderIds.isEmpty()) return 0;
         int count = 0;
         for (var pkg : state.packages().values()) {
-            if (orderIds.contains(pkg.orderId())
-                    && pkg.state() == com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_BOX) {
+            if (pkg.state() == com.experiencedbutter.villagetransit.freight.FreightPackage.State.IN_BOX
+                    && orderIds.contains(pkg.orderId())) {
                 count++;
             }
         }
@@ -1115,6 +1117,12 @@ public final class FreightWorldData extends SavedData {
      */
     private java.util.List<AutoVillage> effectiveAutoVillages(MinecraftServer server) {
         var transit = com.experiencedbutter.villagetransit.data.VillageTransitData.get(server);
+        java.util.Map<String, Integer> populationByVillage = new java.util.HashMap<>();
+        for (var entry : transit.entries()) {
+            String villageId = entry.getKey().dimension().location() + "@" + entry.getKey().pos().toShortString();
+            // Preserve first-match behaviour if the data source ever exposes duplicate keys.
+            populationByVillage.putIfAbsent(villageId, entry.getValue().villagers);
+        }
         java.util.Map<String, com.experiencedbutter.villagetransit.freight.AddressRegistry.Binding> activeByVillage
                 = new java.util.LinkedHashMap<>();
         for (var binding : state.addresses().snapshot()) {
@@ -1124,16 +1132,14 @@ public final class FreightWorldData extends SavedData {
             activeByVillage.putIfAbsent(binding.owner().id(), binding);
         }
         java.util.List<AutoVillage> result = new java.util.ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();
+        // Consume explicit registrations first; remaining bindings retain their encounter order.
         for (AutoVillage cfg : autoVillages.values()) {
-            if (!activeByVillage.containsKey(cfg.villageId())) continue;
-            if (villagePopulation(transit, cfg.villageId()) <= 0) continue;
+            if (populationByVillage.getOrDefault(cfg.villageId(), 0) <= 0) continue;
+            if (activeByVillage.remove(cfg.villageId()) == null) continue;
             result.add(cfg);
-            seen.add(cfg.villageId());
         }
         for (var entry : activeByVillage.entrySet()) {
-            if (seen.contains(entry.getKey())) continue;
-            int population = villagePopulation(transit, entry.getKey());
+            int population = populationByVillage.getOrDefault(entry.getKey(), 0);
             CreateVillageTransit.LOGGER.info("[freight] auto village candidate {} population={} market={} box={}",
                     entry.getKey(), population, entry.getValue().market(), entry.getValue().fullAddress());
             if (population <= 0) continue;
@@ -1148,17 +1154,6 @@ public final class FreightWorldData extends SavedData {
         return result;
     }
 
-    private static int villagePopulation(com.experiencedbutter.villagetransit.data.VillageTransitData transit,
-                                         String villageId) {
-        for (var entry : transit.entries()) {
-            String id = entry.getKey().dimension().location() + "@" + entry.getKey().pos().toShortString();
-            if (id.equals(villageId)) {
-                return entry.getValue().villagers;
-            }
-        }
-        return 0;
-    }
-
     /** Generates village demand/supply orders once per market cycle for eligible villages. */
     private void generateAutoVillageOrders(MinecraftServer server, long cycle) {
         java.util.List<AutoVillage> villages = effectiveAutoVillages(server);
@@ -1171,6 +1166,9 @@ public final class FreightWorldData extends SavedData {
             addressByVillage.put(v.villageId(), v.address());
         }
         long now = System.currentTimeMillis();
+        // The default catalog is immutable and identical for every village in a cycle.
+        var catalog = com.experiencedbutter.villagetransit.freight.village.FreightCatalog
+                .defaultCatalog(settings);
         for (AutoVillage cfg : villages) {
             try {
                 int room = MAX_ACTIVE_VILLAGE_ORDERS - activeOrderCountForVillage(cfg.villageId());
@@ -1190,9 +1188,7 @@ public final class FreightWorldData extends SavedData {
                     }
                 }
                 var generator = com.experiencedbutter.villagetransit.freight.village.VillageOrderGenerator
-                        .builder(settings,
-                                com.experiencedbutter.villagetransit.freight.village.FreightCatalog
-                                        .defaultCatalog(settings))
+                        .builder(settings, catalog)
                         .addresses(v -> {
                             String addr = addressByVillage.get(v.villageId());
                             return addr == null || addr.isBlank() ? java.util.Set.of() : java.util.Set.of(addr);

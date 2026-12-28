@@ -5,9 +5,7 @@ import com.experiencedbutter.villagetransit.food.DispenserTargets;
 import com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity;
 import com.experiencedbutter.villagetransit.food.FoodDispenserItem;
 import com.experiencedbutter.villagetransit.network.DispenserTargetApplyPayload;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.logistics.packagePort.PackagePortTargetSelectionHandler;
-import com.simibubi.create.foundation.utility.CreateLang;
 import net.createmod.catnip.outliner.Outliner;
 import net.createmod.catnip.theme.Color;
 import net.minecraft.client.Minecraft;
@@ -33,6 +31,9 @@ public final class FoodDispenserTargeting {
     private static final String KEY_VALID = "message.create_village_transit.dispenser_target_valid";
     private static final String KEY_TOO_FAR = "message.create_village_transit.dispenser_target_too_far";
     private static final String KEY_INVALID_TARGET = "message.create_village_transit.dispenser_target_invalid";
+    // The flat footprint is identical at every block; only its translation changes each tick.
+    private static final AABB PLACEMENT_OUTLINE = new AABB(BlockPos.ZERO)
+            .contract(0.0D, 1.0D, 0.0D).deflate(0.125D, 0.0D, 0.125D);
     private static final String KEY_NO_TARGET = "message.create_village_transit.dispenser_target_none";
     private static final String KEY_CANCELLED = "message.create_village_transit.dispenser_placement_cancelled";
     private static final int COLOR_CANCELLED = 0xFF5555;
@@ -40,6 +41,9 @@ public final class FoodDispenserTargeting {
     private static int activeType = FoodDispenserBlockEntity.TARGET_NONE;
     private static BlockPos activeTargetPos;
     private static Vec3 exactPositionOfTarget = Vec3.ZERO;
+    private static long lastStatusTick = Long.MIN_VALUE;
+    private static String lastStatusKey;
+    private static int lastStatusColor;
 
     private FoodDispenserTargeting() {
     }
@@ -67,6 +71,9 @@ public final class FoodDispenserTargeting {
         activeType = FoodDispenserBlockEntity.TARGET_NONE;
         activeTargetPos = null;
         exactPositionOfTarget = Vec3.ZERO;
+        lastStatusTick = Long.MIN_VALUE;
+        lastStatusKey = null;
+        lastStatusColor = 0;
     }
 
     /** Same placement position rule as Create's postbox targeting tick. */
@@ -109,10 +116,22 @@ public final class FoodDispenserTargeting {
         if (player == null) {
             return;
         }
+        long now = minecraft.level == null ? Long.MIN_VALUE : minecraft.level.getGameTime();
+        // The action-bar overlay expires after several ticks. Refresh a stable hint once per
+        // second instead of allocating a translated Component on every client tick.
+        if (lastStatusTick != Long.MIN_VALUE && now != Long.MIN_VALUE
+                && key.equals(lastStatusKey) && color == lastStatusColor
+                && now >= lastStatusTick
+                && now - lastStatusTick < 20L) {
+            return;
+        }
         // CreateLang.translate() prefixes keys with "create."; use our own full translation key directly
         // (same action-bar status style and colour as Create's postbox hints).
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable(key)
                 .withStyle(style -> style.withColor(net.minecraft.network.chat.TextColor.fromRgb(color))), true);
+        lastStatusTick = now;
+        lastStatusKey = key;
+        lastStatusColor = color;
     }
 
     /** Per-frame rendering + hint, mirroring PackagePortTargetSelectionHandler.tick(). */
@@ -147,12 +166,13 @@ public final class FoodDispenserTargeting {
                 .chaseAABB("cvtransit_dispenser_target", new AABB(exactPositionOfTarget, exactPositionOfTarget))
                 .colored(color).lineWidth(0.2F).disableLineNormals();
 
-        if (!minecraft.level.getBlockState(placementPos).canBeReplaced()) {
+        var placementState = minecraft.level.getBlockState(placementPos);
+        if (!placementState.canBeReplaced()) {
             return;
         }
         Outliner.getInstance()
                 .chaseAABB("cvtransit_dispenser_placement",
-                        new AABB(placementPos).contract(0.0D, 1.0D, 0.0D).deflate(0.125D, 0.0D, 0.125D))
+                        PLACEMENT_OUTLINE.move(placementPos))
                 .colored(color).lineWidth(0.0625F).disableLineNormals();
         PackagePortTargetSelectionHandler.animateConnection(minecraft, Vec3.atBottomCenterOf(placementPos),
                 exactPositionOfTarget, color);

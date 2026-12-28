@@ -66,8 +66,12 @@ public class FreightPackageItem extends PackageItem {
     public static boolean virtual(ItemStack stack) { return tag(stack).getBoolean(VIRTUAL); }
 
     public static Map<String, Integer> contents(ItemStack stack) {
+        return contents(tag(stack));
+    }
+
+    private static Map<String, Integer> contents(CompoundTag tag) {
         Map<String, Integer> out = new LinkedHashMap<>();
-        CompoundTag items = tag(stack).getCompound(CONTENTS);
+        CompoundTag items = tag.getCompound(CONTENTS);
         for (String key : items.getAllKeys()) {
             out.put(key, items.getInt(key));
         }
@@ -75,7 +79,30 @@ public class FreightPackageItem extends PackageItem {
     }
 
     public static boolean isPackage(ItemStack stack) {
-        return stack.getItem() instanceof FreightPackageItem && !packageId(stack).isBlank();
+        return packageTag(stack) != null;
+    }
+
+    private static CompoundTag packageTag(ItemStack stack) {
+        if (!(stack.getItem() instanceof FreightPackageItem)) return null;
+        CompoundTag data = tag(stack);
+        return data.getString(PACKAGE_ID).isBlank() ? null : data;
+    }
+
+    /** One defensive component copy for a single slot read; never cache across stack changes. */
+    static PackageView packageView(ItemStack stack) {
+        CompoundTag data = packageTag(stack);
+        return data == null ? null : new PackageView(data);
+    }
+
+    static final class PackageView {
+        private final CompoundTag data;
+
+        private PackageView(CompoundTag data) { this.data = data; }
+
+        String packageId() { return data.getString(PACKAGE_ID); }
+        String orderId() { return data.getString(ORDER_ID); }
+        String targetAddress() { return data.getString(TARGET); }
+        boolean virtual() { return data.getBoolean(VIRTUAL); }
     }
 
     /** Records the first carrier that takes this package out of its origin box (stored on the item). */
@@ -110,11 +137,15 @@ public class FreightPackageItem extends PackageItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
-        if (!isPackage(stack)) {
+        CompoundTag freightTag = packageTag(stack);
+        if (freightTag == null) {
             return;
         }
-        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.order", orderId(stack)));
-        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.target", targetAddress(stack)));
-        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.contents", contents(stack).toString()));
+        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.order",
+                freightTag.getString(ORDER_ID)));
+        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.target",
+                freightTag.getString(TARGET)));
+        tooltip.add(Component.translatable("tooltip.create_village_transit.freight_package.contents",
+                contents(freightTag).toString()));
     }
 }

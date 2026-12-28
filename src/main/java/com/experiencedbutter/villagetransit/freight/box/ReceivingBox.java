@@ -256,7 +256,8 @@ public final class ReceivingBox {
         if (resolver == null || addresses == null || settings == null || stationId == null || stationId.isBlank()) {
             return rejected("invalid_request");
         }
-        Optional<BindingTarget> resolved = resolveQuietly(resolver, stationId.trim());
+        String requestedStation = stationId.trim();
+        Optional<BindingTarget> resolved = resolveQuietly(resolver, requestedStation);
         if (resolved == null) {
             return rejected("resolver_error");
         }
@@ -267,7 +268,7 @@ public final class ReceivingBox {
         if (!target.connected()) {
             return rejected("target_disconnected");
         }
-        if (!target.stationId().equals(stationId.trim())) {
+        if (!target.stationId().equals(requestedStation)) {
             return rejected("target_mismatch");
         }
         if (!BindingTarget.modeMatchesOwner(target.mode(), target.owner())) {
@@ -337,7 +338,8 @@ public final class ReceivingBox {
         if (resolver == null || addresses == null || settings == null || stationId == null || stationId.isBlank()) {
             return rejected("invalid_request");
         }
-        Optional<BindingTarget> resolved = resolveQuietly(resolver, stationId.trim());
+        String requestedStation = stationId.trim();
+        Optional<BindingTarget> resolved = resolveQuietly(resolver, requestedStation);
         if (resolved == null) {
             return rejected("resolver_error");
         }
@@ -345,7 +347,7 @@ public final class ReceivingBox {
             return rejected("target_not_found");
         }
         BindingTarget target = resolved.get();
-        if (!target.stationId().equals(stationId.trim())) {
+        if (!target.stationId().equals(requestedStation)) {
             return rejected("target_mismatch");
         }
         return rebindMode(target, nowMillis, settings, addresses);
@@ -576,14 +578,14 @@ public final class ReceivingBox {
             return ReceiveResult.rejected("invalid_request", packageId, storage.size(), capacity);
         }
         final String pid = packageId.trim();
-        final String oid = orderId.trim();
-        final String address = targetAddress.trim();
         if (storage.containsKey(pid)) {
             return ReceiveResult.rejected("duplicate", pid, storage.size(), capacity);
         }
         if (storage.size() >= capacity) {
             return ReceiveResult.rejected("box_full", pid, storage.size(), capacity);
         }
+        final String oid = orderId.trim();
+        final String address = targetAddress.trim();
 
         boolean matched = BoxAddresses.matches(address, fullAddress);
         boolean settlementAttempted = false;
@@ -617,19 +619,7 @@ public final class ReceivingBox {
      * swallowed); mismatched packages stay in their slots. Never invokes settlement.
      */
     public List<StoredPackage> autoOutputMatched() {
-        if (status != BoxStatus.ACTIVE) {
-            return List.of();
-        }
-        List<StoredPackage> output = new ArrayList<>();
-        Iterator<Map.Entry<String, StoredPackage>> it = storage.entrySet().iterator();
-        while (it.hasNext()) {
-            StoredPackage pkg = it.next().getValue();
-            if (pkg.matched()) {
-                output.add(pkg);
-                it.remove();
-            }
-        }
-        return List.copyOf(output);
+        return status == BoxStatus.ACTIVE ? extractByMatch(true) : List.of();
     }
 
     /** Alias of {@link #autoOutputMatched()}: takes only address-matched packages while ACTIVE. */
@@ -639,16 +629,26 @@ public final class ReceivingBox {
 
     /** Removes and returns mismatched packages (player/vehicle takes misrouted mail away). */
     public List<StoredPackage> extractMismatched() {
-        List<StoredPackage> output = new ArrayList<>();
-        Iterator<Map.Entry<String, StoredPackage>> it = storage.entrySet().iterator();
+        return extractByMatch(false);
+    }
+
+    private List<StoredPackage> extractByMatch(boolean matched) {
+        if (storage.isEmpty()) {
+            return List.of();
+        }
+        List<StoredPackage> output = null;
+        Iterator<StoredPackage> it = storage.values().iterator();
         while (it.hasNext()) {
-            StoredPackage pkg = it.next().getValue();
-            if (!pkg.matched()) {
+            StoredPackage pkg = it.next();
+            if (pkg.matched() == matched) {
+                if (output == null) {
+                    output = new ArrayList<>();
+                }
                 output.add(pkg);
                 it.remove();
             }
         }
-        return List.copyOf(output);
+        return output == null ? List.of() : List.copyOf(output);
     }
 
     /**

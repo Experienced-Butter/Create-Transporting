@@ -4,14 +4,17 @@ import com.experiencedbutter.villagetransit.CreateVillageTransit;
 import com.experiencedbutter.villagetransit.config.VTConfig;
 import net.neoforged.fml.loading.FMLPaths;
 
+import java.time.format.DateTimeFormatter;
+
 /**
- * Catering record logger. Each category is enabled by its own {@code debug.*} config option; enabled records are
- * written to the main log and (when {@code debug.separateCateringLogFile} is on) appended to a dedicated file in
- * the game's logs folder (default {@code logs/create_village_transit.log}).
+ * Catering record logger. Each category is enabled by its own {@code debug.*} config option.
+ * Enabled records go to the main log unless {@code debug.separateCateringLogFile} is on, in which
+ * case they go to a dedicated file instead (default {@code logs/create_village_transit.log}).
  */
 public final class CateringLog {
 
     private static final Object LOCK = new Object();
+    private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static java.io.BufferedWriter writer;
     private static boolean headerWritten;
 
@@ -71,12 +74,10 @@ public final class CateringLog {
                 if (!headerWritten) {
                     headerWritten = true;
                     writer.write("==== Create: Village Transit catering log "
-                            + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter
-                            .ofPattern("yyyy-MM-dd HH:mm:ss")) + " ====");
+                            + java.time.LocalDateTime.now().format(TIMESTAMP_FORMAT) + " ====");
                     writer.newLine();
                 }
-                writer.write("[" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter
-                        .ofPattern("yyyy-MM-dd HH:mm:ss")) + "] " + line);
+                writer.write("[" + java.time.LocalDateTime.now().format(TIMESTAMP_FORMAT) + "] " + line);
                 writer.newLine();
                 writer.flush();
             } catch (Throwable ignored) {

@@ -31,6 +31,8 @@ public class PlatformLampBlock extends BaseEntityBlock implements com.experience
     public static final BooleanProperty LIT = BooleanProperty.create("lit");
 
     private static final VoxelShape SHAPE = Shapes.block();
+    private static final VoxelShape COLLISION_SHAPE = Shapes.box(
+            6 / 16.0, 0, 6 / 16.0, 10 / 16.0, 2.5, 10 / 16.0);
 
     public PlatformLampBlock(Properties properties) {
         super(properties);
@@ -64,7 +66,7 @@ public class PlatformLampBlock extends BaseEntityBlock implements com.experience
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return Shapes.box(6 / 16.0, 0, 6 / 16.0, 10 / 16.0, 2.5, 10 / 16.0);
+        return COLLISION_SHAPE;
     }
 
     @Override
@@ -93,14 +95,15 @@ public class PlatformLampBlock extends BaseEntityBlock implements com.experience
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
+        ServerLevel serverLevel = (ServerLevel) level;
         if (player.isShiftKeyDown()) {
-            LampRecord record = VillageTransitData.get(((ServerLevel) level).getServer())
-                    .getLamp(GlobalPos.of(level.dimension(), pos));
+            VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
+            LampRecord record = data.getLamp(GlobalPos.of(serverLevel.dimension(), pos));
             if (record != null) {
                 record.village = null;
                 record.trainStationPos = null;
                 record.trainStationId = null;
-                VillageTransitData.get(((ServerLevel) level).getServer()).setDirty();
+                data.setDirty();
                 player.displayClientMessage(Component.translatable("message.create_village_transit.lamp_cleared"), true);
             }
             return InteractionResult.SUCCESS;
@@ -110,7 +113,7 @@ public class PlatformLampBlock extends BaseEntityBlock implements com.experience
                         Component.translatable("block.create_village_transit.platform_lamp")),
                 buffer -> buffer.writeBlockPos(pos));
         if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            com.experiencedbutter.villagetransit.network.ModNetwork.sendLampData(serverPlayer, (ServerLevel) level, pos);
+            com.experiencedbutter.villagetransit.network.ModNetwork.sendLampData(serverPlayer, serverLevel, pos);
         }
         return InteractionResult.SUCCESS;
     }

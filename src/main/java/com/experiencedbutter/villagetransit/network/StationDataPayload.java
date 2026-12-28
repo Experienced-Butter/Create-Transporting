@@ -40,15 +40,15 @@ public record StationDataPayload(BlockPos pos,
                 buffer.writeVarInt(payload.employed());
                 buffer.writeVarInt(payload.workstations());
                 buffer.writeVarInt(payload.beds());
-                buffer.writeVarInt(Math.max(0, payload.secondsToCensus()));
-                buffer.writeVarInt(Math.max(0, payload.secondsToUpdate()));
+                writeNonNegativeVarInt(buffer, payload.secondsToCensus());
+                writeNonNegativeVarInt(buffer, payload.secondsToUpdate());
                 buffer.writeBoolean(payload.refreshInFlight());
-                buffer.writeVarInt(Math.max(0, payload.capacity()));
+                writeNonNegativeVarInt(buffer, payload.capacity());
                 net.minecraft.network.codec.ByteBufCodecs.STRING_UTF8.encode(buffer, payload.reason());
                 buffer.writeVarLong(payload.payoutWindowSum());
-                buffer.writeVarInt(Math.max(0, payload.hourlyCap()));
-                buffer.writeVarInt(Math.max(0, payload.activeVillageOrders()));
-                buffer.writeVarInt(Math.max(0, payload.pendingVillagePackages()));
+                writeNonNegativeVarInt(buffer, payload.hourlyCap());
+                writeNonNegativeVarInt(buffer, payload.activeVillageOrders());
+                writeNonNegativeVarInt(buffer, payload.pendingVillagePackages());
                 ItemStack.OPTIONAL_LIST_STREAM_CODEC.encode(buffer, payload.passengers());
             },
             buffer -> new StationDataPayload(
@@ -68,6 +68,10 @@ public record StationDataPayload(BlockPos pos,
                     buffer.readVarInt(),
                     buffer.readVarInt(),
                     ItemStack.OPTIONAL_LIST_STREAM_CODEC.decode(buffer)));
+
+    private static void writeNonNegativeVarInt(RegistryFriendlyByteBuf buffer, int value) {
+        buffer.writeVarInt(Math.max(0, value));
+    }
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

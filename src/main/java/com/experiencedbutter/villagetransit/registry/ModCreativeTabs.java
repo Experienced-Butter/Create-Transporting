@@ -28,9 +28,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FOOD_SHELF.get());
                         ModItems.FOOD_DISPENSER_ITEMS.values().forEach(item -> output.accept(item.get()));
                         output.accept(ModItems.TRADE_STATION.get());
-                        ModItems.passengerSeats().forEach((color, item) -> output.accept(item.get()));
-                        ModItems.licensePlates().forEach((color, item) -> output.accept(item.get()));
-                        ModItems.receivingBoxes().forEach((color, item) -> output.accept(item.get()));
+                        ModItems.passengerSeats().values().forEach(item -> output.accept(item.get()));
+                        ModItems.licensePlates().values().forEach(item -> output.accept(item.get()));
+                        ModItems.receivingBoxes().values().forEach(item -> output.accept(item.get()));
                         output.accept(ModItems.MARKET_STATION.get());
                         output.accept(ModItems.FREIGHT_PACKAGE.get());
                         com.experiencedbutter.villagetransit.economy.Coins.ALL

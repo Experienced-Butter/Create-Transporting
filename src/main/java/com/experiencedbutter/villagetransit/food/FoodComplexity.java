@@ -38,6 +38,7 @@ public final class FoodComplexity {
     }
 
     private static final Map<RecipeManager, Index> CACHE = new WeakHashMap<>();
+    private static final String[] SERVING_METHODS = {"getMaxServings", "getMaxCount"};
 
     private static final class Index {
         final Settings settings;
@@ -45,6 +46,7 @@ public final class FoodComplexity {
         /** Recipes producing non-food block items (storage blocks, wood, feast blocks); not used as ingredient recipes. */
         final Map<Item, List<RecipeHolder<?>>> blockByResult = new HashMap<>();
         final Map<Item, Double> complexity = new HashMap<>();
+        final Map<String, Double> stepWeights = new HashMap<>();
 
         Index(Settings settings) {
             this.settings = settings;
@@ -160,7 +162,7 @@ public final class FoodComplexity {
         Settings settings = index.settings;
         Recipe<?> recipe = holder.value();
         String typeId = String.valueOf(BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType()));
-        double score = stepWeight(typeId, settings);
+        double score = index.stepWeights.computeIfAbsent(typeId, key -> stepWeight(key, settings));
         NonNullList<Ingredient> ingredients;
         try {
             ingredients = recipe.getIngredients();
@@ -220,7 +222,7 @@ public final class FoodComplexity {
     private static int servingsOf(Item item) {
         if (item instanceof BlockItem blockItem) {
             Object block = blockItem.getBlock();
-            for (String methodName : new String[]{"getMaxServings", "getMaxCount"}) {
+            for (String methodName : SERVING_METHODS) {
                 try {
                     Object result = block.getClass().getMethod(methodName).invoke(block);
                     if (result instanceof Integer servings && servings > 0) {

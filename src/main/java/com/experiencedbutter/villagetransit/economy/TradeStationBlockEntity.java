@@ -67,20 +67,23 @@ public class TradeStationBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(ServerLevel level, BlockPos pos, BlockState state, TradeStationBlockEntity station) {
-        VillageTransitData data = VillageTransitData.get(level.getServer());
-        if (!level.hasNeighborSignal(pos)) {
-            // Redstone gates every conversion, so an unpowered station is inert.
-            return;
+        if (level.hasNeighborSignal(pos)) {
+            station.tickPowered(level);
         }
-        if (station.withdrawMode) {
-            if (++station.tickCounter < VTConfig.get().refillIntervalTicks) {
-                return;
+    }
+
+    /** Called only with a live signal. Returns whether a conversion was attempted. */
+    boolean tickPowered(ServerLevel level) {
+        if (withdrawMode) {
+            if (++tickCounter < VTConfig.get().refillIntervalTicks) {
+                return false;
             }
-            station.tickCounter = 0;
-            station.refill(data);
+            tickCounter = 0;
+            refill(VillageTransitData.get(level.getServer()));
         } else {
-            station.deposit(data);
+            deposit(VillageTransitData.get(level.getServer()));
         }
+        return true;
     }
 
     /** Coins in the slots are consumed and credited to the owner. */
@@ -103,6 +106,10 @@ public class TradeStationBlockEntity extends BlockEntity {
         }
     }
 
+    static int clampOutputCoin(int index) {
+        return Math.max(0, Math.min(Coins.ALL.size() - 1, index));
+    }
+
     /**
      * Mints coins from the balance in withdraw mode. Only the coin type selected in {@code outputCoin} is
      * minted; up to {@code economy.maxMintPerRefill} coins are produced per refill tick.
@@ -112,30 +119,38 @@ public class TradeStationBlockEntity extends BlockEntity {
             return;
         }
         VTConfig.Snapshot cfg = VTConfig.get();
-        if (data.balance(owner) <= 0) {
+        long balance = data.balance(owner);
+        if (balance <= 0) {
             return;
         }
-        int index = Math.max(0, Math.min(Coins.ALL.size() - 1, outputCoin));
-        CoinItem coin = Coins.ALL.get(index).get();
+        CoinItem coin = Coins.ALL.get(clampOutputCoin(outputCoin)).get();
+        long faceValue = coin.faceValue();
+        int stackLimit = coin.getDefaultMaxStackSize();
         int perRefill = Math.max(1, cfg.maxMintPerRefill);
         int minted = 0;
-        // Top up existing stacks of the selected coin first, then use empty coin slots.
+        // Keep slot order: an empty slot can precede a partial stack of the selected coin.
         for (int slot = 0; slot < inventory.getSlots() && minted < perRefill; slot++) {
+            if (balance < faceValue) {
+                break;
+            }
             ItemStack current = inventory.getStackInSlot(slot);
             if (!current.isEmpty() && current.getItem() != coin) {
                 continue;
             }
-            int room = Math.min(coin.getDefaultMaxStackSize() - current.getCount(), perRefill - minted);
-            int maxCoins = (int) Math.min(room, data.balance(owner) / coin.faceValue());
-            for (int c = 0; c < maxCoins; c++) {
-                if (data.balance(owner) < coin.faceValue()) {
-                    break;
-                }
-                data.addBalance(owner, -coin.faceValue());
-                if (inventory.getStackInSlot(slot).isEmpty()) {
+            int room = Math.min(stackLimit - current.getCount(), perRefill - minted);
+            int maxCoins = (int) Math.min(room, balance / faceValue);
+            for (int c = 0; c < maxCoins && balance >= faceValue; c++) {
+                // Debit individually: addBalance also applies the configured wallet cap.
+                balance = data.addBalance(owner, -faceValue);
+                if (current.isEmpty()) {
                     inventory.setStackInSlot(slot, new ItemStack(coin, 1));
+                    if (minted + 1 < perRefill) {
+                        // The slot write notifies neighbors; refresh before further minting.
+                        current = inventory.getStackInSlot(slot);
+                        balance = data.balance(owner);
+                    }
                 } else {
-                    inventory.getStackInSlot(slot).grow(1);
+                    current.grow(1);
                 }
                 minted++;
             }
@@ -145,6 +160,7 @@ public class TradeStationBlockEntity extends BlockEntity {
             data.setDirty();
         }
     }
+
     /** Mints a single coin of the given denomination into its slot, if the balance allows it. */
     public boolean mintOne(VillageTransitData data, int index) {
         if (data == null || owner == null || index < 0 || index >= Coins.ALL.size()) {
@@ -195,7 +211,7 @@ public class TradeStationBlockEntity extends BlockEntity {
         inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
         owner = tag.contains("Owner") ? NbtUtils.loadUUID(tag.get("Owner")) : null;
         withdrawMode = tag.getBoolean("WithdrawMode");
-        outputCoin = Math.max(0, Math.min(Coins.ALL.size() - 1, tag.getInt("OutputCoin")));
+        outputCoin = clampOutputCoin(tag.getInt("OutputCoin"));
         organizationId = tag.getString("OrganizationId");
     }
 }

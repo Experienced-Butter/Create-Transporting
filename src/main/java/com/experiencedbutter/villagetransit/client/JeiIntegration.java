@@ -13,12 +13,9 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 import java.util.Optional;
 
-/** JEI integration: drag an item from JEI onto the trade station order item slot. */
+/** Drag JEI items into market station orders or item configuration. */
 @JeiPlugin
 public class JeiIntegration implements IModPlugin {
-
-    private static final java.util.concurrent.atomic.AtomicBoolean PROPS_LOGGED =
-            new java.util.concurrent.atomic.AtomicBoolean();
 
     private static final ResourceLocation UID =
             ResourceLocation.fromNamespaceAndPath("create_village_transit", "jei_plugin");

@@ -4,7 +4,6 @@ import com.experiencedbutter.villagetransit.config.VTConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.PoiTypeTags;
-import net.minecraft.tags.StructureTags;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
@@ -53,17 +52,15 @@ public final class VillageCensus {
         }
 
         net.minecraft.world.level.levelgen.structure.StructureStart start = findVillageStart(level, center, cfg);
-        boolean inStructure = start != null && start.isValid();
+        boolean inStructure = start != null;
         String villageId = "";
         if (inStructure) {
             net.minecraft.world.level.ChunkPos chunkPos = start.getChunkPos();
             villageId = chunkPos.x + "," + chunkPos.z;
         }
 
-        if (cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_ONLY && !inStructure) {
-            return Result.invalid("not_in_village_structure");
-        }
-        if (cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_AND_POI && !inStructure) {
+        if (!inStructure && (cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_ONLY
+                || cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_AND_POI)) {
             return Result.invalid("not_in_village_structure");
         }
 
@@ -72,7 +69,8 @@ public final class VillageCensus {
         try (Stream<PoiRecord> pois = level.getPoiManager().getInSquare(
                 holder -> holder.is(PoiTypes.HOME) || holder.is(PoiTypeTags.ACQUIRABLE_JOB_SITE),
                 center, radius, PoiManager.Occupancy.ANY)) {
-            for (PoiRecord record : (Iterable<PoiRecord>) pois::iterator) {
+            for (var iterator = pois.iterator(); iterator.hasNext(); ) {
+                PoiRecord record = iterator.next();
                 if (record.getPoiType().is(PoiTypes.HOME)) {
                     beds++;
                 } else {
@@ -89,8 +87,7 @@ public final class VillageCensus {
         AABB box = new AABB(center).inflate(radius);
         int villagers = 0;
         int employed = 0;
-        for (Villager villager : level.getEntitiesOfClass(Villager.class, box, v -> v.isAlive() && !v.isBaby()
-                && !v.getPersistentData().getBoolean(com.experiencedbutter.villagetransit.train.SeatNpcs.TAG))) {
+        for (Villager villager : level.getEntitiesOfClass(Villager.class, box, VillageCensus::isCountedVillager)) {
             villagers++;
             VillagerProfession profession = villager.getVillagerData().getProfession();
             if (profession != VillagerProfession.NONE && profession != VillagerProfession.NITWIT) {
@@ -99,6 +96,12 @@ public final class VillageCensus {
         }
 
         return new Result(true, villagers, employed, workstations, beds, !fullyLoaded, "", villageId);
+    }
+
+    private static boolean isCountedVillager(Villager villager) {
+        return villager.isAlive() && !villager.isBaby()
+                && !villager.getPersistentData().getBoolean(
+                com.experiencedbutter.villagetransit.train.SeatNpcs.TAG);
     }
 
     /** Cheap chunk-state check; never forces a chunk to load. */
@@ -123,8 +126,12 @@ public final class VillageCensus {
     private static net.minecraft.world.level.levelgen.structure.StructureStart findVillageStart(
             ServerLevel level, BlockPos center, VTConfig.Snapshot cfg) {
         var candidates = level.structureManager().getAllStructuresAt(center);
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
         for (var structure : candidates.keySet()) {
-            if (!matchesVillage(level, structure, cfg)) {
+            if (!matchesVillage(structure, cfg, registry)) {
                 continue;
             }
             var start = level.structureManager().getStructureAt(center, structure);
@@ -135,9 +142,9 @@ public final class VillageCensus {
         return null;
     }
 
-    private static boolean matchesVillage(ServerLevel level, net.minecraft.world.level.levelgen.structure.Structure structure,
-                                          VTConfig.Snapshot cfg) {
-        var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+    private static boolean matchesVillage(net.minecraft.world.level.levelgen.structure.Structure structure,
+                                          VTConfig.Snapshot cfg,
+                                          net.minecraft.core.Registry<net.minecraft.world.level.levelgen.structure.Structure> registry) {
         var key = registry.getResourceKey(structure).orElse(null);
         if (key == null) {
             return false;

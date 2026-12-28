@@ -59,6 +59,13 @@ public final class TrainTracker {
     /** Last observed carriage position per train while moving, used to accumulate route distance per seat. */
     private static final Map<UUID, Vec3> LAST_TICK_POS = new HashMap<>();
     private static final long BOARDING_ATTEMPT_INTERVAL = 100L;
+    private static final Comparator<TrainManifest.SeatKey> LAYOUT_ORDER =
+            Comparator.comparingInt(TrainManifest.SeatKey::carriage)
+                    .thenComparingInt(ref -> ref.local().getY())
+                    .thenComparingInt(ref -> ref.local().getX())
+                    .thenComparingInt(ref -> ref.local().getZ());
+    private static final Comparator<Map.Entry<BlockPos, ?>> SHELF_HEIGHT_ORDER =
+            Comparator.comparingInt(entry -> entry.getKey().getY());
 
     private TrainTracker() {
     }
@@ -79,12 +86,12 @@ public final class TrainTracker {
     public static void tick(MinecraftServer server, VillageTransitData data) {
         VTConfig.Snapshot cfg = VTConfig.get();
         long now = server.overworld().getGameTime();
-        Set<UUID> seen = new HashSet<>();
         boolean firstTick = !primed;
         primed = true;
 
         List<Train> liveTrains = new ArrayList<>(Create.RAILWAYS.trains.values());
         TrainRecomposition.reconcile(data, liveTrains, firstTick);
+        Set<UUID> seen = HashSet.newHashSet(liveTrains.size());
         for (Train train : liveTrains) {
             seen.add(train.id);
             GlobalStation station = safeCurrentStation(train);
@@ -399,9 +406,11 @@ public final class TrainTracker {
             data.setDirty();
         }
         Set<TrainManifest.SeatKey> playerSeats = findPlayerSeats(train);
-        for (TrainManifest.SeatKey seat : seats) {
-            if (!manifest.seats().containsKey(seat) && !playerSeats.contains(seat)) {
-                freeSeatsBefore++;
+        if (cfg.logTransfers) {
+            for (TrainManifest.SeatKey seat : seats) {
+                if (!manifest.seats().containsKey(seat) && !playerSeats.contains(seat)) {
+                    freeSeatsBefore++;
+                }
             }
         }
 
@@ -564,10 +573,7 @@ public final class TrainTracker {
                 }
             }
         }
-        seats.sort(Comparator.<TrainManifest.SeatKey>comparingInt(TrainManifest.SeatKey::carriage)
-                .thenComparingInt(ref -> ref.local().getY())
-                .thenComparingInt(ref -> ref.local().getX())
-                .thenComparingInt(ref -> ref.local().getZ()));
+        seats.sort(LAYOUT_ORDER);
         return seats;
     }
 
@@ -591,10 +597,7 @@ public final class TrainTracker {
                 }
             }
         }
-        shelves.sort(Comparator.<TrainManifest.SeatKey>comparingInt(TrainManifest.SeatKey::carriage)
-                .thenComparingInt(ref -> ref.local().getY())
-                .thenComparingInt(ref -> ref.local().getX())
-                .thenComparingInt(ref -> ref.local().getZ()));
+        shelves.sort(LAYOUT_ORDER);
         return shelves;
     }
     /** Combined item handler of all mounted item storages (item vaults) of the train, or null if none are loaded. */
@@ -632,14 +635,19 @@ public final class TrainTracker {
             if (storage == null) {
                 continue;
             }
-            storage.getAllItemStorages().entrySet().stream()
-                    .sorted(java.util.Comparator.comparingInt(entry -> entry.getKey().getY()))
-                    .forEach(entry -> {
-                        if (entry.getValue()
-                                instanceof com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage shelf) {
-                            shelves.add(shelf);
-                        }
-                    });
+            // Only shelves need ordering. Collect just the shelf entries in one pass, then
+            // perform the same stable Y-order sort without copying or comparing vaults.
+            var shelfEntries = new java.util.ArrayList<java.util.Map.Entry<
+                    net.minecraft.core.BlockPos, ?>>();
+            for (var entry : storage.getAllItemStorages().entrySet()) {
+                if (entry.getValue() instanceof com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage) {
+                    shelfEntries.add(entry);
+                }
+            }
+            shelfEntries.sort(SHELF_HEIGHT_ORDER);
+            for (var entry : shelfEntries) {
+                shelves.add((com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage) entry.getValue());
+            }
         }
         return shelves;
     }

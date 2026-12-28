@@ -35,41 +35,43 @@ public record LampDataPayload(BlockPos pos,
             (buffer, payload) -> {
                 BlockPos.STREAM_CODEC.encode(buffer, payload.pos());
                 buffer.writeBoolean(payload.hasVillage());
-                if (payload.hasVillage()) {
-                    BlockPos.STREAM_CODEC.encode(buffer, payload.villagePos());
-                }
+                writeOptionalBlockPos(buffer, payload.hasVillage(), payload.villagePos());
                 buffer.writeBoolean(payload.hasStation());
-                if (payload.hasStation()) {
-                    BlockPos.STREAM_CODEC.encode(buffer, payload.stationPos());
-                }
+                writeOptionalBlockPos(buffer, payload.hasStation(), payload.stationPos());
                 buffer.writeBoolean(payload.lit());
                 buffer.writeVarInt(payload.status());
                 buffer.writeBoolean(payload.hasConnector());
-                if (payload.hasConnector()) {
-                    BlockPos.STREAM_CODEC.encode(buffer, payload.connectorPos());
-                }
+                writeOptionalBlockPos(buffer, payload.hasConnector(), payload.connectorPos());
                 buffer.writeBoolean(payload.docked());
                 buffer.writeBoolean(payload.hasTradeStation());
-                if (payload.hasTradeStation()) {
-                    BlockPos.STREAM_CODEC.encode(buffer, payload.tradeStationPos());
-                }
+                writeOptionalBlockPos(buffer, payload.hasTradeStation(), payload.tradeStationPos());
             },
             buffer -> {
                 BlockPos pos = BlockPos.STREAM_CODEC.decode(buffer);
                 boolean hasVillage = buffer.readBoolean();
-                BlockPos village = hasVillage ? BlockPos.STREAM_CODEC.decode(buffer) : null;
+                BlockPos village = readOptionalBlockPos(buffer, hasVillage);
                 boolean hasStation = buffer.readBoolean();
-                BlockPos station = hasStation ? BlockPos.STREAM_CODEC.decode(buffer) : null;
+                BlockPos station = readOptionalBlockPos(buffer, hasStation);
                 boolean lit = buffer.readBoolean();
                 int status = buffer.readVarInt();
                 boolean hasConnector = buffer.readBoolean();
-                BlockPos connector = hasConnector ? BlockPos.STREAM_CODEC.decode(buffer) : null;
+                BlockPos connector = readOptionalBlockPos(buffer, hasConnector);
                 boolean docked = buffer.readBoolean();
                 boolean hasTradeStation = buffer.readBoolean();
-                BlockPos tradeStation = hasTradeStation ? BlockPos.STREAM_CODEC.decode(buffer) : null;
+                BlockPos tradeStation = readOptionalBlockPos(buffer, hasTradeStation);
                 return new LampDataPayload(pos, hasVillage, village, hasStation, station, lit, status,
                         hasConnector, connector, docked, hasTradeStation, tradeStation);
             });
+
+    private static void writeOptionalBlockPos(RegistryFriendlyByteBuf buffer, boolean present, BlockPos pos) {
+        if (present) {
+            BlockPos.STREAM_CODEC.encode(buffer, pos);
+        }
+    }
+
+    private static BlockPos readOptionalBlockPos(RegistryFriendlyByteBuf buffer, boolean present) {
+        return present ? BlockPos.STREAM_CODEC.decode(buffer) : null;
+    }
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

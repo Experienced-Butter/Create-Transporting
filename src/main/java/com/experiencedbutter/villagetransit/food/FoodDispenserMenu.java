@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 public class FoodDispenserMenu extends AbstractContainerMenu {
 
     public static final int SLOTS = FoodDispenserBlockEntity.SLOTS;
+    private static final int TARGET_DATA_SIZE = 4;
 
     private final BlockPos pos;
     private final ContainerData targetData;
@@ -31,7 +32,7 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
                 addSlot(new Slot(container, col + row * 9, 27 + col * 18, 9 + row * 18) {
                     @Override
                     public boolean mayPlace(ItemStack stack) {
-                        return FoodRegistry.isSupportedFood(stack) && !Packaging.isPackaged(stack);
+                        return isAcceptedFood(stack);
                     }
 
                     @Override
@@ -49,7 +50,7 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(inventory, col, 38 + col * 18, 166));
         }
-        final int[] clientValues = new int[4];
+        final int[] clientValues = new int[TARGET_DATA_SIZE];
         this.targetData = new ContainerData() {
             @Override
             public int get(int index) {
@@ -74,7 +75,7 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return 4;
+                return TARGET_DATA_SIZE;
             }
         };
         addDataSlots(targetData);
@@ -82,10 +83,12 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
 
     /** Server-side constructor (used when the block opens the menu). */
     public FoodDispenserMenu(int containerId, Inventory inventory, BlockPos pos) {
-        this(containerId, inventory, pos,
-                inventory.player.level().getBlockEntity(pos) instanceof FoodDispenserBlockEntity be
-                        ? be : new SimpleContainer(SLOTS),
-                inventory.player.level().getBlockEntity(pos) instanceof FoodDispenserBlockEntity be ? be : null);
+        this(containerId, inventory, pos, findServerBlockEntity(inventory, pos));
+    }
+
+    private FoodDispenserMenu(int containerId, Inventory inventory, BlockPos pos,
+                              FoodDispenserBlockEntity serverBe) {
+        this(containerId, inventory, pos, serverBe != null ? serverBe : new SimpleContainer(SLOTS), serverBe);
     }
 
     /** Network factory used on the client. */
@@ -108,8 +111,11 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
 
     /** Read-only address field text: bound target type + coordinates (or "Not bound"). */
     public String targetLabel() {
-        BlockPos target = targetPos();
         int type = targetType();
+        if (type == FoodDispenserBlockEntity.TARGET_NONE) {
+            return Component.translatable("gui.create_village_transit.dispenser_target_none").getString();
+        }
+        BlockPos target = targetPos();
         if (type == FoodDispenserBlockEntity.TARGET_STATION) {
             return Component.translatable("gui.create_village_transit.dispenser_target_station",
                     target.getX(), target.getY(), target.getZ()).getString();
@@ -140,8 +146,7 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else {
-            if (!FoodRegistry.isSupportedFood(stack) || Packaging.isPackaged(stack)
-                    || !moveItemStackTo(stack, 0, SLOTS, false)) {
+            if (!isAcceptedFood(stack) || !moveItemStackTo(stack, 0, SLOTS, false)) {
                 return ItemStack.EMPTY;
             }
         }
@@ -151,5 +156,13 @@ public class FoodDispenserMenu extends AbstractContainerMenu {
             slot.setChanged();
         }
         return original;
+    }
+
+    private static FoodDispenserBlockEntity findServerBlockEntity(Inventory inventory, BlockPos pos) {
+        return inventory.player.level().getBlockEntity(pos) instanceof FoodDispenserBlockEntity be ? be : null;
+    }
+
+    private static boolean isAcceptedFood(ItemStack stack) {
+        return FoodRegistry.isSupportedFood(stack) && !Packaging.isPackaged(stack);
     }
 }

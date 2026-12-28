@@ -56,19 +56,26 @@ public final class AviationSplitWatch {
             }
             return;
         }
-        Map<UUID, Snapshot> live = new HashMap<>();
+        Map<UUID, Snapshot> live = new HashMap<>(liveObjects.size());
         for (Map.Entry<UUID, Object> entry : liveObjects.entrySet()) {
             live.put(entry.getKey(), new Snapshot(SableBridge.name(entry.getValue()).orElse(""),
                     SeatBlockEntity.seatsOf(entry.getKey()).size()));
         }
-        clearExpiredInheritance(liveObjects, level.getGameTime());
+        long nowTick = level.getGameTime();
+        clearExpiredInheritance(liveObjects, nowTick);
 
         if (needsResync) {
             // Structures may have loaded, unloaded or changed while nobody was looking; do not report a split/merge
             // across that gap, just re-baseline.
             needsResync = false;
             known = live;
-            live.keySet().forEach(id -> FIRST_SEEN.putIfAbsent(id, level.getGameTime()));
+            live.keySet().forEach(id -> FIRST_SEEN.putIfAbsent(id, nowTick));
+            return;
+        }
+
+        // A stable fleet still needs fresh names and seat counts, but both ID differences are empty.
+        if (live.keySet().equals(known.keySet())) {
+            known = live;
             return;
         }
 
@@ -78,7 +85,6 @@ public final class AviationSplitWatch {
         vanished.removeAll(live.keySet());
         Map<UUID, Snapshot> previous = known;
         known = live;
-        long nowTick = level.getGameTime();
         for (UUID id : appeared) {
             FIRST_SEEN.putIfAbsent(id, nowTick);
         }
@@ -90,6 +96,10 @@ public final class AviationSplitWatch {
             return;
         }
         CreateVillageTransit.LOGGER.info(appeared.size() == 1 && vanished.size() >= 2 ? "[merge] appeared={} vanished={}" : "[split] appeared={} vanished={}", appeared.size(), vanished.size());
+        Map<UUID, Set<BlockPos>> seatsByStructure = new HashMap<>(appeared.size());
+        for (UUID newId : appeared) {
+            seatsByStructure.put(newId, SeatBlockEntity.seatsOf(newId));
+        }
         for (UUID oldId : vanished) {
             TrainManifest oldManifest = data.peekManifest(oldId);
             int moved = 0;
@@ -97,7 +107,7 @@ public final class AviationSplitWatch {
             if (oldManifest != null && !oldManifest.isEmpty()) {
                 for (UUID newId : appeared) {
                     TrainManifest target = data.manifest(newId);
-                    Set<BlockPos> seats = SeatBlockEntity.seatsOf(newId);
+                    Set<BlockPos> seats = seatsByStructure.get(newId);
                     var it = oldManifest.seats().entrySet().iterator();
                     while (it.hasNext()) {
                         Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();

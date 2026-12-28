@@ -58,8 +58,11 @@ public class TradeStationBlock extends BaseEntityBlock implements com.experience
         }
         return (lvl, pos, st, be) -> {
             if (be instanceof TradeStationBlockEntity station) {
-                TradeStationBlockEntity.serverTick((ServerLevel) lvl, pos, st, station);
                 boolean powered = lvl.hasNeighborSignal(pos);
+                if (powered && station.tickPowered((ServerLevel) lvl)) {
+                    // Inventory updates can notify neighbors. Refresh the indicator after a conversion attempt.
+                    powered = lvl.hasNeighborSignal(pos);
+                }
                 if (st.getValue(LIT) != powered) {
                     lvl.setBlock(pos, st.setValue(LIT, powered), Block.UPDATE_CLIENTS);
                 }

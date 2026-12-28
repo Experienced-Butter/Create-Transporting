@@ -76,7 +76,6 @@ public final class VTCommand {
                                                                             data.setDirty();
                                                                             String message = "dockbind: lamp=" + lampKey.pos().toShortString()
                                                                 + " connector=" + lamp.connectorPos.pos().toShortString();
-                    data.setDirty();
                                                                             context.getSource().sendSuccess(() -> Component.literal(message), false);
                                                                             com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[dock] {}", message);
                                                                             return 1;
@@ -189,7 +188,7 @@ public final class VTCommand {
                     for (var entry : com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.BY_STRUCTURE.entrySet()) {
                         var id = entry.getKey();
                         var manifest = data.peekManifest(id);
-                        text.append(" struct=").append(id.toString().substring(0, 8))
+                        text.append(" struct=").append(id.toString(), 0, 8)
                                 .append(" registry=").append(entry.getValue().size())
                                 .append(" onboard=").append(manifest == null ? 0 : manifest.size());
                         Object sub = com.experiencedbutter.villagetransit.aviation.AviationArrival.find(level, id);
@@ -333,13 +332,13 @@ public final class VTCommand {
                     CommandSourceStack source = context.getSource();
                     BlockPos pos = BlockPos.containing(source.getPosition());
                     VillageTransitData data = VillageTransitData.get(source.getServer());
-                    StationRecord record = data.get(GlobalPos.of(source.getLevel().dimension(), pos));
+                    GlobalPos key = GlobalPos.of(source.getLevel().dimension(), pos);
+                    StationRecord record = data.get(key);
                     if (record == null) {
                         source.sendFailure(Component.literal("No village station at your position"));
                         return 0;
                     }
-                    VillageTransitService.requestRefresh(source.getServer(),
-                            GlobalPos.of(source.getLevel().dimension(), pos), record);
+                    VillageTransitService.requestRefresh(source.getServer(), key, record);
                     source.sendSuccess(() -> Component.literal("Census requested"), false);
                     return 1;
                 })));
@@ -772,6 +771,9 @@ public final class VTCommand {
             record.nextUpdateTick = now;
             record.nextCensusTick = Long.MAX_VALUE;
             record.passengers.clear();
+            if (travellersPerStation == 0) {
+                continue;
+            }
             var origin = GlobalPos.of(level.dimension(), record.pos.offset(64, 0, 0));
             for (int t = 0; t < travellersPerStation; t++) {
                 record.passengers.add(com.experiencedbutter.villagetransit.passenger.Travellers.create(
@@ -789,7 +791,7 @@ public final class VTCommand {
         var level = source.getLevel();
         BlockPos pos = BlockPos.containing(source.getPosition());
         GlobalPos origin = GlobalPos.of(level.dimension(), pos.offset(512, 0, 0));
-        java.util.List<ItemStack> stacks = new java.util.ArrayList<>();
+        java.util.List<ItemStack> stacks = new java.util.ArrayList<>(travellers);
         for (int i = 0; i < travellers; i++) {
             stacks.add(com.experiencedbutter.villagetransit.passenger.Travellers.create(
                     com.experiencedbutter.villagetransit.passenger.PassengerPurpose.TRADE, 5, origin,
@@ -905,7 +907,6 @@ public final class VTCommand {
                 level.addFreshEntity(villager);
             }
         }
-        GlobalPos key = GlobalPos.of(level.dimension(), base);
         StationRecord record = VillageTransitData.get(source.getServer()).getOrCreate(level.dimension(), base);
         record.nextCensusTick = level.getGameTime();
         record.nextUpdateTick = level.getGameTime() + 40L;

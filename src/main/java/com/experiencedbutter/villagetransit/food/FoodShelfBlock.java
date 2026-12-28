@@ -1,5 +1,7 @@
 package com.experiencedbutter.villagetransit.food;
 
+import com.experiencedbutter.villagetransit.config.VTConfig;
+import com.experiencedbutter.villagetransit.util.CateringLog;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -8,7 +10,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -35,6 +36,17 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
+
+    private static void dropHeldFood(Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf) {
+            ItemStack held = shelf.held();
+            if (!held.isEmpty()) {
+                Block.popResource(level, pos, held.copyWithCount(1));
+                shelf.setHeld(ItemStack.EMPTY);
+            }
+        }
+    }
+
     /** Create wrench (sneak + right click) picks the shelf up together with the food resting on it. */
     @Override
     public net.minecraft.world.InteractionResult onSneakWrenched(BlockState state,
@@ -43,10 +55,7 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
         BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
         if (!level.isClientSide) {
-            if (level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf && !shelf.held().isEmpty()) {
-                Block.popResource(level, pos, shelf.held().copyWithCount(1));
-                shelf.setHeld(ItemStack.EMPTY);
-            }
+            dropHeldFood(level, pos);
             if (player == null || !player.getAbilities().instabuild) {
                 Block.popResource(level, pos, new ItemStack(
                         com.experiencedbutter.villagetransit.registry.ModItems.FOOD_SHELF.get()));
@@ -59,10 +68,8 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide && !player.getAbilities().instabuild
-                && level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf && !shelf.held().isEmpty()) {
-            Block.popResource(level, pos, shelf.held().copyWithCount(1));
-            shelf.setHeld(ItemStack.EMPTY);
+        if (!level.isClientSide && !player.getAbilities().instabuild) {
+            dropHeldFood(level, pos);
         }
         return super.playerWillDestroy(level, pos, state, player);
     }
@@ -112,8 +119,7 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
             return InteractResult.PASS;
         }
         boolean emptyHand = stack.isEmpty();
-        boolean supported = !emptyHand && FoodRegistry.isSupportedFood(stack);
-        if (!emptyHand && !supported) {
+        if (!emptyHand && !FoodRegistry.isSupportedFood(stack)) {
             // non-food item on the shelf's top face: refuse instead of letting vanilla place a block above
             return InteractResult.CONSUME;
         }
@@ -133,8 +139,9 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
                     return InteractResult.CONSUME;
                 }
                 FoodEating.eat(player, profile, held);
-                com.experiencedbutter.villagetransit.util.CateringLog.conversion("player eat: "
-                        + itemId(held) + " (shelf)");
+                if (VTConfig.debugLogCateringConversion()) {
+                    CateringLog.conversion("player eat: " + itemId(held) + " (shelf)");
+                }
                 ItemStack container = FoodEating.containerOf(profile);
                 if (!container.isEmpty()) {
                     boolean stored = false;
@@ -155,30 +162,28 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
             if (!held.isEmpty()) {
                 return InteractResult.CONSUME;
             }
-            placeFood(level, pos, shelf, player, stack);
+            placeFood(shelf, player, stack);
             return InteractResult.CONSUME;
         }
         // World shelf (depot behaviour): top-face click takes the existing portion back first, then places from hand.
-        if (emptyHand) {
-            if (!held.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(held.copy());
-                com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf take: " + itemId(held));
-                shelf.setHeld(ItemStack.EMPTY);
-            }
-            return InteractResult.CONSUME;
-        }
         if (!held.isEmpty()) {
             player.getInventory().placeItemBackInInventory(held.copy());
-            com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf take: " + itemId(held));
+            if (VTConfig.debugLogCateringConversion()) {
+                CateringLog.conversion("shelf take: " + itemId(held));
+            }
             shelf.setHeld(ItemStack.EMPTY);
         }
-        placeFood(level, pos, shelf, player, stack);
+        if (!emptyHand) {
+            placeFood(shelf, player, stack);
+        }
         return InteractResult.CONSUME;
     }
 
-    private static void placeFood(Level level, BlockPos pos, FoodShelfBlockEntity shelf, Player player, ItemStack stack) {
+    private static void placeFood(FoodShelfBlockEntity shelf, Player player, ItemStack stack) {
         ItemStack placed = stack.copyWithCount(1);
-        com.experiencedbutter.villagetransit.util.CateringLog.conversion("shelf put: " + itemId(placed));
+        if (VTConfig.debugLogCateringConversion()) {
+            CateringLog.conversion("shelf put: " + itemId(placed));
+        }
         shelf.setHeld(placed);
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);

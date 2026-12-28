@@ -39,6 +39,8 @@ import java.util.Objects;
  */
 public final class DefaultOrderTemplates implements OrderTemplateProvider {
 
+    private static final VillageProfession[] PROFESSIONS = VillageProfession.values();
+
     private final Map<VillageProfession, List<TemplateEntry>> professionSupply;
     private final Map<VillageProfession, List<TemplateEntry>> professionDemand;
     private final Map<BiomeCategory, List<TemplateEntry>> biomeSupply;
@@ -93,7 +95,7 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
     public List<TradeTemplate> supplyTemplates(VillageEconomicProfile profile) {
         Objects.requireNonNull(profile, "profile");
         List<TradeTemplate> out = new ArrayList<>();
-        for (VillageProfession profession : VillageProfession.values()) {
+        for (VillageProfession profession : PROFESSIONS) {
             if (!profession.isEmployed() || profile.count(profession) <= 0) {
                 continue;
             }
@@ -103,10 +105,11 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
                         OrderKind.VILLAGE_SUPPLY, profession, null, false, 1, entries));
             }
         }
-        List<TemplateEntry> regional = biomeSupply.get(profile.biome());
+        BiomeCategory biome = profile.biome();
+        List<TemplateEntry> regional = biomeSupply.get(biome);
         if (regional != null && !regional.isEmpty()) {
-            out.add(new TradeTemplate("biome:" + profile.biome().id() + ":supply",
-                    OrderKind.VILLAGE_SUPPLY, null, profile.biome(), false, 1, regional));
+            out.add(new TradeTemplate("biome:" + biome.id() + ":supply",
+                    OrderKind.VILLAGE_SUPPLY, null, biome, false, 1, regional));
         }
         return Collections.unmodifiableList(out);
     }
@@ -115,7 +118,7 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
     public List<TradeTemplate> demandTemplates(VillageEconomicProfile profile) {
         Objects.requireNonNull(profile, "profile");
         List<TradeTemplate> out = new ArrayList<>();
-        for (VillageProfession profession : VillageProfession.values()) {
+        for (VillageProfession profession : PROFESSIONS) {
             if (!profession.isEmployed() || profile.count(profession) <= 0) {
                 continue;
             }
@@ -125,10 +128,11 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
                         OrderKind.VILLAGE_PURCHASE, profession, null, false, 1, entries));
             }
         }
-        List<TemplateEntry> regional = biomeDemand.get(profile.biome());
+        BiomeCategory biome = profile.biome();
+        List<TemplateEntry> regional = biomeDemand.get(biome);
         if (regional != null && !regional.isEmpty()) {
-            out.add(new TradeTemplate("biome:" + profile.biome().id() + ":demand",
-                    OrderKind.VILLAGE_PURCHASE, null, profile.biome(), false, 1, regional));
+            out.add(new TradeTemplate("biome:" + biome.id() + ":demand",
+                    OrderKind.VILLAGE_PURCHASE, null, biome, false, 1, regional));
         }
         if (!genericDemand.isEmpty()) {
             out.add(new TradeTemplate("generic:daily_demand", OrderKind.VILLAGE_PURCHASE,
@@ -137,12 +141,9 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
         return Collections.unmodifiableList(out);
     }
 
-    private static <K extends Enum<K>> Map<K, List<TemplateEntry>> copyEnumMap(Map<K, List<TemplateEntry>> source) {
-        Map<K, List<TemplateEntry>> copy = new EnumMap<>(source);
-        Map<K, List<TemplateEntry>> frozen = new java.util.LinkedHashMap<>();
-        for (K key : copy.keySet()) {
-            frozen.put(key, List.copyOf(copy.get(key)));
-        }
+    private static <K extends Enum<K>> Map<K, List<TemplateEntry>> copyEnumMap(EnumMap<K, List<TemplateEntry>> source) {
+        EnumMap<K, List<TemplateEntry>> frozen = new EnumMap<>(source);
+        frozen.replaceAll((key, entries) -> List.copyOf(entries));
         return Collections.unmodifiableMap(frozen);
     }
 
@@ -152,12 +153,12 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
 
     /** Mutable builder; each setter replaces the whole entry list for its key. */
     public static final class Builder {
-        private final Map<VillageProfession, List<TemplateEntry>> professionSupply =
+        private final EnumMap<VillageProfession, List<TemplateEntry>> professionSupply =
                 new EnumMap<>(VillageProfession.class);
-        private final Map<VillageProfession, List<TemplateEntry>> professionDemand =
+        private final EnumMap<VillageProfession, List<TemplateEntry>> professionDemand =
                 new EnumMap<>(VillageProfession.class);
-        private final Map<BiomeCategory, List<TemplateEntry>> biomeSupply = new EnumMap<>(BiomeCategory.class);
-        private final Map<BiomeCategory, List<TemplateEntry>> biomeDemand = new EnumMap<>(BiomeCategory.class);
+        private final EnumMap<BiomeCategory, List<TemplateEntry>> biomeSupply = new EnumMap<>(BiomeCategory.class);
+        private final EnumMap<BiomeCategory, List<TemplateEntry>> biomeDemand = new EnumMap<>(BiomeCategory.class);
         private List<TemplateEntry> genericDemand = new ArrayList<>();
 
         private Builder() {
@@ -208,7 +209,7 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
         }
 
         public Builder genericDemand(List<TemplateEntry> entries) {
-            genericDemand = new ArrayList<>(nonNull(entries));
+            genericDemand = nonNull(entries);
             return this;
         }
 

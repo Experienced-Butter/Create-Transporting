@@ -2,10 +2,12 @@ package com.experiencedbutter.villagetransit.client;
 
 import com.experiencedbutter.villagetransit.CreateVillageTransit;
 import com.experiencedbutter.villagetransit.food.DispenserTargets;
+import com.experiencedbutter.villagetransit.food.FoodDispenserBlock;
 import com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity;
 import com.experiencedbutter.villagetransit.food.FoodDispenserItem;
+import com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock;
+import com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem;
 import com.experiencedbutter.villagetransit.network.LampBindPayload;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -14,6 +16,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -61,8 +64,9 @@ public final class ClientEvents {
         if (player == null || minecraft.level == null) {
             return;
         }
-        boolean isDispenser = player.getMainHandItem().getItem() instanceof FoodDispenserItem;
-        boolean isReceivingBox = player.getMainHandItem().getItem() instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem;
+        var heldItem = player.getMainHandItem().getItem();
+        boolean isDispenser = heldItem instanceof FoodDispenserItem;
+        boolean isReceivingBox = heldItem instanceof ReceivingBoxItem;
         if (!isDispenser && !isReceivingBox) {
             return;
         }
@@ -71,7 +75,8 @@ public final class ClientEvents {
         }
         BlockPos clicked = hit.getBlockPos();
         int targetType = DispenserTargets.classify(minecraft.level, clicked);
-        if (!player.isShiftKeyDown() && targetType != FoodDispenserBlockEntity.TARGET_NONE) {
+        boolean sneaking = player.isShiftKeyDown();
+        if (!sneaking && targetType != FoodDispenserBlockEntity.TARGET_NONE) {
             // First right-click on a train station / docking connector: select or update the binding target.
             if (isReceivingBox) {
                 com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.selectTarget(targetType, clicked);
@@ -81,12 +86,12 @@ public final class ClientEvents {
             event.setCanceled(true);
             return;
         }
-        if (!player.isShiftKeyDown()
-                && (minecraft.level.getBlockState(clicked).getBlock() instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlock
-                || minecraft.level.getBlockState(clicked).getBlock() instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlock)) {
-            // Right-clicking an existing food dispenser with the dispenser item opens its GUI (like Create's postbox);
-            // it is not a placement attempt.
-            return;
+        if (!sneaking) {
+            var clickedBlock = minecraft.level.getBlockState(clicked).getBlock();
+            if (clickedBlock instanceof FoodDispenserBlock || clickedBlock instanceof ReceivingBoxBlock) {
+                // Let either existing container open its GUI instead of treating the click as placement.
+                return;
+            }
         }
         // Otherwise this is a placement attempt: without a valid target (or out of range) it is blocked with a hint.
         BlockPos placementPos = isReceivingBox
@@ -104,5 +109,12 @@ public final class ClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         FoodDispenserTargeting.tick();
         com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.tick();
+    }
+
+    /** Drop position-keyed snapshots when leaving a world so another server cannot inherit stale data. */
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientStationCache.clear();
+        ClientLampCache.clear();
     }
 }

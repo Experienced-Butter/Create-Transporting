@@ -128,9 +128,7 @@ public final class FreightFareCalculator {
     /** Pure static form of {@link #freightFee(double, double)}. */
     public static long freightFee(double distance, double routeFactor, Config config) {
         Objects.requireNonNull(config, "config");
-        if (!Double.isFinite(distance) || distance < 0.0d) {
-            throw new IllegalArgumentException("distance must be finite and >= 0: " + distance);
-        }
+        requireValidDistance(distance);
         double factor = normalizeRouteFactor(routeFactor);
         // Delegates to RewardMath so the distance curve stays identical to the passenger reward.
         double distanceMult = RewardMath.distanceMultiplier(
@@ -144,9 +142,7 @@ public final class FreightFareCalculator {
 
     /** The distance bonus multiplier this calculator applies (1.0 up to and including the free distance). */
     public double distanceMultiplier(double distance) {
-        if (!Double.isFinite(distance) || distance < 0.0d) {
-            throw new IllegalArgumentException("distance must be finite and >= 0: " + distance);
-        }
+        requireValidDistance(distance);
         return RewardMath.distanceMultiplier(
                 distance, config.freeDistance(), config.distanceK(), config.distanceBonusCap());
     }
@@ -161,5 +157,11 @@ public final class FreightFareCalculator {
                     "routeFactor must be finite and >= " + ROUTE_FACTOR_MIN + ": " + routeFactor);
         }
         return Math.min(ROUTE_FACTOR_MAX, routeFactor);
+    }
+
+    private static void requireValidDistance(double distance) {
+        if (!Double.isFinite(distance) || distance < 0.0d) {
+            throw new IllegalArgumentException("distance must be finite and >= 0: " + distance);
+        }
     }
 }

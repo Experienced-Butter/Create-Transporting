@@ -44,6 +44,9 @@ public final class FreightState {
     private final LinkedHashMap<String, Market> markets = new LinkedHashMap<>();
     private final LinkedHashMap<String, TradeOrganization> organizations = new LinkedHashMap<>();
     private final LinkedHashMap<String, FreightOrder> orders = new LinkedHashMap<>();
+    // Cache only the insertion-ordered structure. Order objects remain live, and a structural
+    // change drops this reference rather than mutating any previously returned snapshot.
+    private Map<String, FreightOrder> orderSnapshot;
     private final LinkedHashMap<String, FreightPackage> packages = new LinkedHashMap<>();
     private long nextMarketSequence = 1L;
 
@@ -230,10 +233,8 @@ public final class FreightState {
     public int activeOrderCountForVillage(String villageId) {
         if (villageId == null || villageId.isBlank()) return 0;
         int count = 0;
-        for (com.experiencedbutter.villagetransit.freight.FreightOrder order : orders.values()) {
-            if (order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
-                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
-                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
+        for (FreightOrder order : orders.values()) {
+            if (!order.isActive()) {
                 continue;
             }
             if (isVillageToVillage(order)) continue;
@@ -249,10 +250,8 @@ public final class FreightState {
     public int activeV2vOrderCountForVillage(String villageId) {
         if (villageId == null || villageId.isBlank()) return 0;
         int count = 0;
-        for (com.experiencedbutter.villagetransit.freight.FreightOrder order : orders.values()) {
-            if (order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
-                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
-                    || order.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED) {
+        for (FreightOrder order : orders.values()) {
+            if (!order.isActive()) {
                 continue;
             }
             if (!isVillageToVillage(order)) continue;
@@ -293,17 +292,29 @@ public final class FreightState {
         }
         int changed = 0;
         for (Market market : markets.values()) {
-            LinkedHashSet<String> desiredOrgs = orgsByMarket.getOrDefault(market.id(), new LinkedHashSet<>());
-            for (String existing : new java.util.ArrayList<>(market.memberOrganizationIds())) {
-                if (!desiredOrgs.contains(existing) && market.leaveOrganization(existing)) changed++;
+            Set<String> desiredOrgs = orgsByMarket.get(market.id());
+            if (desiredOrgs == null) {
+                desiredOrgs = Set.of();
+            }
+            Set<String> existingOrgs = market.memberOrganizationIds();
+            if (!desiredOrgs.containsAll(existingOrgs)) {
+                for (String existing : new java.util.ArrayList<>(existingOrgs)) {
+                    if (!desiredOrgs.contains(existing) && market.leaveOrganization(existing)) changed++;
+                }
             }
             for (String orgId : desiredOrgs) {
                 TradeOrganization org = organizations.get(orgId);
                 if (org != null && !org.isDissolved() && market.joinOrganization(orgId)) changed++;
             }
-            LinkedHashSet<String> desiredVillages = villagesByMarket.getOrDefault(market.id(), new LinkedHashSet<>());
-            for (String existing : new java.util.ArrayList<>(market.joinedVillageIds())) {
-                if (!desiredVillages.contains(existing) && market.leaveVillage(existing)) changed++;
+            Set<String> desiredVillages = villagesByMarket.get(market.id());
+            if (desiredVillages == null) {
+                desiredVillages = Set.of();
+            }
+            Set<String> existingVillages = market.joinedVillageIds();
+            if (!desiredVillages.containsAll(existingVillages)) {
+                for (String existing : new java.util.ArrayList<>(existingVillages)) {
+                    if (!desiredVillages.contains(existing) && market.leaveVillage(existing)) changed++;
+                }
             }
             for (String villageId : desiredVillages) {
                 if (market.joinVillage(villageId)) changed++;
@@ -474,7 +485,9 @@ public final class FreightState {
      */
     public boolean putOrder(FreightOrder order) {
         Objects.requireNonNull(order, "order");
-        return orders.putIfAbsent(order.id(), order) == null;
+        if (orders.putIfAbsent(order.id(), order) != null) return false;
+        orderSnapshot = null;
+        return true;
     }
 
     public Optional<FreightOrder> order(String orderId) {
@@ -489,12 +502,15 @@ public final class FreightState {
         if (orderId == null || orderId.isBlank()) {
             return false;
         }
-        return orders.remove(orderId.trim()) != null;
+        if (orders.remove(orderId.trim()) == null) return false;
+        orderSnapshot = null;
+        return true;
     }
 
     /** Read-only snapshot of all orders keyed by order id, in insertion order. */
     public Map<String, FreightOrder> orders() {
-        return Collections.unmodifiableMap(new LinkedHashMap<>(orders));
+        if (orderSnapshot == null) orderSnapshot = new LinkedHashMap<>(orders);
+        return Collections.unmodifiableMap(orderSnapshot);
     }
 
     /**

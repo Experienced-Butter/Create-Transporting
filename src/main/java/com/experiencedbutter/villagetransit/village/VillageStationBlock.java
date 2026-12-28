@@ -62,14 +62,16 @@ public class VillageStationBlock extends BaseEntityBlock implements com.experien
         VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
 
         // Enforce minimum distance between stations.
-        for (var entry : data.entries()) {
-            if (!entry.getKey().dimension().equals(serverLevel.dimension())) {
-                continue;
-            }
-            double min = cfg.minStationSeparation;
-            if (entry.getKey().pos().distSqr(pos) < min * min) {
-                reject(serverLevel, pos, placer, "message.create_village_transit.station_too_close");
-                return;
+        var dimension = serverLevel.dimension();
+        double minSeparation = cfg.minStationSeparation;
+        double minSeparationSqr = minSeparation * minSeparation;
+        if (minSeparationSqr > 0.0) {
+            for (var entry : data.entries()) {
+                GlobalPos key = entry.getKey();
+                if (key.dimension().equals(dimension) && key.pos().distSqr(pos) < minSeparationSqr) {
+                    reject(serverLevel, pos, placer, "message.create_village_transit.station_too_close");
+                    return;
+                }
             }
         }
 
@@ -89,7 +91,7 @@ public class VillageStationBlock extends BaseEntityBlock implements com.experien
             }
         }
 
-        StationRecord record = data.getOrCreate(serverLevel.dimension(), pos);
+        StationRecord record = data.getOrCreate(dimension, pos);
         long now = serverLevel.getGameTime();
         record.nextCensusTick = now + 40L;
         record.nextUpdateTick = now + 200L;
@@ -113,7 +115,8 @@ public class VillageStationBlock extends BaseEntityBlock implements com.experien
             return InteractionResult.PASS;
         }
         GlobalPos key = GlobalPos.of(serverLevel.dimension(), pos);
-        StationRecord record = VillageTransitData.get(serverLevel.getServer()).get(key);
+        VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
+        StationRecord record = data.get(key);
         if (record == null) {
             return InteractionResult.PASS;
         }
@@ -137,11 +140,8 @@ public class VillageStationBlock extends BaseEntityBlock implements com.experien
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
             GlobalPos key = GlobalPos.of(serverLevel.dimension(), pos);
             VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
-            StationRecord record = data.get(key);
-            if (record != null) {
-                // Travellers never exist as world items; breaking the station discards them.
-                data.remove(key);
-            }
+            // Travellers never exist as world items; breaking the station discards them.
+            data.remove(key);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

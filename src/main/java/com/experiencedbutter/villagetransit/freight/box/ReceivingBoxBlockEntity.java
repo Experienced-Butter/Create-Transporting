@@ -308,7 +308,6 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                 : "target_not_linked_to_lamp: 请先用站台灯第二行绑定这个站点/连接器";
     }
 
-    /** Renames the address suffix; the old address enters the AddressRegistry quarantine. */
     private static com.experiencedbutter.villagetransit.freight.state.Market findMarket(
             FreightWorldData wd, String rawMarket) {
         if (rawMarket == null || rawMarket.isBlank()) {
@@ -319,11 +318,12 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (named != null) {
             return named;
         }
-        var byId = wd.state().markets().get(query);
+        var markets = wd.state().markets();
+        var byId = markets.get(query);
         if (byId != null) {
             return byId;
         }
-        for (var m : wd.state().markets().values()) {
+        for (var m : markets.values()) {
             if (m.id().equalsIgnoreCase(query) || m.name().equalsIgnoreCase(query)) {
                 return m;
             }
@@ -331,6 +331,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         return null;
     }
 
+    /** Renames the address suffix; the old address enters the AddressRegistry quarantine. */
     public String renameAddress(FreightWorldData wd, String newSuffix) {
         if (wd == null) {
             return "invalid_request";
@@ -454,12 +455,16 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         if (wd == null || !hasAddress() || !"ACTIVE".equals(status)) {
             return 0;
         }
-        PackageSettlement callback = wd.settlementCallbackFor(fullAddress);
         int processed = 0;
+        // FreightState.orders() returns a defensive snapshot. Plain Create packages may
+        // inspect it for several inventory slots, so lazily take one snapshot per processing
+        // pass instead of copying the complete order map once per slot.
+        java.util.Map<String, com.experiencedbutter.villagetransit.freight.FreightOrder> orderSnapshot = null;
         for (int i = 0; i < inventory.getSlots(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
-            if (FreightPackageItem.isPackage(stack) && FreightPackageItem.virtual(stack)) {
-                var linked = wd.state().order(FreightPackageItem.orderId(stack)).orElse(null);
+            var freight = FreightPackageItem.packageView(stack);
+            if (freight != null && freight.virtual()) {
+                var linked = wd.state().order(freight.orderId()).orElse(null);
                 if (linked == null
                         || linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
                         || linked.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
@@ -470,7 +475,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                     continue;
                 }
             }
-            if (!FreightPackageItem.isPackage(stack)) {
+            if (freight == null) {
                 // Plain Create logistics packages (e.g. produced by a Stock Ticker request) can also
                 // settle an order whose delivery address matches this box.
                 if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem
@@ -488,7 +493,10 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                         contents.merge(id, part.getCount(), Integer::sum);
                     }
                     if (!contents.isEmpty()) {
-                        var order = wd.state().orders().values().stream()
+                        if (orderSnapshot == null) {
+                            orderSnapshot = wd.state().orders();
+                        }
+                        var order = orderSnapshot.values().stream()
                                 .filter(o -> o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.CANCELLED
                                         && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.COMPLETED
                                         && o.status() != com.experiencedbutter.villagetransit.freight.OrderStatus.EXPIRED
@@ -517,14 +525,14 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
                 }
                 continue;
             }
-            if (!fullAddress.equals(FreightPackageItem.targetAddress(stack))) {
+            if (!fullAddress.equals(freight.targetAddress())) {
                 continue;
             }
-            wd.markPackageArrived(FreightPackageItem.packageId(stack));
+            String packageId = freight.packageId();
+            wd.markPackageArrived(packageId);
             var packageCallback = wd.settlementCallbackFor(fullAddress,
                     FreightPackageItem.firstCarrier(stack).orElse(null));
-            SettlementOutcome outcome = packageCallback.settle(FreightPackageItem.packageId(stack),
-                    FreightPackageItem.orderId(stack), FreightPackageItem.virtual(stack));
+            SettlementOutcome outcome = packageCallback.settle(packageId, freight.orderId(), freight.virtual());
             if (outcome.settled()) {
                 inventory.setStackInSlot(i, ItemStack.EMPTY);
                 processed++;
@@ -684,10 +692,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         for (int i = 0; i < buffer.getSlots(); i++) {
             ItemStack stack = buffer.getStackInSlot(i);
             if (stack.isEmpty()) continue;
-            String target = null;
-            if (FreightPackageItem.isPackage(stack)) target = FreightPackageItem.targetAddress(stack);
-            else if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem)
-                target = com.simibubi.create.content.logistics.box.PackageItem.getAddress(stack);
+            String target = packageTarget(stack);
             if (target == null || !target.equals(fullAddress)) continue;
             int empty = -1;
             for (int b = 0; b < inventory.getSlots(); b++) {
@@ -710,7 +715,6 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         }
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
-            if (!isAnyPackage(stack)) continue;
             String target = packageTarget(stack);
             if (target == null || target.isBlank() || target.equals(fullAddress)) continue;
             String pid = packageKey(stack);
@@ -749,6 +753,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
             }
         }
         // Player removed an outbound package from the box before any train took it.
+        if (portedOutboundIds.isEmpty()) return;
         java.util.Set<String> boxIds = new java.util.HashSet<>();
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             ItemStack st = inventory.getStackInSlot(slot);
@@ -768,13 +773,9 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         }
     }
 
-    private static boolean isAnyPackage(ItemStack stack) {
-        return FreightPackageItem.isPackage(stack)
-                || stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem;
-    }
-
     private static String packageTarget(ItemStack stack) {
-        if (FreightPackageItem.isPackage(stack)) return FreightPackageItem.targetAddress(stack);
+        var freight = FreightPackageItem.packageView(stack);
+        if (freight != null) return freight.targetAddress();
         if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem) {
             return com.simibubi.create.content.logistics.box.PackageItem.getAddress(stack);
         }
@@ -782,7 +783,8 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
     }
 
     private static String packageKey(ItemStack stack) {
-        if (FreightPackageItem.isPackage(stack)) return FreightPackageItem.packageId(stack);
+        var freight = FreightPackageItem.packageView(stack);
+        if (freight != null) return freight.packageId();
         if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem) {
             var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
             if (data != null) {
@@ -833,12 +835,7 @@ public class ReceivingBoxBlockEntity extends BlockEntity implements net.minecraf
         for (int i = 0; i < inventory.getSlots(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
             if (stack.isEmpty()) continue;
-            String target = null;
-            if (FreightPackageItem.isPackage(stack)) {
-                target = FreightPackageItem.targetAddress(stack);
-            } else if (stack.getItem() instanceof com.simibubi.create.content.logistics.box.PackageItem) {
-                target = com.simibubi.create.content.logistics.box.PackageItem.getAddress(stack);
-            }
+            String target = packageTarget(stack);
             if (target != null && !target.isBlank() && !target.equals(own)) {
                 return true;
             }

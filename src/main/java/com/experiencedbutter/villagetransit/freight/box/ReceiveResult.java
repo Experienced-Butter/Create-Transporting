@@ -66,8 +66,9 @@ public record ReceiveResult(
 
     public static ReceiveResult accepted(StoredPackage stored, boolean settlementAttempted,
                                          int usedSlots, int capacity) {
-        int remaining = Math.max(0, capacity - Math.max(0, usedSlots));
+        int used = Math.max(0, usedSlots);
+        int remaining = Math.max(0, capacity - used);
         return new ReceiveResult(true, "", stored.packageId(), stored.matched(), settlementAttempted,
-                stored.settled(), stored.settlementFailure(), Math.max(0, usedSlots), remaining);
+                stored.settled(), stored.settlementFailure(), used, remaining);
     }
 }

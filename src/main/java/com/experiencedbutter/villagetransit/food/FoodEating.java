@@ -8,9 +8,16 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+
+import java.lang.reflect.Method;
 
 /** Applies a FoodProfile to a player: nutrition, saturation and effects. Containers are handled by the caller. */
 public final class FoodEating {
+
+    private static final ClassValue<Method> VINERY_EFFECTS = effectHook("applyEffects", false);
+    private static final ClassValue<Method> FARMER_DRINK = effectHook("affectConsumer", true);
+    private static final ClassValue<Method> TAVERN_DRINK = effectHook("addDrinkEffect", false);
 
     private FoodEating() {
     }
@@ -23,10 +30,11 @@ public final class FoodEating {
         // 1.21.1: FoodData.eat(int, float) expects a saturation *modifier*; FoodProperties.saturation is the
         // saturation points already, so add nutrition first and then the saturation directly (same clamp as vanilla).
         player.getFoodData().eat(profile.nutrition(), 0.0F);
-        if (profile.saturation() > 0.0F) {
-            player.getFoodData().setSaturation(Math.min(
-                    player.getFoodData().getSaturationLevel() + profile.saturation(),
-                    (float) player.getFoodData().getFoodLevel()));
+        float saturation = profile.saturation();
+        if (saturation > 0.0F) {
+            var foodData = player.getFoodData();
+            foodData.setSaturation(Math.min(foodData.getSaturationLevel() + saturation,
+                    (float) foodData.getFoodLevel()));
         }
         String adapter = profile.effectAdapter();
         if ("honey".equals(adapter)) {
@@ -37,16 +45,20 @@ public final class FoodEating {
             player.removeAllEffects();
             return;
         }
-        if ("vinery_apply_effects".equals(adapter) && invokeCodeEffect(player, stack)) {
+        if ("vinery_apply_effects".equals(adapter) && invokeEffect(VINERY_EFFECTS, player, stack)) {
             return;
         }
-        if ("farmersdelight_drink".equals(adapter) && invokeFarmerDrink(player, stack)) {
+        if ("farmersdelight_drink".equals(adapter) && invokeEffect(FARMER_DRINK, player, stack)) {
             return;
         }
-        if ("kaleidoscope_tavern_drink".equals(adapter) && invokeTavernDrink(player, stack)) {
+        if ("kaleidoscope_tavern_drink".equals(adapter) && invokeEffect(TAVERN_DRINK, player, stack)) {
             return;
         }
-        for (FoodEffect effect : profile.effects()) {
+        var effects = profile.effects();
+        if (effects.isEmpty()) {
+            return;
+        }
+        for (FoodEffect effect : effects) {
             if (player.getRandom().nextFloat() > effect.chance()) {
                 continue;
             }
@@ -59,71 +71,56 @@ public final class FoodEating {
         }
     }
 
-    /** Calls a mod's own code-driven effect hook (Vinery's protected applyEffects(ItemStack, Level, LivingEntity)). */
-    private static boolean invokeCodeEffect(Player player, ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return false;
-        }
-        try {
-            for (Class<?> type = stack.getItem().getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
-                try {
-                    var method = type.getDeclaredMethod("applyEffects", ItemStack.class,
-                            net.minecraft.world.level.Level.class, net.minecraft.world.entity.LivingEntity.class);
-                    method.setAccessible(true);
-                    method.invoke(stack.getItem(), stack.copy(), player.level(), player);
-                    return true;
-                } catch (NoSuchMethodException next) {
-                    // keep walking up the hierarchy
+    /** Cache only hook resolution by item class, including missing methods, never a drink or its effects. */
+    private static ClassValue<Method> effectHook(String name, boolean publicOnly) {
+        return new ClassValue<>() {
+            @Override
+            protected Method computeValue(Class<?> itemClass) {
+                for (Class<?> type = itemClass; type != null && type != Object.class; type = type.getSuperclass()) {
+                    try {
+                        Method method = publicOnly
+                                ? type.getMethod(name, ItemStack.class, Level.class, LivingEntity.class)
+                                : type.getDeclaredMethod(name, ItemStack.class, Level.class, LivingEntity.class);
+                        method.setAccessible(true);
+                        return method;
+                    } catch (NoSuchMethodException missing) {
+                        // Farmer's Delight's public lookup already includes inherited methods. Vinery
+                        // and Tavern use protected hooks, so try the next declaring class for those.
+                        if (publicOnly) {
+                            return null;
+                        }
+                    }
                 }
+                return null;
             }
-        } catch (Throwable ignored) {
-        }
-        return false;
+        };
     }
 
-    /** Calls Farmer's Delight's public affectConsumer hook (milk bottle, melon juice, hot cocoa). */
-    private static boolean invokeFarmerDrink(Player player, ItemStack stack) {
+    /** A missing or failing hook falls back to the profile's data-driven effects for this meal. */
+    private static boolean invokeEffect(ClassValue<Method> hook, Player player, ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
         try {
-            var method = stack.getItem().getClass().getMethod("affectConsumer", ItemStack.class,
-                    net.minecraft.world.level.Level.class, LivingEntity.class);
-            method.setAccessible(true);
-            method.invoke(stack.getItem(), stack.copy(), player.level(), player);
+            var item = stack.getItem();
+            Method method = hook.get(item.getClass());
+            if (method == null) {
+                return false;
+            }
+            method.invoke(item, stack.copy(), player.level(), player);
             return true;
         } catch (Throwable ignored) {
             return false;
         }
     }
 
-    /** Calls Kaleidoscope Tavern's protected addDrinkEffect hook so brew-level effects are applied normally. */
-    private static boolean invokeTavernDrink(Player player, ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return false;
-        }
-        try {
-            for (Class<?> type = stack.getItem().getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
-                try {
-                    var method = type.getDeclaredMethod("addDrinkEffect", ItemStack.class,
-                            net.minecraft.world.level.Level.class, LivingEntity.class);
-                    method.setAccessible(true);
-                    method.invoke(stack.getItem(), stack.copy(), player.level(), player);
-                    return true;
-                } catch (NoSuchMethodException next) {
-                    // keep walking up the hierarchy
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
-    }
     /** Builds the container stack to hand back after eating, or EMPTY when there is none. */
     public static ItemStack containerOf(FoodProfile profile) {
-        if (profile.containerItemId() == null || profile.containerItemId().isBlank()) {
+        String containerId = profile.containerItemId();
+        if (containerId == null || containerId.isBlank()) {
             return ItemStack.EMPTY;
         }
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(profile.containerItemId()));
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(containerId));
         return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
     }
 }

@@ -20,6 +20,9 @@ import java.util.UUID;
  */
 public class LicensePlateBlockEntity extends BlockEntity {
 
+    private static final String TAG_OWNER = "Owner";
+    private static final String TAG_OWNER_NAME = "OwnerName";
+
     private UUID owner;
     private String ownerName = "";
 
@@ -33,7 +36,8 @@ public class LicensePlateBlockEntity extends BlockEntity {
         this.ownerName = ownerName == null ? "" : ownerName;
         setChanged();
         if (level instanceof ServerLevel serverLevel) {
-            serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            BlockState state = getBlockState();
+            serverLevel.sendBlockUpdated(worldPosition, state, state, 3);
         }
     }
 
@@ -53,18 +57,18 @@ public class LicensePlateBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (owner != null) {
-            tag.putUUID("Owner", owner);
+            tag.putUUID(TAG_OWNER, owner);
         }
         if (ownerName != null && !ownerName.isEmpty()) {
-            tag.putString("OwnerName", ownerName);
+            tag.putString(TAG_OWNER_NAME, ownerName);
         }
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
-        ownerName = tag.getString("OwnerName");
+        owner = tag.hasUUID(TAG_OWNER) ? tag.getUUID(TAG_OWNER) : null;
+        ownerName = tag.getString(TAG_OWNER_NAME);
     }
 
     @Override

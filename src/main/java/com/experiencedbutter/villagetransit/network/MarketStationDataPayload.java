@@ -57,14 +57,31 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
                     return size() > COMPRESSED_CACHE_LIMIT;
                 }
             };
+    private static final Map<String, String> DECOMPRESSED_ORDERS_CACHE =
+            new LinkedHashMap<>(COMPRESSED_CACHE_LIMIT, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > COMPRESSED_CACHE_LIMIT;
+                }
+            };
 
     /** Orders text as sent by the server, transparently decompressing the large-list form. */
     public String ordersText() {
         if (ordersList == null || !ordersList.startsWith(GZ_PREFIX)) return ordersList == null ? "" : ordersList;
+        synchronized (DECOMPRESSED_ORDERS_CACHE) {
+            String cached = DECOMPRESSED_ORDERS_CACHE.get(ordersList);
+            if (cached != null) {
+                return cached;
+            }
+        }
         try {
             byte[] compressed = Base64.getDecoder().decode(ordersList.substring(GZ_PREFIX.length()));
             try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
-                return new String(gz.readAllBytes(), StandardCharsets.UTF_8);
+                String decoded = new String(gz.readAllBytes(), StandardCharsets.UTF_8);
+                synchronized (DECOMPRESSED_ORDERS_CACHE) {
+                    DECOMPRESSED_ORDERS_CACHE.put(ordersList, decoded);
+                }
+                return decoded;
             }
         } catch (Exception e) {
             return "";
@@ -84,18 +101,13 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
             return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
                     marketsList, orgsList, encoded, configsList, refreshOnly);
         }
-        String[] lines = plain.split("\\n", -1);
+        int[] lineEnds = lineEnds(plain);
         int lo = 0;
-        int hi = lines.length;
+        int hi = lineEnds.length - 1;
         String best = cachedEncodeOrders("");
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
-            StringBuilder candidate = new StringBuilder();
-            for (int i = 0; i < mid; i++) {
-                if (i > 0) candidate.append('\n');
-                candidate.append(lines[i]);
-            }
-            String enc = cachedEncodeOrders(candidate.toString());
+            String enc = cachedEncodeOrders(plain.substring(0, lineEnds[mid]));
             if (enc != null && enc.length() <= MAX_ORDERS_PAYLOAD) {
                 best = enc;
                 lo = mid + 1;
@@ -140,9 +152,23 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
             try (GZIPOutputStream gz = new GZIPOutputStream(bos)) {
                 gz.write(plain.getBytes(StandardCharsets.UTF_8));
             }
-            return GZ_PREFIX + Base64.getEncoder().encodeToString(bos.toByteArray());
+        return GZ_PREFIX + Base64.getEncoder().encodeToString(bos.toByteArray());
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static int[] lineEnds(String text) {
+        int lineCount = 1;
+        for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
+            lineCount++;
+        }
+        int[] ends = new int[lineCount + 1];
+        int line = 1;
+        for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
+            ends[line++] = i;
+        }
+        ends[lineCount] = text.length();
+        return ends;
     }
 }

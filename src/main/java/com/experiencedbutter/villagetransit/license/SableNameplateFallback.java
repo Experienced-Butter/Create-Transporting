@@ -30,11 +30,13 @@ public final class SableNameplateFallback implements LegacyNameplateFallback {
             return Optional.empty();
         }
         try {
-            Object structure = SableBridge.containing(serverLevel, pos)
-                    .or(() -> SableBridge.structureAt(serverLevel, pos))
-                    .orElse(null);
+            // Only ask the bridge for a second lookup when containment missed.
+            Object structure = SableBridge.containing(serverLevel, pos).orElse(null);
             if (structure == null) {
-                return Optional.empty();
+                structure = SableBridge.structureAt(serverLevel, pos).orElse(null);
+                if (structure == null) {
+                    return Optional.empty();
+                }
             }
             Optional<String> name = SableBridge.name(structure);
             if (name.isEmpty()) {
@@ -48,14 +50,19 @@ public final class SableNameplateFallback implements LegacyNameplateFallback {
             ServerPlayer online = server.getPlayerList().getPlayerByName(plateName);
             if (online != null) {
                 String resolvedName = online.getGameProfile().getName();
-                WalletNames.remember(resolvedName, online.getUUID());
-                return Optional.of(LicensePlateOwner.ofLegacy(online.getUUID(), resolvedName));
+                UUID id = online.getUUID();
+                WalletNames.remember(resolvedName, id);
+                return Optional.of(LicensePlateOwner.ofLegacy(id, resolvedName));
             }
-            Optional<UUID> stored = WalletNames.lookup(plateName);
-            if (stored.isEmpty() && server.getProfileCache() != null) {
-                stored = server.getProfileCache().get(plateName).map(profile -> profile.getId());
+            UUID stored = WalletNames.lookup(plateName).orElse(null);
+            if (stored == null) {
+                var cache = server.getProfileCache();
+                if (cache != null) {
+                    var profile = cache.get(plateName).orElse(null);
+                    stored = profile == null ? null : profile.getId();
+                }
             }
-            return stored.map(id -> LicensePlateOwner.ofLegacy(id, plateName));
+            return stored == null ? Optional.empty() : Optional.of(LicensePlateOwner.ofLegacy(stored, plateName));
         } catch (Throwable ignored) {
             // Optional soft dependency: any failure simply means "no legacy owner available".
             return Optional.empty();

@@ -43,17 +43,23 @@ public final class LicensePlateOwnership {
 
     // ------------------------------------------------------------------ plate lookups
 
+    /** Predicate-only queries need neither an owner record nor a snapshot of the position. */
+    private static LicensePlateBlockEntity ownedPlateAt(Level level, BlockPos pos) {
+        return level == null || pos == null ? null : ownedPlate(level.getBlockEntity(pos));
+    }
+
+    private static LicensePlateBlockEntity ownedPlate(BlockEntity be) {
+        return be instanceof LicensePlateBlockEntity plate && plate.hasOwner() ? plate : null;
+    }
+
     /**
      * Reads the owner stored in the license plate block entity at exactly {@code pos}.
      * Returns empty when the block is not a license plate, the plate has no owner, or the chunk is
      * not loaded.
      */
     public static Optional<LicensePlateOwner> findOwner(Level level, BlockPos pos) {
-        if (level == null || pos == null) {
-            return Optional.empty();
-        }
-        BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof LicensePlateBlockEntity plate && plate.hasOwner()) {
+        LicensePlateBlockEntity plate = ownedPlateAt(level, pos);
+        if (plate != null) {
             return Optional.of(LicensePlateOwner.ofPlate(plate.owner(), plate.ownerName(), pos));
         }
         return Optional.empty();
@@ -61,7 +67,7 @@ public final class LicensePlateOwnership {
 
     /** True when the block at {@code pos} is a license plate carrying a valid owner UUID. */
     public static boolean hasValidPlate(Level level, BlockPos pos) {
-        return findOwner(level, pos).isPresent();
+        return ownedPlateAt(level, pos) != null;
     }
 
     /**
@@ -93,20 +99,30 @@ public final class LicensePlateOwnership {
         }
         BlockPos min = center.offset(-radius, -radius, -radius);
         BlockPos max = center.offset(radius, radius, radius);
-        LicensePlateOwner best = null;
+        // betweenClosed reuses its cursor. Snapshot values, not the cursor or the live block entity,
+        // so only the final winner needs an immutable position and an owner record.
+        UUID bestId = null;
+        String bestName = null;
+        int bestX = 0, bestY = 0, bestZ = 0;
         double bestDist = Double.MAX_VALUE;
         for (BlockPos cursor : BlockPos.betweenClosed(min, max)) {
-            if (!(level.getBlockEntity(cursor) instanceof LicensePlateBlockEntity plate) || !plate.hasOwner()) {
+            LicensePlateBlockEntity plate = ownedPlate(level.getBlockEntity(cursor));
+            if (plate == null) {
                 continue;
             }
             double dist = cursor.distSqr(center);
-            if (best == null || dist < bestDist
-                    || (dist == bestDist && comparePositions(cursor, best.platePos()) < 0)) {
-                best = LicensePlateOwner.ofPlate(plate.owner(), plate.ownerName(), cursor);
+            if (bestId == null || dist < bestDist
+                    || (dist == bestDist && comparePositions(cursor, bestX, bestY, bestZ) < 0)) {
+                bestId = plate.owner();
+                bestName = plate.ownerName();
+                bestX = cursor.getX();
+                bestY = cursor.getY();
+                bestZ = cursor.getZ();
                 bestDist = dist;
             }
         }
-        return Optional.ofNullable(best);
+        return bestId == null ? Optional.empty()
+                : Optional.of(LicensePlateOwner.ofPlate(bestId, bestName, new BlockPos(bestX, bestY, bestZ)));
     }
 
     // ------------------------------------------------------------------ structure-level helpers
@@ -206,15 +222,16 @@ public final class LicensePlateOwnership {
         if (playerId == null) {
             return false;
         }
-        return findOwner(level, pos).map(owner -> playerId.equals(owner.uuid())).orElse(false);
+        LicensePlateBlockEntity plate = ownedPlateAt(level, pos);
+        return plate != null && playerId.equals(plate.owner());
     }
 
-    private static int comparePositions(BlockPos a, BlockPos b) {
-        int cmp = Integer.compare(a.getX(), b.getX());
+    private static int comparePositions(BlockPos a, int x, int y, int z) {
+        int cmp = Integer.compare(a.getX(), x);
         if (cmp != 0) {
             return cmp;
         }
-        cmp = Integer.compare(a.getY(), b.getY());
-        return cmp != 0 ? cmp : Integer.compare(a.getZ(), b.getZ());
+        cmp = Integer.compare(a.getY(), y);
+        return cmp != 0 ? cmp : Integer.compare(a.getZ(), z);
     }
 }

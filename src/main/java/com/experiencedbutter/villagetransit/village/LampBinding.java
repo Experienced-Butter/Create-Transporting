@@ -50,17 +50,13 @@ public final class LampBinding {
 
         // Slot 0 is the shared station slot (Village Station OR Trade Station, same role/two forms).
         // Legacy slot 2 maps onto the same slot.
-        if (slot == 2) {
-            slot = 0;
-        }
-        if (slot == 0) {
+        if (slot == 0 || slot == 2) {
             if (level.getBlockEntity(target)
                     instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity) {
                 if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
                     return Result.fail("message.create_village_transit.target_too_far");
                 }
-                LampRecord tradeLamp = data.getOrCreateLamp(level.dimension(), lampPos);
-                tradeLamp.bindTradeStation(GlobalPos.of(level.dimension(), target));
+                lamp.bindTradeStation(GlobalPos.of(level.dimension(), target));
                 data.setDirty();
                 return Result.ok();
             }
@@ -70,14 +66,14 @@ public final class LampBinding {
             if (!(level.getBlockState(target).getBlock() instanceof VillageStationBlock)) {
                 return Result.fail("message.create_village_transit.target_not_village");
             }
-            StationRecord station = data.get(GlobalPos.of(level.dimension(), target));
-            if (station == null) {
+            GlobalPos village = GlobalPos.of(level.dimension(), target);
+            if (data.get(village) == null) {
                 return Result.fail("message.create_village_transit.target_not_village");
             }
             if (!cfg.allowSharedLinks && isVillageLinkedElsewhere(data, lampPos, target)) {
                 return Result.fail("message.create_village_transit.village_already_linked");
             }
-            lamp.bindVillage(GlobalPos.of(level.dimension(), target));
+            lamp.bindVillage(village);
             data.setDirty();
             return Result.ok();
         }
@@ -86,7 +82,6 @@ public final class LampBinding {
             if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
                 return Result.fail("message.create_village_transit.target_too_far");
             }
-            BlockEntity connectorBe = level.getBlockEntity(target);
             BlockEntity be = level.getBlockEntity(target);
             if (be != null && com.experiencedbutter.villagetransit.aviation.DockBridge.isConnector(be)) {
                 if (!cfg.allowSharedLinks && isConnectorLinkedElsewhere(data, lampPos, target)) {
@@ -112,20 +107,6 @@ public final class LampBinding {
             lamp.trainStationPos = GlobalPos.of(level.dimension(), target);
             lamp.trainStationId = station.id;
             lamp.boardingSuppressedUntilUndock = false;
-            data.setDirty();
-            return Result.ok();
-        }
-
-        if (slot == 2) {
-            if (lampPos.distSqr(target) > (double) cfg.maxStationDistance * cfg.maxStationDistance) {
-                return Result.fail("message.create_village_transit.target_too_far");
-            }
-            if (!(level.getBlockEntity(target)
-                    instanceof com.experiencedbutter.villagetransit.freight.market.MarketStationBlockEntity)) {
-                return Result.fail("message.create_village_transit.target_not_org_station");
-            }
-            LampRecord orgLamp = data.getOrCreateLamp(level.dimension(), lampPos);
-            orgLamp.bindTradeStation(GlobalPos.of(level.dimension(), target));
             data.setDirty();
             return Result.ok();
         }

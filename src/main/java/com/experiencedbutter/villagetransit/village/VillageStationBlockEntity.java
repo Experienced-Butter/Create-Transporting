@@ -22,14 +22,15 @@ public class VillageStationBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel serverLevel) {
-            VillageTransitData.get(serverLevel.getServer()).getOrCreate(serverLevel.dimension(), worldPosition);
+            VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
+            data.getOrCreate(serverLevel.dimension(), worldPosition);
         }
     }
 
     public StationRecord record() {
         if (level instanceof ServerLevel serverLevel) {
-            return VillageTransitData.get(serverLevel.getServer())
-                    .get(StationRecord.key(serverLevel.dimension(), worldPosition));
+            VillageTransitData data = VillageTransitData.get(serverLevel.getServer());
+            return data.get(StationRecord.key(serverLevel.dimension(), worldPosition));
         }
         return null;
     }

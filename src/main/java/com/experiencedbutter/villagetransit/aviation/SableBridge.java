@@ -32,18 +32,20 @@ public final class SableBridge {
     private static Method subLevelLogicalPose;   // SubLevel#logicalPose()
 
     // Pose accessors (resolved lazily from the concrete Pose3d class).
-    private static volatile Method posePosition;
-    private static volatile Method poseOrientation;
-    private static volatile Method poseRotationPoint;
-    private static volatile Method poseScale;
+    private record PoseAccess(Class<?> type, Method position, Method orientation,
+                              Method rotationPoint, Method scale) {
+    }
+    private static volatile PoseAccess poseAccess;
 
     // LevelPlot accessors.
+    private static volatile Class<?> plotType;
     private static volatile Method plotContainsChunk;
     private static volatile Method subLevelGetPlot;
 
     // Container accessors.
     private static Class<?> holderType;
     private static Method holderGetContainer;
+    private static volatile Class<?> containerType;
     private static volatile Method containerGetAll;
 
     private SableBridge() {
@@ -98,11 +100,7 @@ public final class SableBridge {
             if (container == null) {
                 return List.of();
             }
-            Method all = containerGetAll;
-            if (all == null) {
-                all = container.getClass().getMethod("getAllSubLevels");
-                containerGetAll = all;
-            }
+            Method all = resolveContainerGetAll(container);
             Object raw = all.invoke(container);
             if (!(raw instanceof List<?> list) || list.isEmpty()) {
                 return List.of();
@@ -197,12 +195,30 @@ public final class SableBridge {
         }
     }
 
+    private static Method resolveContainerGetAll(Object container) throws NoSuchMethodException {
+        Class<?> type = container.getClass();
+        Method cached = containerGetAll;
+        if (cached != null && containerType == type) {
+            return cached;
+        }
+        synchronized (SableBridge.class) {
+            cached = containerGetAll;
+            if (cached == null || containerType != type) {
+                cached = type.getMethod("getAllSubLevels");
+                containerGetAll = cached;
+                containerType = type;
+            }
+            return cached;
+        }
+    }
+
     private static void resolvePoseMethods(Object pose) throws NoSuchMethodException {
         Class<?> type = pose.getClass();
-        posePosition = type.getMethod("position");
-        poseOrientation = type.getMethod("orientation");
-        poseRotationPoint = type.getMethod("rotationPoint");
-        poseScale = type.getMethod("scale");
+        Method position = type.getMethod("position");
+        Method orientation = type.getMethod("orientation");
+        Method rotationPoint = type.getMethod("rotationPoint");
+        Method scale = type.getMethod("scale");
+        poseAccess = new PoseAccess(type, position, orientation, rotationPoint, scale);
     }
 
     /**
@@ -220,17 +236,21 @@ public final class SableBridge {
             if (pose == null) {
                 return Optional.empty();
             }
-            if (posePosition == null) {
+            Class<?> poseClass = pose.getClass();
+            PoseAccess access = poseAccess;
+            if (access == null || access.type() != poseClass) {
                 synchronized (SableBridge.class) {
-                    if (posePosition == null) {
+                    access = poseAccess;
+                    if (access == null || access.type() != poseClass) {
                         resolvePoseMethods(pose);
+                        access = poseAccess;
                     }
                 }
             }
-            var position = (org.joml.Vector3dc) posePosition.invoke(pose);
-            var orientation = (org.joml.Quaterniondc) poseOrientation.invoke(pose);
-            var pivot = (org.joml.Vector3dc) poseRotationPoint.invoke(pose);
-            var scale = (org.joml.Vector3dc) poseScale.invoke(pose);
+            var position = (org.joml.Vector3dc) access.position().invoke(pose);
+            var orientation = (org.joml.Quaterniondc) access.orientation().invoke(pose);
+            var pivot = (org.joml.Vector3dc) access.rotationPoint().invoke(pose);
+            var scale = (org.joml.Vector3dc) access.scale().invoke(pose);
             var point = new org.joml.Vector3d(
                     local.getX() + 0.5 - pivot.x(),
                     local.getY() + 0.5 - pivot.y(),
@@ -255,17 +275,13 @@ public final class SableBridge {
         }
         try {
             var chunk = new net.minecraft.world.level.ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
-            Method contains = plotContainsChunk;
             Object match = null;
             for (Object sub : allSubLevels(level)) {
                 Object plot = subLevelGetPlot.invoke(sub);
                 if (plot == null) {
                     continue;
                 }
-                if (contains == null) {
-                    contains = plot.getClass().getMethod("contains", net.minecraft.world.level.ChunkPos.class);
-                    plotContainsChunk = contains;
-                }
+                Method contains = resolvePlotContainsChunk(plot);
                 Object claimed = contains.invoke(plot, chunk);
                 if (Boolean.TRUE.equals(claimed)) {
                     if (match != null) {
@@ -278,6 +294,23 @@ public final class SableBridge {
         } catch (Throwable error) {
             AviationCompat.LOGGER.warn("[sable] structureAt failed: {}", error.toString());
             return Optional.empty();
+        }
+    }
+
+    private static Method resolvePlotContainsChunk(Object plot) throws NoSuchMethodException {
+        Class<?> type = plot.getClass();
+        Method cached = plotContainsChunk;
+        if (cached != null && plotType == type) {
+            return cached;
+        }
+        synchronized (SableBridge.class) {
+            cached = plotContainsChunk;
+            if (cached == null || plotType != type) {
+                cached = type.getMethod("contains", net.minecraft.world.level.ChunkPos.class);
+                plotContainsChunk = cached;
+                plotType = type;
+            }
+            return cached;
         }
     }
 
@@ -297,17 +330,16 @@ public final class SableBridge {
         }
         net.minecraft.world.phys.Vec3 mapped = converted.get();
         boolean rawWins = false;
-        boolean anyPlayer = false;
-        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
-            anyPlayer = true;
+        var players = level.players();
+        if (players.isEmpty()) {
+            return Optional.of(mapped);
+        }
+        for (net.minecraft.server.level.ServerPlayer player : players) {
             double toMapped = player.position().distanceToSqr(mapped);
             double toRaw = player.position().distanceToSqr(raw);
             if (toRaw < toMapped) {
                 rawWins = true;
             }
-        }
-        if (!anyPlayer) {
-            return Optional.of(mapped);
         }
         return Optional.of(rawWins ? raw : mapped);
     }

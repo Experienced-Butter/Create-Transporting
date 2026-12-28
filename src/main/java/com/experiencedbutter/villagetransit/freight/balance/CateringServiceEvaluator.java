@@ -60,6 +60,9 @@ public final class CateringServiceEvaluator {
     /** Default minimum top coverage; 0 means "not enforced separately" (top ratio already guards it). */
     public static final double DEFAULT_TOP_MIN_TOP_COVERAGE = 0.0d;
 
+    private static final double TICKS_PER_SECOND = 20.0d;
+    private static final double EXPECTED_MEALS_EPSILON = 1e-9d;
+
     public static final String REASON_NO_EXPECTED_MEALS = "NO_EXPECTED_MEALS";
     public static final String REASON_TOP_THRESHOLDS_MET = "TOP_THRESHOLDS_MET";
     public static final String REASON_QUALITY_THRESHOLDS_MET = "QUALITY_THRESHOLDS_MET";
@@ -158,8 +161,8 @@ public final class CateringServiceEvaluator {
             return 0;
         }
         double travelSeconds = routeDistance / fullMealSpeed;
-        double intervalSeconds = feedIntervalTicks / 20.0d;
-        return (int) Math.floor(travelSeconds / intervalSeconds + 1e-9d);
+        double intervalSeconds = feedIntervalTicks / TICKS_PER_SECOND;
+        return (int) Math.floor(travelSeconds / intervalSeconds + EXPECTED_MEALS_EPSILON);
     }
 
     /**
@@ -193,12 +196,20 @@ public final class CateringServiceEvaluator {
     /** Varargs convenience overload of {@link #evaluate(double, List)}. */
     public CateringEvaluation evaluate(double routeDistance, MealTier... meals) {
         Objects.requireNonNull(meals, "meals");
+        int qualityOrBetter = 0;
+        int top = 0;
         for (MealTier meal : meals) {
             if (meal == null) {
                 throw new IllegalArgumentException("meals must not contain null");
             }
+            if (meal.isQualityOrBetter()) {
+                qualityOrBetter++;
+            }
+            if (meal == MealTier.TOP) {
+                top++;
+            }
         }
-        return evaluate(routeDistance, List.of(meals));
+        return evaluateByCounts(expectedMeals(routeDistance), meals.length, qualityOrBetter, top);
     }
 
     /**
@@ -233,10 +244,10 @@ public final class CateringServiceEvaluator {
                     "topMeals (" + topMeals + ") must not exceed qualityOrBetterMeals (" + qualityOrBetterMeals + ")");
         }
 
-        double totalCoverage = expectedMeals <= 0 ? 0.0d : clamp01((double) servedMeals / expectedMeals);
-        double qualityRatio = servedMeals <= 0 ? 0.0d : clamp01((double) qualityOrBetterMeals / servedMeals);
-        double topRatio = servedMeals <= 0 ? 0.0d : clamp01((double) topMeals / servedMeals);
-        double topCoverage = expectedMeals <= 0 ? 0.0d : clamp01((double) topMeals / expectedMeals);
+        double totalCoverage = ratioOrZero(servedMeals, expectedMeals);
+        double qualityRatio = ratioOrZero(qualityOrBetterMeals, servedMeals);
+        double topRatio = ratioOrZero(topMeals, servedMeals);
+        double topCoverage = ratioOrZero(topMeals, expectedMeals);
 
         MealTier tier;
         String reason;
@@ -248,12 +259,11 @@ public final class CateringServiceEvaluator {
                     && totalCoverage >= settings.topCateringMinCoverage()
                     && topRatio >= settings.topCateringMinTopRatio()
                     && topCoverage >= thresholds.topMinTopCoverage();
-            boolean qualityMet = totalCoverage >= thresholds.qualityMinCoverage()
-                    && qualityRatio >= thresholds.qualityMinQualityRatio();
             if (topMet) {
                 tier = MealTier.TOP;
                 reason = REASON_TOP_THRESHOLDS_MET;
-            } else if (qualityMet) {
+            } else if (totalCoverage >= thresholds.qualityMinCoverage()
+                    && qualityRatio >= thresholds.qualityMinQualityRatio()) {
                 tier = MealTier.QUALITY;
                 reason = REASON_QUALITY_THRESHOLDS_MET;
             } else {
@@ -271,8 +281,11 @@ public final class CateringServiceEvaluator {
                 topRatio, topCoverage, multiplier, reason);
     }
 
-    private static double clamp01(double value) {
-        return Math.max(0.0d, Math.min(1.0d, value));
+    private static double ratioOrZero(int numerator, int denominator) {
+        if (denominator <= 0 || numerator <= 0) {
+            return 0.0d;
+        }
+        return numerator >= denominator ? 1.0d : (double) numerator / denominator;
     }
 
     private static void requireUnitInterval(double value, String name) {

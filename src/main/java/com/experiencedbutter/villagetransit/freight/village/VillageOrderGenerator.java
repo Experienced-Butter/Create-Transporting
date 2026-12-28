@@ -207,21 +207,16 @@ public final class VillageOrderGenerator {
 
         List<GeneratedOrder> result = new ArrayList<>();
         int[] counter = {0};
+        Set<String> soldItems = new HashSet<>();
 
         List<GeneratedOrder> supplyOrders = generateSingleVillageSide(OrderKind.VILLAGE_SUPPLY, supplyPools,
-                supplyWanted, profile, random, fare, counter);
+                supplyWanted, profile, random, fare, counter, soldItems);
         result.addAll(supplyOrders);
 
         // Supply wins: an item the village actually sells is never bought at the same time.
-        Set<String> soldItems = new HashSet<>();
-        for (GeneratedOrder order : supplyOrders) {
-            for (GeneratedLine line : order.lines()) {
-                soldItems.add(line.itemId());
-            }
-        }
         List<Pool> demandPools = filterDemandPools(demandPoolsUnfiltered, soldItems);
         result.addAll(generateSingleVillageSide(OrderKind.VILLAGE_PURCHASE, demandPools, demandWanted, profile,
-                random, fare, counter));
+                random, fare, counter, null));
         return List.copyOf(result);
     }
 
@@ -300,12 +295,12 @@ public final class VillageOrderGenerator {
                 buyerSold.add(entry.itemId());
             }
         }
-        List<Pool> buyerDemandPools = filterDemandPools(buildPools(templates.demandTemplates(buyer), buyer,
-                OrderKind.VILLAGE_PURCHASE, catalog), buyerSold);
+        List<Pool> buyerDemandPools = buildPools(templates.demandTemplates(buyer), buyer,
+                OrderKind.VILLAGE_PURCHASE, catalog);
         Set<String> wantedByBuyer = new HashSet<>();
         for (Pool pool : buyerDemandPools) {
             for (TemplateEntry entry : pool.entries()) {
-                wantedByBuyer.add(entry.itemId());
+                if (!buyerSold.contains(entry.itemId())) wantedByBuyer.add(entry.itemId());
             }
         }
         if (wantedByBuyer.isEmpty()) {
@@ -421,7 +416,7 @@ public final class VillageOrderGenerator {
 
     private List<GeneratedOrder> generateSingleVillageSide(OrderKind kind, List<Pool> pools, int wanted,
                                                            VillageEconomicProfile profile, Random random,
-                                                           long fare, int[] counter) {
+                                                           long fare, int[] counter, Set<String> generatedItems) {
         List<GeneratedOrder> out = new ArrayList<>();
         if (wanted <= 0 || pools.isEmpty()) {
             return out;
@@ -465,6 +460,11 @@ public final class VillageOrderGenerator {
                     : pool.template().profession();
             out.add(new GeneratedOrder(draftId, kind, pool.template().id(), profession, buyer, seller, lines,
                     goodsTotal, fare, deliveryAddresses, profile.joinedMarkets(), createdAtMillis));
+            if (generatedItems != null) {
+                for (GeneratedLine line : lines) {
+                    generatedItems.add(line.itemId());
+                }
+            }
         }
         return out;
     }
@@ -496,11 +496,7 @@ public final class VillageOrderGenerator {
             if (!usedItems.add(entry.itemId())) {
                 continue;
             }
-            Optional<ItemValueSpec> spec = catalog.spec(entry.itemId());
-            if (spec.isEmpty()) {
-                continue;
-            }
-            long unitPrice = catalog.pricing().unitPrice(spec.get(), side);
+            long unitPrice = catalog.unitPrice(entry.itemId(), side);
             if (unitPrice <= 0L) {
                 continue;
             }
@@ -590,6 +586,10 @@ public final class VillageOrderGenerator {
         if (pools.isEmpty()) {
             return List.of();
         }
+        if (excludedItems.isEmpty()) {
+            // These private pool lists are only iterated by callers; avoid a copy when nothing is excluded.
+            return pools;
+        }
         List<Pool> filteredPools = new ArrayList<>();
         for (Pool pool : pools) {
             List<TemplateEntry> kept = new ArrayList<>();
@@ -637,15 +637,18 @@ public final class VillageOrderGenerator {
         private final List<TemplateEntry> entries;
         private final Random random;
         private final Deque<TemplateEntry> bag = new ArrayDeque<>();
+        private final List<TemplateEntry> cycle;
 
         private EntryBag(List<TemplateEntry> entries, Random random) {
             this.entries = entries;
             this.random = random;
+            this.cycle = new ArrayList<>(entries);
         }
 
         private TemplateEntry next() {
             if (bag.isEmpty()) {
-                List<TemplateEntry> cycle = new ArrayList<>(entries);
+                cycle.clear();
+                cycle.addAll(entries);
                 Collections.shuffle(cycle, random);
                 bag.addAll(cycle);
             }

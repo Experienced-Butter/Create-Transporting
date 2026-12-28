@@ -23,6 +23,11 @@ public final class FoodQuality {
             "wine", "cider", "mead", "beer", "ale", "vodka", "whiskey", "whisky", "rum", "brandy",
             "champagne", "moonshine", "sake", "liquor"
     };
+    private static final java.util.List<String> DEFAULT_ALCOHOL_WORDS = java.util.List.of(ALCOHOL_WORDS);
+    private record AlcoholWordsCache(java.util.List<String> source, java.util.List<String> words) {}
+    private static volatile AlcoholWordsCache cachedAlcoholWords;
+    private static final java.util.Map<String, Integer> DEFAULT_KALEIDOSCOPE_TIERS = java.util.Map.of(
+            "SUPERB", 4, "EXCELLENT", 3, "STANDARD", 2, "POOR", 1);
 
     private FoodQuality() {
     }
@@ -40,9 +45,12 @@ public final class FoodQuality {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String path = id.getPath();
         java.util.List<String> words = alcoholWords();
-        for (String word : words) {
-            if (path.contains(word) && !path.contains("vinegar")) {
-                return true;
+        for (int i = 0, size = words.size(); i < size; i++) {
+            if (path.contains(words.get(i))) {
+                if (!path.contains("vinegar")) {
+                    return true;
+                }
+                break; // Vinegar excludes all keyword matches, not the mod-specific checks below.
             }
         }
         // Vinery's code-driven drinks (eiswein, creepers_crush, bottle_mojang_noir, ...) have no nutrition or
@@ -78,6 +86,10 @@ public final class FoodQuality {
         try {
             java.util.List<? extends String> configured = com.experiencedbutter.villagetransit.config.VTConfig.alcoholWords();
             if (configured != null && !configured.isEmpty()) {
+                AlcoholWordsCache cache = cachedAlcoholWords;
+                if (cache != null && configured.equals(cache.source())) {
+                    return cache.words();
+                }
                 java.util.List<String> words = new java.util.ArrayList<>();
                 for (Object o : configured) {
                     if (o instanceof String s && !s.isBlank()) {
@@ -85,22 +97,24 @@ public final class FoodQuality {
                     }
                 }
                 if (!words.isEmpty()) {
-                    return words;
+                    java.util.List<String> normalized = java.util.List.copyOf(words);
+                    cachedAlcoholWords = new AlcoholWordsCache(
+                            java.util.Collections.unmodifiableList(new java.util.ArrayList<>(configured)),
+                            normalized);
+                    return normalized;
                 }
             }
         } catch (Throwable ignored) {
         }
-        return java.util.List.of(ALCOHOL_WORDS);
+        return DEFAULT_ALCOHOL_WORDS;
     }
 
     private static java.util.Map<String, Integer> kaleidoscopeTiers() {
-        java.util.Map<String, Integer> fallback = java.util.Map.of(
-                "SUPERB", 4, "EXCELLENT", 3, "STANDARD", 2, "POOR", 1);
         try {
             java.util.Map<String, Integer> configured = com.experiencedbutter.villagetransit.config.VTConfig.kaleidoscopeTiers();
-            return configured.isEmpty() ? fallback : configured;
+            return configured.isEmpty() ? DEFAULT_KALEIDOSCOPE_TIERS : configured;
         } catch (Throwable ignored) {
-            return fallback;
+            return DEFAULT_KALEIDOSCOPE_TIERS;
         }
     }
 

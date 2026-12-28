@@ -10,13 +10,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -36,6 +33,9 @@ public final class TrainRecomposition {
 
     private static final Map<Carriage, UUID> CARRIAGE_IDS = new WeakHashMap<>();
     private static final Map<UUID, List<UUID>> LAYOUT = new HashMap<>();
+
+    private record Successor(UUID trainId, int order) {
+    }
 
     private TrainRecomposition() {
     }
@@ -65,20 +65,10 @@ public final class TrainRecomposition {
     }
 
     private static void reconcileInternal(VillageTransitData data, Collection<Train> trains, boolean firstTick) {
-        Map<UUID, List<UUID>> current = new LinkedHashMap<>();
+        Map<UUID, List<UUID>> current = LinkedHashMap.newLinkedHashMap(trains.size());
         Set<Carriage> currentCarriages = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Train train : trains) {
-            List<UUID> ids = new ArrayList<>();
-            for (Carriage carriage : train.carriages) {
-                currentCarriages.add(carriage);
-                UUID carriageId = CARRIAGE_IDS.get(carriage);
-                if (carriageId == null) {
-                    carriageId = UUID.randomUUID();
-                    CARRIAGE_IDS.put(carriage, carriageId);
-                }
-                ids.add(carriageId);
-            }
-            current.put(train.id, ids);
+            current.put(train.id, carriageIds(train, currentCarriages));
         }
         CARRIAGE_IDS.keySet().retainAll(currentCarriages);
         if (firstTick) {
@@ -86,13 +76,18 @@ public final class TrainRecomposition {
             LAYOUT.putAll(current);
             return;
         }
-        if (!layoutChanged(current)) {
+        if (current.equals(LAYOUT)) {
             return;
         }
 
-        Set<UUID> currentlyPresent = new HashSet<>();
-        for (List<UUID> ids : current.values()) {
-            currentlyPresent.addAll(ids);
+        // Index the first owner in current train order, including during a transient overlap.
+        Map<UUID, Successor> owners = HashMap.newHashMap(currentCarriages.size());
+        int order = 0;
+        for (Map.Entry<UUID, List<UUID>> entry : current.entrySet()) {
+            Successor owner = new Successor(entry.getKey(), order++);
+            for (UUID id : entry.getValue()) {
+                owners.putIfAbsent(id, owner);
+            }
         }
 
         Map<UUID, Payload> pool = new HashMap<>();
@@ -105,7 +100,7 @@ public final class TrainRecomposition {
             }
             for (int i = 0; i < oldList.size(); i++) {
                 UUID carriageId = oldList.get(i);
-                if (!currentlyPresent.contains(carriageId)) {
+                if (!owners.containsKey(carriageId)) {
                     continue; // that carriage was really removed / dismantled: leave its entries for the penalty path
                 }
                 Payload payload = new Payload();
@@ -133,37 +128,16 @@ public final class TrainRecomposition {
 
         // Pending containers travel with the train: keep them on the same id, otherwise move to the successor
         // that owns the old front carriage (or any successor receiving one of its carriages).
-        List<UUID> oldIds = new ArrayList<>(LAYOUT.keySet());
-        for (UUID oldTrainId : oldIds) {
-            List<UUID> oldList = LAYOUT.get(oldTrainId);
-            if (oldList == null || current.containsKey(oldTrainId)) {
+        for (Map.Entry<UUID, List<UUID>> entry : LAYOUT.entrySet()) {
+            UUID oldTrainId = entry.getKey();
+            if (current.containsKey(oldTrainId)) {
                 continue;
             }
             TrainManifest oldManifest = data.peekManifest(oldTrainId);
             if (oldManifest == null || oldManifest.pendingContainers().isEmpty()) {
                 continue;
             }
-            UUID targetId = null;
-            if (!oldList.isEmpty()) {
-                UUID front = oldList.get(0);
-                for (Map.Entry<UUID, List<UUID>> ce : current.entrySet()) {
-                    if (ce.getValue().contains(front)) {
-                        targetId = ce.getKey();
-                        break;
-                    }
-                }
-            }
-            if (targetId == null) {
-                outer:
-                for (Map.Entry<UUID, List<UUID>> ce : current.entrySet()) {
-                    for (UUID carriageId : oldList) {
-                        if (ce.getValue().contains(carriageId)) {
-                            targetId = ce.getKey();
-                            break outer;
-                        }
-                    }
-                }
-            }
+            UUID targetId = containerTarget(entry.getValue(), owners);
             if (targetId != null) {
                 data.manifest(targetId).pendingContainers().addAll(oldManifest.pendingContainers());
                 oldManifest.pendingContainers().clear();
@@ -172,7 +146,7 @@ public final class TrainRecomposition {
 
         // Vanished trains whose data was completely migrated are simply dropped (no dismantle penalty);
         // vanished trains that still hold entries (destroyed carriages) keep their manifest for the usual path.
-        for (UUID oldTrainId : oldIds) {
+        for (UUID oldTrainId : LAYOUT.keySet()) {
             if (current.containsKey(oldTrainId)) {
                 continue;
             }
@@ -187,16 +161,50 @@ public final class TrainRecomposition {
         LAYOUT.putAll(current);
     }
 
-    private static boolean layoutChanged(Map<UUID, List<UUID>> current) {
-        if (!LAYOUT.keySet().equals(current.keySet())) {
-            return true;
+    /** Reuse the previous snapshot on steady ticks; never modify it while collecting a new layout. */
+    private static List<UUID> carriageIds(Train train, Set<Carriage> currentCarriages) {
+        List<UUID> previous = LAYOUT.get(train.id);
+        int size = train.carriages.size();
+        List<UUID> ids = previous != null && previous.size() == size ? null : new ArrayList<>(size);
+        int index = 0;
+        for (Carriage carriage : train.carriages) {
+            currentCarriages.add(carriage);
+            UUID carriageId = CARRIAGE_IDS.get(carriage);
+            if (carriageId == null) {
+                carriageId = UUID.randomUUID();
+                CARRIAGE_IDS.put(carriage, carriageId);
+            }
+            if (ids == null && !carriageId.equals(previous.get(index))) {
+                ids = new ArrayList<>(size);
+                for (int i = 0; i < index; i++) {
+                    ids.add(previous.get(i));
+                }
+            }
+            if (ids != null) {
+                ids.add(carriageId);
+            }
+            index++;
         }
-        for (Map.Entry<UUID, List<UUID>> entry : current.entrySet()) {
-            if (!Objects.equals(LAYOUT.get(entry.getKey()), entry.getValue())) {
-                return true;
+        return ids == null ? previous : ids;
+    }
+
+    /** Prefer the old front; otherwise the first current train wins, not the first surviving old carriage. */
+    private static UUID containerTarget(List<UUID> oldList, Map<UUID, Successor> owners) {
+        if (oldList.isEmpty()) {
+            return null;
+        }
+        Successor front = owners.get(oldList.getFirst());
+        if (front != null && front.trainId() != null) {
+            return front.trainId();
+        }
+        Successor first = null;
+        for (UUID id : oldList) {
+            Successor owner = owners.get(id);
+            if (owner != null && (first == null || owner.order() < first.order())) {
+                first = owner;
             }
         }
-        return false;
+        return first == null ? null : first.trainId();
     }
 
     private static boolean isEmpty(TrainManifest manifest) {

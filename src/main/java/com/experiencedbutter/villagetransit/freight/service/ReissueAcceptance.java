@@ -23,6 +23,7 @@ import java.util.Optional;
 public record ReissueAcceptance(String outcome, String orderId, String requestedById, String requestedByKind,
                                 String replacedPackageId, boolean materialized) {
 
+    /** Only the outcome is trimmed. A blank package id means absent; nonblank ids are preserved verbatim. */
     public ReissueAcceptance {
         outcome = outcome == null ? "" : outcome.trim();
         orderId = orderId == null ? "" : orderId;

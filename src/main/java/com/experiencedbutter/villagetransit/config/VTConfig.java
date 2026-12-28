@@ -457,12 +457,7 @@ public final class VTConfig {
     public static java.util.Map<String, Double> cateringEffectOverrides() {
         java.util.Map<String, Double> merged = new java.util.LinkedHashMap<>();
         try {
-            java.util.List<String> base = new java.util.ArrayList<>();
-            for (Object o : CATERING_EFFECT_WEIGHTS.get()) {
-                if (o instanceof String s) {
-                    base.add(s);
-                }
-            }
+            List<String> base = copyEffectEntries(CATERING_EFFECT_WEIGHTS.get());
             if (base.isEmpty()) {
                 base = com.experiencedbutter.villagetransit.food.CateringBalance.defaultEffectWeightEntries();
             }
@@ -472,16 +467,21 @@ public final class VTConfig {
             merged.putAll(com.experiencedbutter.villagetransit.food.CateringBalance.INSTANT_EFFECT_WEIGHTS);
         }
         try {
-            java.util.List<String> overrides = new java.util.ArrayList<>();
-            for (Object o : CATERING_EFFECT_WEIGHT_OVERRIDES.get()) {
-                if (o instanceof String s) {
-                    overrides.add(s);
-                }
-            }
+            List<String> overrides = copyEffectEntries(CATERING_EFFECT_WEIGHT_OVERRIDES.get());
             merged.putAll(com.experiencedbutter.villagetransit.food.CateringBalance.parseOverrides(overrides));
         } catch (Throwable ignored) {
         }
         return merged;
+    }
+
+    private static List<String> copyEffectEntries(List<?> configured) {
+        List<String> entries = new java.util.ArrayList<>(configured.size());
+        for (Object value : configured) {
+            if (value instanceof String entry) {
+                entries.add(entry);
+            }
+        }
+        return entries;
     }
 
     public static int cateringDispenserBindRange() {
@@ -501,14 +501,11 @@ public final class VTConfig {
 
     public static java.util.Map<String, Integer> kaleidoscopeTiers() {
         try {
-            java.util.List<String> entries = new java.util.ArrayList<>();
-            for (Object o : CATERING_KALEIDOSCOPE_TIERS.get()) {
-                if (o instanceof String s) {
-                    entries.add(s);
-                }
-            }
             java.util.Map<String, Integer> tiers = new java.util.LinkedHashMap<>();
-            for (String entry : entries) {
+            for (Object value : CATERING_KALEIDOSCOPE_TIERS.get()) {
+                if (!(value instanceof String entry)) {
+                    continue;
+                }
                 int eq = entry.indexOf('=');
                 if (eq <= 0 || eq == entry.length() - 1) {
                     continue;

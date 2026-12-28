@@ -68,9 +68,20 @@ public final class VillageMailboxService {
      */
     public static boolean packageMatchesOrder(com.experiencedbutter.villagetransit.freight.FreightOrder order,
                                                Map<String, Integer> contents) {
+        var lines = order.lines();
+        if (contents.isEmpty()) return false;
+        if (contents.size() == 1) {
+            // A single lookup does not justify indexing all lines. First matching line wins.
+            var entry = contents.entrySet().iterator().next();
+            if (entry.getValue() == null || entry.getValue() <= 0) return false;
+            for (var line : lines) {
+                if (line.itemId().equals(entry.getKey())) return line.remaining() > 0;
+            }
+            return false;
+        }
         boolean anyNeeded = false;
         java.util.Map<String, Integer> remainingByItem = new java.util.HashMap<>();
-        for (var line : order.lines()) {
+        for (var line : lines) {
             // Preserve the previous stream().findFirst() behavior for malformed orders
             // containing duplicate item lines while avoiding a scan for every content entry.
             remainingByItem.putIfAbsent(line.itemId(), line.remaining());
@@ -132,6 +143,8 @@ public final class VillageMailboxService {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             if (server == null || station == null) return;
             FreightWorldData wd = FreightWorldData.get(server);
+            // Pin a single insertion-ordered snapshot for the whole mail-transfer hook.
+            var orders = wd.state().orders();
             for (Map.Entry<BlockPos, GlobalPackagePort> entry : station.connectedPorts.entrySet()) {
                 GlobalPackagePort port = entry.getValue();
                 if (port == null || port.offlineBuffer == null) continue;
@@ -176,7 +189,7 @@ public final class VillageMailboxService {
                             String id = BuiltInRegistries.ITEM.getKey(part.getItem()).toString();
                             contents.merge(id, part.getCount(), Integer::sum);
                         }
-                        var order = wd.state().orders().values().stream()
+                        var order = orders.values().stream()
                                 .filter(o -> (o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.LOCKED
                                         || o.status() == com.experiencedbutter.villagetransit.freight.OrderStatus.PARTIAL)
                                         && o.deliveryAddresses().contains(port.address))

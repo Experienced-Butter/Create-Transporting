@@ -78,14 +78,22 @@ public final class FreightCatalog {
 
     /** Looks up an item spec; unknown / blank / {@code null} returns empty. */
     public Optional<ItemValueSpec> spec(String itemId) {
-        if (itemId == null || itemId.isBlank()) {
-            return Optional.empty();
+        return Optional.ofNullable(lookup(itemId));
+    }
+
+    private ItemValueSpec lookup(String itemId) {
+        if (itemId == null) {
+            return null;
         }
-        return Optional.ofNullable(specs.get(itemId.trim().toLowerCase(Locale.ROOT)));
+        ItemValueSpec direct = specs.get(itemId);
+        if (direct != null || itemId.isBlank()) {
+            return direct;
+        }
+        return specs.get(itemId.trim().toLowerCase(Locale.ROOT));
     }
 
     public boolean contains(String itemId) {
-        return spec(itemId).isPresent();
+        return lookup(itemId) != null;
     }
 
     public Collection<ItemValueSpec> specs() {
@@ -98,13 +106,15 @@ public final class FreightCatalog {
 
     /** Reference unit price (capped at {@code maxUnitPrice}); {@code 0} for unknown items. */
     public long unitPrice(String itemId) {
-        return spec(itemId).map(pricing::baseUnitValue).orElse(0L);
+        ItemValueSpec spec = lookup(itemId);
+        return spec == null ? 0L : pricing.baseUnitValue(spec);
     }
 
     /** Unit price for the given counter side (capped); {@code 0} for unknown items. */
     public long unitPrice(String itemId, PricingSide side) {
         Objects.requireNonNull(side, "side");
-        return spec(itemId).map(spec -> pricing.unitPrice(spec, side)).orElse(0L);
+        ItemValueSpec spec = lookup(itemId);
+        return spec == null ? 0L : pricing.unitPrice(spec, side);
     }
 
     /** Village procurement price (收购价); {@code 0} for unknown items. */
