@@ -127,7 +127,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
         for (String line : source.split("\n")) {
             if (line.isBlank()) continue;
             String[] p = line.split("\\|", -1);
-            if (p.length >= 2) out.add(new String[]{p[0], p[1]});
+            if (p.length >= 2) out.add(new String[]{p[0], p[1], p[1] + "  (" + p[0] + ")"});
         }
         cachedMarketsSource = source;
         cachedMarkets = List.copyOf(out);
@@ -138,14 +138,14 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
 
     private List<String[]> filteredMarkets() {
         String filter = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        if (filter.isEmpty()) return markets();
         String source = data == null ? "" : data.marketsList();
         if (source.equals(cachedFilteredMarketsSource) && filter.equals(cachedFilteredMarketsFilter)) {
             return cachedFilteredMarkets;
         }
         List<String[]> out = new ArrayList<>();
         for (String[] m : markets()) {
-            if (filter.isEmpty() || m[1].toLowerCase(Locale.ROOT).contains(filter)
-                    || m[0].toLowerCase(Locale.ROOT).contains(filter)) {
+            if (m[1].toLowerCase(Locale.ROOT).contains(filter) || m[0].toLowerCase(Locale.ROOT).contains(filter)) {
                 out.add(m);
             }
         }
@@ -315,7 +315,7 @@ public class ReceivingBoxScreen extends AbstractContainerScreen<ReceivingBoxMenu
                 } else {
                     graphics.fill(bx, by, bx + 10, by + 10, 0xFF11151A);
                 }
-                graphics.drawString(this.font, m[1] + "  (" + m[0] + ")", LIST_X + 18, ry + 4, TEXT, false);
+                graphics.drawString(this.font, m[2], LIST_X + 18, ry + 4, TEXT, false);
             }
             if (list.size() > VISIBLE_ROWS) {
                 graphics.drawString(this.font, "共 " + list.size() + " 个市场，使用搜索筛选", LIST_X, LIST_Y + VISIBLE_ROWS * ROW_H + 4, SUBTLE, false);
