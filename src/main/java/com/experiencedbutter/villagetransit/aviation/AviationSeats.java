@@ -5,22 +5,25 @@ import com.experiencedbutter.villagetransit.config.VTConfig;
 import com.experiencedbutter.villagetransit.data.StationRecord;
 import com.experiencedbutter.villagetransit.data.TrainManifest;
 import com.experiencedbutter.villagetransit.data.VillageTransitData;
+import com.experiencedbutter.villagetransit.passenger.PassengerSeatBlock;
 import com.experiencedbutter.villagetransit.passenger.SeatBlockEntity;
 import com.experiencedbutter.villagetransit.passenger.Travellers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.WeakHashMap;
 
 /**
  * Periodic maintenance of the physical-structure side.
@@ -32,13 +35,23 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class AviationSeats {
 
-    /** Structure id -> game tick when it was first noticed missing from the live index. */
-    private static final Map<UUID, Long> MISSING_SINCE = new ConcurrentHashMap<>();
     /** Grace period before a vanished structure's travellers are returned to a village (10 minutes). */
     private static final long MISSING_GRACE_TICKS = 12_000L;
 
-    private static long lastLegacySweepTick = Long.MIN_VALUE;
-    private static long lastPruneTick = Long.MIN_VALUE;
+    // One overworld data object per server. Values must not keep the server or its levels alive.
+    private static final Map<VillageTransitData, Maintenance> MAINTENANCE = new WeakHashMap<>();
+
+    private static final class Maintenance {
+        final Map<UUID, Long> missingSince = new HashMap<>();
+        final Map<UUID, GlobalPos> lastPosition = new HashMap<>();
+        long lastTick = Long.MIN_VALUE;
+        long lastLegacySweepTick = Long.MIN_VALUE;
+        long lastPruneTick = Long.MIN_VALUE;
+    }
+
+    private static Maintenance maintenance(VillageTransitData data) {
+        return MAINTENANCE.computeIfAbsent(data, ignored -> new Maintenance());
+    }
 
     private AviationSeats() {
     }
@@ -57,26 +70,52 @@ public final class AviationSeats {
             }
             var seatWorld = SableBridge.worldNearPlayers(entry.getValue(), seats.iterator().next(), level).orElse(null);
             if (seatWorld != null) {
+                maintenance(data).lastPosition.put(id, GlobalPos.of(level.dimension(), BlockPos.containing(seatWorld)));
                 AviationTrack.remember(id, AviationTrack.clearance(level, seatWorld));
             }
         }
     }
 
-    /** Called once per second: per-level maintenance plus periodic map pruning. */
+    /** Compatibility entry point: a level alone can never prove a structure vanished. */
     public static void reconcile(ServerLevel level, VillageTransitData data) {
-        long tick = level.getGameTime();
-        Map<UUID, Object> live = SubLevelIndex.byId(level);
+        reconcile(level.getServer(), data);
+    }
 
-        if (tick - lastLegacySweepTick >= 100L) {
-            lastLegacySweepTick = tick;
-            purgeLegacyVillagers(level);
+    static boolean due(long tick, long last, long interval) {
+        return last == Long.MIN_VALUE || tick < last || tick - last >= interval;
+    }
+
+    /** Server thread only. Take the union before making any decision about a world-wide manifest. */
+    public static void reconcile(MinecraftServer server, VillageTransitData data) {
+        long tick = server.overworld().getGameTime();
+        Maintenance state = maintenance(data);
+        if (state.lastTick == tick) {
+            return;
         }
-        releaseMissing(level, data, live, tick);
-        dropStaleSeats(level, data, live);
+        if (tick < state.lastTick) {
+            state.missingSince.clear();
+            state.lastLegacySweepTick = state.lastPruneTick = Long.MIN_VALUE;
+        }
+        state.lastTick = tick;
+        boolean sweep = due(tick, state.lastLegacySweepTick, 100L);
+        Map<UUID, ServerLevel> live = new HashMap<>();
+        for (ServerLevel level : server.getAllLevels()) {
+            for (UUID id : SubLevelIndex.byId(level).keySet()) {
+                live.put(id, level);
+            }
+            if (sweep) {
+                purgeLegacyVillagers(level);
+            }
+        }
+        if (sweep) {
+            state.lastLegacySweepTick = tick;
+        }
+        releaseMissing(server, data, live.keySet(), tick, state);
+        dropStaleSeats(data, live);
 
-        if (tick - lastPruneTick >= 200L) {
-            lastPruneTick = tick;
-            prune(level, data, live, tick);
+        if (due(tick, state.lastPruneTick, 200L)) {
+            state.lastPruneTick = tick;
+            prune(data, live.keySet(), tick, state);
         }
     }
 
@@ -105,51 +144,29 @@ public final class AviationSeats {
      * Returns the travellers of a structure that no longer exists (split, merged away or deleted) back to the
      * nearest platform lamp village after a grace period, so a temporary unload is not mistaken for a loss.
      */
-    private static void releaseMissing(ServerLevel level, VillageTransitData data, Map<UUID, Object> live, long tick) {
-        if (level.players().isEmpty()) {
-            return;
-        }
+    private static void releaseMissing(MinecraftServer server, VillageTransitData data, Set<UUID> live, long tick,
+                                       Maintenance state) {
         for (Map.Entry<UUID, TrainManifest> entry : data.manifests()) {
             UUID id = entry.getKey();
             TrainManifest manifest = entry.getValue();
-            // Only planes/structures belong here. A train manifest has ordinary carriage seat keys and is never
-            // present in the Sable sub-level index; treating it as a vanished structure would eject its riders
-            // after the grace period (and clear their seats mid-journey).
-            boolean structureManifest = false;
-            for (TrainManifest.SeatKey key : manifest.seats().keySet()) {
-                if (key.kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL) {
-                    structureManifest = true;
-                    break;
-                }
-            }
-            if (!structureManifest) {
-                MISSING_SINCE.remove(id);
+            if (live.contains(id) || manifest.isEmpty()) {
+                state.missingSince.remove(id);
                 continue;
             }
-            if (manifest.isEmpty() || live.containsKey(id)) {
-                MISSING_SINCE.remove(id);
+            GlobalPos reference = returnReference(data, id, manifest);
+            ServerLevel owner = reference == null ? null : server.getLevel(reference.dimension());
+            // A player in a different dimension must not advance the grace period for an unloaded fleet.
+            if (owner == null || owner.players().isEmpty()) {
+                state.missingSince.remove(id);
                 continue;
             }
-            long since = MISSING_SINCE.computeIfAbsent(id, key -> tick);
+            long since = state.missingSince.computeIfAbsent(id, key -> tick);
             if (tick - since < MISSING_GRACE_TICKS) {
                 continue;
             }
-            StationRecord village = nearestVillage(data);
-            int moved = 0;
-            for (ItemStack stack : manifest.seats().values()) {
-                if (Travellers.isTraveller(stack) && village != null) {
-                    village.passengers.add(stack.copy());
-                    moved++;
-                }
-            }
-            manifest.seats().clear();
-            manifest.mealCount().clear();
-            manifest.mealBonus().clear();
-            manifest.mealValues().clear();
-            manifest.seatTravelDistance().clear();
-            data.setDirty();
-            MISSING_SINCE.remove(id);
+            int moved = returnTravellers(data, manifest, reference);
             if (moved > 0) {
+                state.missingSince.remove(id);
                 CreateVillageTransit.LOGGER.info(
                         "[aviation] structure {} vanished: returned {} traveller(s) to the village waiting list",
                         id.toString().substring(0, 8), moved);
@@ -158,14 +175,15 @@ public final class AviationSeats {
     }
 
     /** Drops travellers whose seat no longer exists in the live seat registry of their structure. */
-    private static void dropStaleSeats(ServerLevel level, VillageTransitData data, Map<UUID, Object> live) {
+    private static void dropStaleSeats(VillageTransitData data, Map<UUID, ServerLevel> live) {
         for (Map.Entry<UUID, TrainManifest> manifestEntry : data.manifests()) {
             TrainManifest manifest = manifestEntry.getValue();
             if (manifest.isEmpty()) {
                 continue;
             }
             UUID id = manifestEntry.getKey();
-            if (!live.containsKey(id)) {
+            ServerLevel owner = live.get(id);
+            if (owner == null) {
                 continue;
             }
             Set<BlockPos> registered = SeatBlockEntity.BY_STRUCTURE.getOrDefault(id, Set.of());
@@ -174,7 +192,10 @@ public final class AviationSeats {
             }
             List<TrainManifest.SeatKey> stale = null;
             for (TrainManifest.SeatKey key : manifest.seats().keySet()) {
-                if (key.kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL && !registered.contains(key.local())) {
+                BlockPos pos = key.local();
+                if (key.kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL && !registered.contains(pos)
+                        && owner.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                        && !(owner.getBlockState(pos).getBlock() instanceof PassengerSeatBlock)) {
                     if (stale == null) {
                         stale = new ArrayList<>();
                     }
@@ -182,7 +203,10 @@ public final class AviationSeats {
                 }
             }
             if (stale != null) {
-                stale.forEach(manifest.seats()::remove);
+                for (var key : stale) {
+                    manifest.seats().remove(key);
+                    removeHistory(manifest, key);
+                }
                 data.setDirty();
                 if (VTConfig.get().logTransfers) {
                     CreateVillageTransit.LOGGER.info(
@@ -193,8 +217,8 @@ public final class AviationSeats {
     }
 
     /** Drops static entries that belong to structures which are neither live nor in a manifest. */
-    private static void prune(ServerLevel level, VillageTransitData data, Map<UUID, Object> live, long tick) {
-        Set<UUID> keep = new HashSet<>(live.keySet());
+    private static void prune(VillageTransitData data, Set<UUID> live, long tick, Maintenance state) {
+        Set<UUID> keep = new HashSet<>(live);
         for (Map.Entry<UUID, TrainManifest> entry : data.manifests()) {
             if (!entry.getValue().isEmpty()) {
                 keep.add(entry.getKey());
@@ -203,21 +227,75 @@ public final class AviationSeats {
         SeatBlockEntity.BY_STRUCTURE.keySet().retainAll(keep);
         AviationTrack.retain(keep);
         AviationEconomy.retain(keep);
-        MISSING_SINCE.keySet().retainAll(keep);
+        state.missingSince.keySet().retainAll(keep);
+        state.lastPosition.keySet().retainAll(keep);
         AviationPassengerState.retain(data, keep);
         data.pruneRouteFatigue(tick, VTConfig.get());
     }
 
-    private static StationRecord nearestVillage(VillageTransitData data) {
-        for (Map.Entry<net.minecraft.core.GlobalPos, com.experiencedbutter.villagetransit.data.LampRecord> entry
-                : data.lampEntries()) {
-            if (entry.getValue().hasVillage()) {
-                StationRecord village = data.get(entry.getValue().village);
-                if (village != null) {
-                    return village;
-                }
+    /** Use the last sampled world position, never a Sable plot coordinate. After restart only origin is known. */
+    static GlobalPos returnReference(VillageTransitData data, UUID id, TrainManifest manifest) {
+        for (var seat : manifest.seats().entrySet()) {
+            if (seat.getKey().kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL) {
+                continue;
+            }
+            GlobalPos sampled = maintenance(data).lastPosition.get(id);
+            if (sampled != null) {
+                return sampled;
+            }
+            var passenger = Travellers.data(seat.getValue());
+            if (passenger != null) {
+                return passenger.origin();
             }
         }
         return null;
+    }
+
+    static int returnTravellers(VillageTransitData data, TrainManifest manifest, GlobalPos reference) {
+        StationRecord village = nearestVillage(data, reference);
+        if (village == null) {
+            return 0; // Keep the manifest for a later retry, rather than deleting the passengers.
+        }
+        int moved = 0;
+        var it = manifest.seats().entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();
+            if (entry.getKey().kind() == TrainManifest.SeatKey.KIND_SUB_LEVEL && Travellers.isTraveller(entry.getValue())) {
+                village.passengers.add(entry.getValue().copy());
+                removeHistory(manifest, entry.getKey());
+                it.remove();
+                moved++;
+            }
+        }
+        if (moved > 0) {
+            data.setDirty();
+        }
+        return moved;
+    }
+
+    private static void removeHistory(TrainManifest manifest, TrainManifest.SeatKey key) {
+        manifest.mealCount().remove(key);
+        manifest.mealBonus().remove(key);
+        manifest.mealValues().remove(key);
+        manifest.seatTravelDistance().remove(key);
+    }
+
+    static StationRecord nearestVillage(VillageTransitData data, GlobalPos reference) {
+        StationRecord nearest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (var entry : data.lampEntries()) {
+            GlobalPos village = entry.getValue().village;
+            if (village == null || !village.dimension().equals(reference.dimension())
+                    || !entry.getKey().dimension().equals(reference.dimension())) {
+                continue;
+            }
+            double distance = village.pos().distSqr(reference.pos());
+            StationRecord station = data.get(village);
+            if (station != null && distance < best) {
+                best = distance;
+                nearest = station;
+            }
+        }
+        return nearest;
     }
 }

@@ -17,19 +17,20 @@ import java.util.UUID;
  */
 public final class DockBridge {
 
-    private static final String BE_CLASS =
-            "dev.simulated_team.simulated.content.blocks.docking_connector.DockingConnectorBlockEntity";
-
     private DockBridge() {
     }
 
     public static boolean isConnector(BlockEntity be) {
-        if (be == null) {
-            return false;
+        if (be == null) return false;
+        // Also accept subclasses whose own name does not mention their connector base.
+        for (Class<?> type = be.getClass(); type != null && type != BlockEntity.class;
+             type = type.getSuperclass()) {
+            String name = type.getName();
+            String simple = name.substring(Math.max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1);
+            if (simple.equals("DockingConnectorBlockEntity") || simple.equals("PairedDockingConnectorBlockEntity")
+                    || simple.equals("DockingConnector") || simple.equals("PairedDockingConnector")) return true;
         }
-        String name = be.getClass().getName();
-        // Paired connectors and mixin subclasses exist, so match by name fragment, not equality.
-        return name.contains("DockingConnector") || name.contains("PairedDockingConnector");
+        return false;
     }
 
     public static String beClassName(BlockEntity be) {
@@ -51,14 +52,20 @@ public final class DockBridge {
         } catch (Throwable ignored) {
             // Older builds may only expose the field.
         }
-        try {
-            java.lang.reflect.Field field = be.getClass().getDeclaredField("state");
-            field.setAccessible(true);
-            Object state = field.get(be);
-            return state == null ? "none" : state.toString();
-        } catch (Throwable ignored) {
-            return "unknown";
+        for (Class<?> type = be.getClass(); type != null && type != BlockEntity.class;
+             type = type.getSuperclass()) {
+            try {
+                var field = type.getDeclaredField("state");
+                if (!field.trySetAccessible()) return "unknown";
+                Object state = field.get(be);
+                return state == null ? "none" : state.toString();
+            } catch (NoSuchFieldException ignored) {
+                // Older connectors may inherit the field.
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+                return "unknown";
+            }
         }
+        return "unknown";
     }
 
     /** The sub-level the partner connector belongs to, if any. */
@@ -70,7 +77,7 @@ public final class DockBridge {
             java.lang.reflect.Field field = be.getClass().getField("otherConnectorSubLevelId");
             Object value = field.get(be);
             return value instanceof UUID uuid ? Optional.of(uuid) : Optional.empty();
-        } catch (Throwable ignored) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             return Optional.empty();
         }
     }
@@ -83,7 +90,7 @@ public final class DockBridge {
             java.lang.reflect.Field field = be.getClass().getField("otherConnectorPosition");
             Object value = field.get(be);
             return value instanceof BlockPos pos ? Optional.of(pos) : Optional.empty();
-        } catch (Throwable ignored) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             return Optional.empty();
         }
     }
@@ -107,7 +114,7 @@ public final class DockBridge {
         try {
             CompoundTag tag = be.saveWithoutMetadata(be.getLevel().registryAccess());
             return tag.toString();
-        } catch (Throwable ignored) {
+        } catch (RuntimeException | LinkageError ignored) {
             return "{}";
         }
     }

@@ -3,7 +3,6 @@ package com.experiencedbutter.villagetransit.aviation;
 import com.experiencedbutter.villagetransit.CreateVillageTransit;
 import com.experiencedbutter.villagetransit.config.VTConfig;
 import com.experiencedbutter.villagetransit.data.LampRecord;
-import com.experiencedbutter.villagetransit.data.StationRecord;
 import com.experiencedbutter.villagetransit.data.TrainManifest;
 import com.experiencedbutter.villagetransit.data.VillageTransitData;
 import com.experiencedbutter.villagetransit.passenger.SeatBlockEntity;
@@ -21,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.WeakHashMap;
 
 /**
  * Detects physical structures splitting or merging without relying on events (Sable has none).
@@ -33,63 +32,70 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class AviationSplitWatch {
 
-    private record Snapshot(String name, int seats) {
+    record Snapshot(String name, int seats, long firstSeen) {
     }
 
-    private static Map<UUID, Snapshot> known = Map.of();
-    /** First tick each structure id was seen, used to keep the older name when two structures merge. */
-    private static final Map<UUID, Long> FIRST_SEEN = new ConcurrentHashMap<>();
-    /** Structure id -> epoch millis when an inherited name must be dropped again. */
-    private static final Map<UUID, Long> INHERITED = new ConcurrentHashMap<>();
+    // ServerLevel identity scopes both the server and the dimension. No value references the level.
+    private static final Map<ServerLevel, Fleet> FLEETS = new WeakHashMap<>();
+
+    static final class Fleet {
+        private Map<UUID, Snapshot> known = Map.of();
+        private boolean needsResync;
+        final Map<UUID, Long> inherited = new HashMap<>(); // expiry in game ticks, not wall time
+
+        void skip() {
+            needsResync = true;
+        }
+
+        long firstSeen(UUID id, long now) {
+            Snapshot previous = known.get(id);
+            return previous == null ? now : previous.firstSeen();
+        }
+
+        Map<UUID, Snapshot> replace(Map<UUID, Snapshot> live) {
+            // A gap (even one with an empty index) is not evidence of a split or merge.
+            Map<UUID, Snapshot> previous = needsResync ? live : known;
+            known = live;
+            needsResync = false;
+            return previous;
+        }
+    }
 
     private AviationSplitWatch() {
     }
 
-    /** Set when a poll was skipped because no player was online; the next poll only rebuilds the baseline. */
-    private static boolean needsResync;
-
     public static void poll(ServerLevel level, VillageTransitData data) {
-        Map<UUID, Object> liveObjects = SubLevelIndex.byId(level);
+        Fleet fleet = FLEETS.computeIfAbsent(level, ignored -> new Fleet());
         if (level.players().isEmpty()) {
-            if (!liveObjects.isEmpty()) {
-                needsResync = true;
-            }
+            fleet.skip();
             return;
         }
+        Map<UUID, Object> liveObjects = SubLevelIndex.byId(level);
+        long nowTick = level.getGameTime();
+        clearExpiredInheritance(fleet, liveObjects, nowTick);
         Map<UUID, Snapshot> live = new HashMap<>(liveObjects.size());
         for (Map.Entry<UUID, Object> entry : liveObjects.entrySet()) {
             live.put(entry.getKey(), new Snapshot(SableBridge.name(entry.getValue()).orElse(""),
-                    SeatBlockEntity.seatsOf(entry.getKey()).size()));
-        }
-        long nowTick = level.getGameTime();
-        clearExpiredInheritance(liveObjects, nowTick);
-
-        if (needsResync) {
-            // Structures may have loaded, unloaded or changed while nobody was looking; do not report a split/merge
-            // across that gap, just re-baseline.
-            needsResync = false;
-            known = live;
-            live.keySet().forEach(id -> FIRST_SEEN.putIfAbsent(id, nowTick));
-            return;
+                    SeatBlockEntity.seatsOf(entry.getKey()).size(), fleet.firstSeen(entry.getKey(), nowTick)));
         }
 
         // A stable fleet still needs fresh names and seat counts, but both ID differences are empty.
-        if (live.keySet().equals(known.keySet())) {
-            known = live;
+        Map<UUID, Snapshot> previous = fleet.replace(live);
+        if (live.keySet().equals(previous.keySet())) {
             return;
         }
 
         Set<UUID> appeared = new HashSet<>(live.keySet());
-        appeared.removeAll(known.keySet());
-        Set<UUID> vanished = new HashSet<>(known.keySet());
+        appeared.removeAll(previous.keySet());
+        Set<UUID> vanished = new HashSet<>(previous.keySet());
         vanished.removeAll(live.keySet());
-        Map<UUID, Snapshot> previous = known;
-        known = live;
-        for (UUID id : appeared) {
-            FIRST_SEEN.putIfAbsent(id, nowTick);
-        }
-        for (UUID id : vanished) {
-            FIRST_SEEN.remove(id);
+        if (!appeared.isEmpty() && !vanished.isEmpty()) {
+            // A structure that moved to another dimension still owns its manifest and name.
+            for (ServerLevel other : level.getServer().getAllLevels()) {
+                if (other != level) {
+                    vanished.removeAll(SubLevelIndex.byId(other).keySet());
+                }
+            }
         }
 
         if (appeared.isEmpty() || vanished.isEmpty()) {
@@ -100,6 +106,9 @@ public final class AviationSplitWatch {
         for (UUID newId : appeared) {
             seatsByStructure.put(newId, SeatBlockEntity.seatsOf(newId));
         }
+        UUID nameSource = vanished.stream().filter(id -> !previous.get(id).name().isBlank())
+                .min(Comparator.<UUID>comparingLong(id -> previous.get(id).firstSeen()).thenComparing(UUID::toString))
+                .orElse(null);
         for (UUID oldId : vanished) {
             TrainManifest oldManifest = data.peekManifest(oldId);
             int moved = 0;
@@ -111,38 +120,40 @@ public final class AviationSplitWatch {
                     var it = oldManifest.seats().entrySet().iterator();
                     while (it.hasNext()) {
                         Map.Entry<TrainManifest.SeatKey, ItemStack> entry = it.next();
-                        if (!Travellers.isTraveller(entry.getValue())) {
+                        var key = entry.getKey();
+                        if (key.kind() != TrainManifest.SeatKey.KIND_SUB_LEVEL || !Travellers.isTraveller(entry.getValue())) {
                             continue;
                         }
-                        if (seats.contains(entry.getKey().local())) {
-                            target.seats().put(entry.getKey(), entry.getValue());
+                        if (seats.contains(key.local()) && target.seats().putIfAbsent(key, entry.getValue()) == null) {
+                            moveHistory(key, oldManifest.mealCount(), target.mealCount());
+                            moveHistory(key, oldManifest.mealBonus(), target.mealBonus());
+                            moveHistory(key, oldManifest.mealValues(), target.mealValues());
+                            moveHistory(key, oldManifest.seatTravelDistance(), target.seatTravelDistance());
                             it.remove();
                             moved++;
                         }
                     }
                 }
-                StationRecord village = nearestVillage(data);
-                for (ItemStack stack : oldManifest.seats().values()) {
-                    if (Travellers.isTraveller(stack) && village != null) {
-                        village.passengers.add(stack.copy());
-                        returned++;
-                    }
+                GlobalPos reference = AviationSeats.returnReference(data, oldId, oldManifest);
+                if (reference != null && reference.dimension().equals(level.dimension())) {
+                    returned = AviationSeats.returnTravellers(data, oldManifest, reference);
                 }
-                oldManifest.seats().clear();
-                data.setDirty();
+                if (moved > 0) {
+                    data.setDirty();
+                }
             }
 
-            String oldName = previous.getOrDefault(oldId, new Snapshot("", 0)).name();
-            UUID main = chooseMain(appeared, live, data);
-            if (!oldName.isBlank() && main != null) {
+            if (oldId.equals(nameSource)) {
+                String oldName = previous.get(oldId).name();
+                UUID main = chooseMain(level, appeared, live, data);
                 SableBridge.setName(liveObjects.get(main), oldName);
+                fleet.inherited.remove(main);
                 int inherited = 0;
-                long expiry = level.getGameTime() + VTConfig.get().aviationInheritNameMinutes * 1_200L;
+                long expiry = nowTick + VTConfig.get().aviationInheritNameMinutes * 1_200L;
                 if (VTConfig.get().aviationInheritNameMinutes > 0) {
                     for (UUID other : appeared) {
-                        if (!other.equals(main)) {
-                            SableBridge.setName(liveObjects.get(other), oldName);
-                            INHERITED.put(other, expiry);
+                        if (!other.equals(main) && SableBridge.setName(liveObjects.get(other), oldName)) {
+                            fleet.inherited.put(other, expiry);
                             inherited++;
                         }
                     }
@@ -160,25 +171,28 @@ public final class AviationSplitWatch {
      * Picks the half that keeps the identity, following {@code aeronautics.split.mainRule} in order:
      * a surviving uuid, then an existing nameplate, then more seats, then a bound connector, then order.
      */
-    private static UUID chooseMain(Set<UUID> appeared, Map<UUID, Snapshot> live, VillageTransitData data) {
+    private static UUID chooseMain(ServerLevel level, Set<UUID> appeared, Map<UUID, Snapshot> live, VillageTransitData data) {
         List<UUID> candidates = new ArrayList<>(appeared);
+        candidates.sort(Comparator.comparing(UUID::toString));
         for (String rule : VTConfig.get().aviationMainRule) {
             switch (rule.trim().toUpperCase()) {
                 case "HAS_NAME" -> {
                     for (UUID id : candidates) {
-                        if (!live.getOrDefault(id, new Snapshot("", 0)).name().isBlank()) {
+                        if (!live.get(id).name().isBlank()) {
                             return id;
                         }
                     }
                 }
                 case "MORE_BLOCKS", "MORE_SEATS" -> {
-                    return candidates.stream()
-                            .max(Comparator.comparingInt(id -> live.getOrDefault(id, new Snapshot("", 0)).seats()))
-                            .orElse(candidates.get(0));
+                    int max = candidates.stream().mapToInt(id -> live.get(id).seats()).max().orElseThrow();
+                    candidates.removeIf(id -> live.get(id).seats() < max);
+                    if (candidates.size() == 1) {
+                        return candidates.get(0);
+                    }
                 }
                 case "HAS_CONNECTOR" -> {
                     for (UUID id : candidates) {
-                        if (hasConnector(id, data)) {
+                        if (hasConnector(level, id, data)) {
                             return id;
                         }
                     }
@@ -188,21 +202,22 @@ public final class AviationSplitWatch {
                 }
             }
         }
-        candidates.sort(Comparator.comparing(UUID::toString));
         return candidates.get(0);
     }
 
-    private static boolean hasConnector(UUID structureId, VillageTransitData data) {
+    private static boolean hasConnector(ServerLevel level, UUID structureId, VillageTransitData data) {
         for (Map.Entry<GlobalPos, LampRecord> entry : data.lampEntries()) {
-            if (entry.getValue().hasConnector()) {
+            GlobalPos connector = entry.getValue().connectorPos;
+            if (connector != null && connector.dimension().equals(level.dimension()) && level.isLoaded(connector.pos())
+                    && DockBridge.dockedSubLevel(level.getBlockEntity(connector.pos())).filter(structureId::equals).isPresent()) {
                 return true;
             }
         }
         return false;
     }
 
-    private static void clearExpiredInheritance(Map<UUID, Object> liveObjects, long now) {
-        for (var iterator = INHERITED.entrySet().iterator(); iterator.hasNext(); ) {
+    private static void clearExpiredInheritance(Fleet fleet, Map<UUID, Object> liveObjects, long now) {
+        for (var iterator = fleet.inherited.entrySet().iterator(); iterator.hasNext(); ) {
             var entry = iterator.next();
             if (entry.getValue() > now) {
                 continue;
@@ -217,21 +232,18 @@ public final class AviationSplitWatch {
         }
     }
 
-    private static StationRecord nearestVillage(VillageTransitData data) {
-        for (Map.Entry<GlobalPos, LampRecord> entry : data.lampEntries()) {
-            if (entry.getValue().hasVillage()) {
-                StationRecord village = data.get(entry.getValue().village);
-                if (village != null) {
-                    return village;
-                }
-            }
+    private static <T> void moveHistory(TrainManifest.SeatKey key, Map<TrainManifest.SeatKey, T> source,
+                                        Map<TrainManifest.SeatKey, T> target) {
+        T value = source.remove(key);
+        if (value == null) {
+            target.remove(key);
+        } else {
+            target.put(key, value);
         }
-        return null;
     }
 
     /** Test hook: forget the snapshot so the next poll reports everything as new. */
     public static void reset() {
-        known = Map.of();
-        INHERITED.clear();
+        FLEETS.clear();
     }
 }

@@ -29,11 +29,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class AviationEconomy {
 
-    private static final long HOUR_TICKS = 72_000L;
-
     private AviationEconomy() {
     }
 
+    /** Actual wallet increases; riders counts distinct eligible non-owner players. */
     public record Payout(long total, long ownerShare, long ridersShare, UUID owner, int riders) {
     }
 
@@ -55,7 +54,7 @@ public final class AviationEconomy {
             PassengerData passenger = alighted.get(i);
             double distance = com.experiencedbutter.villagetransit.train.ArrivalSettlement
                     .distanceBetween(passenger.origin(), arrival, cfg);
-            if (distance <= cfg.aviationFreeDistance) {
+            if (!Double.isFinite(distance) || distance <= cfg.aviationFreeDistance) {
                 continue;
             }
             distanceSum += distance;
@@ -63,75 +62,69 @@ public final class AviationEconomy {
             double trainFactor = data.currentRouteFactor(passenger.origin(), arrival, nowTick, cfg);
             double routeFactor = AviationRules.scaledRouteFactor(trainFactor, cfg.aviationFatigueScale);
             data.registerRouteArrival(passenger.origin(), arrival, nowTick, cfg);
-            gross += Rewards.payout(passenger.purpose(), passenger.patience(), distance, routeFactor, cfg);
+            gross = AviationRules.addFare(gross, Rewards.payout(passenger.purpose(), passenger.patience(), distance, routeFactor, cfg));
             java.util.List<Integer> portions = mealPortions != null && i < mealPortions.size()
                     ? mealPortions.get(i) : java.util.List.of();
-            mealTotal += MealAllowance.payout(portions, distance);
+            mealTotal = AviationRules.addFare(mealTotal, MealAllowance.payout(portions, distance));
         }
         if (gross <= 0) {
             return new Payout(0, 0, 0, null, 0);
         }
         UUID structureId = SableBridge.uniqueId(subLevel).orElse(null);
-        Set<BlockPos> seats = structureId == null ? Set.of()
-                : com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(structureId);
+        if (structureId == null) {
+            if (cfg.logEconomy) CreateVillageTransit.LOGGER.info("[aviation] payout skipped: missing structure id");
+            return new Payout(0, 0, 0, null, 0);
+        }
+        Set<BlockPos> seats = com.experiencedbutter.villagetransit.passenger.SeatBlockEntity.seatsOf(structureId);
         double averageDistance = count == 0 ? 0.0 : distanceSum / count;
-        boolean aircraft = AviationTrack.isAircraft(structureId, cfg.aircraftThreshold);
+        boolean aircraft = AviationRules.isAircraft(AviationTrack.maxClearance(structureId), cfg.aircraftThreshold);
         double premium = aircraft ? cfg.aviationPremium : cfg.groundPremium;
         double factor = aircraft ? consumeSpeedFactor(structureId, nowTick, averageDistance, cfg.aviationSpeedBonus) : 1.0;
-        long total = Math.round(gross * premium * factor) + mealTotal;
+        long total = AviationRules.addFare(mealTotal, Math.round(gross * premium * factor));
         if (cfg.logEconomy && factor > 1.0) {
             CreateVillageTransit.LOGGER.info("[aviation] speed bonus x{} over {} blocks", String.format("%.2f", factor),
                     String.format("%.0f", averageDistance));
         }
-        if (cfg.aviationHourlyCap > 0) {
-            total = applyHourlyCap(structureId, total, cfg.aviationHourlyCap, nowTick);
-        }
         UUID ownerId = ownerFor(server, subLevel);
-        ServerPlayer owner = ownerId == null ? null : server.getPlayerList().getPlayer(ownerId);
-        List<ServerPlayer> riders = ridersOn(server, structureId, seats);
+        List<UUID> riders = ridersOn(server, structureId, seats);
+        AviationRules.HourlyWindow window = cfg.aviationHourlyCap > 0
+                ? HOURLY.computeIfAbsent(structureId, key -> new AviationRules.HourlyWindow())
+                : new AviationRules.HourlyWindow();
+        AviationRules.Settlement paid = window.settle(total, cfg.aviationHourlyCap, nowTick, ownerId,
+                cfg.aviationRequireName, cfg.aviationOwnerShare, riders,
+                (id, due) -> credit(server, data, cfg, id, due, id.equals(ownerId)));
         if (cfg.logEconomy) {
-            CreateVillageTransit.LOGGER.info("[aviation] riders check: seats={} found={}",
-                    seats.size(), riders.size());
-        }
-        if (ownerId == null && cfg.aviationRequireName) {
-            if (cfg.logEconomy) {
-                CreateVillageTransit.LOGGER.info("[aviation] payout skipped: structure has no claimed nameplate (gross {})", total);
+            CreateVillageTransit.LOGGER.info("[aviation] riders check: seats={} found={}", seats.size(), paid.riders());
+            if (ownerId == null && (cfg.aviationRequireName || paid.riders() == 0)) {
+                CreateVillageTransit.LOGGER.info("[aviation] payout skipped: {} (unallocated {})",
+                        cfg.aviationRequireName ? "no claimed nameplate" : "no payee", paid.unallocated());
+            } else {
+                ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
+                String ownerName = ownerId == null ? "-" : owner == null ? ownerId.toString().substring(0, 8)
+                        : owner.getGameProfile().getName();
+                CreateVillageTransit.LOGGER.info("[aviation] payout class={} total {} owner {} riders {} ({}) ownerPaid {} unallocated {}",
+                        aircraft ? "aircraft" : "ground", paid.total(), ownerName, paid.ridersShare(), paid.riders(),
+                        paid.ownerTotal(), paid.unallocated());
             }
-            return new Payout(0, 0, 0, null, riders.size());
         }
+        return new Payout(paid.total(), paid.ownerTotal(), paid.ridersShare(), ownerId, paid.riders());
+    }
 
-        long[] split = AviationRules.splitTotal(total, cfg.aviationOwnerShare, ownerId != null, riders.size());
-        long ownerShare = split[0];
-        long each = split[1];
-        long remainder = split[2];
-        long riderPool = each * riders.size() + remainder;
-
-        if (ownerId != null && ownerShare > 0) {
-            long after = data.addBalance(ownerId, ownerShare);
-            if (cfg.logEconomy) {
-                CreateVillageTransit.LOGGER.info("[econ] credit owner {} +{} -> {}", ownerId.toString().substring(0, 8),
-                        ownerShare, after);
-            }
-        }
-        if (!riders.isEmpty() && (each > 0 || remainder > 0)) {
-            for (ServerPlayer rider : riders) {
-                WalletNames.remember(rider.getGameProfile().getName(), rider.getUUID());
-                long after = data.addBalance(rider.getUUID(), each);
-                if (cfg.logEconomy) {
-                    CreateVillageTransit.LOGGER.info("[econ] credit rider {} +{} of {} -> {}",
-                            rider.getGameProfile().getName(), each, riderPool, after);
-                }
-            }
-            if (ownerId != null && remainder > 0) {
-                data.addBalance(ownerId, remainder);
-            }
-        }
+    private static long credit(MinecraftServer server, VillageTransitData data, VTConfig.Snapshot cfg,
+                               UUID id, long due, boolean owner) {
+        long before = data.balance(id);
+        long amount = AviationRules.creditable(before, cfg.maxBalance, due);
+        if (amount == 0L) return 0L;
+        ServerPlayer player = server.getPlayerList().getPlayer(id);
+        if (player != null) WalletNames.remember(player.getGameProfile().getName(), id);
+        long after = data.addBalance(id, amount);
+        long credited = after - before;
         if (cfg.logEconomy) {
-            CreateVillageTransit.LOGGER.info("[aviation] payout class={} total {} owner {} riders {} ({})",
-                    aircraft ? "aircraft" : "ground", total,
-                    owner == null ? "-" : owner.getGameProfile().getName(), riderPool, riders.size());
+            CreateVillageTransit.LOGGER.info("[econ] credit {} {} +{} -> {} (due {})", owner ? "owner" : "rider",
+                    owner || player == null ? id.toString().substring(0, 8) : player.getGameProfile().getName(),
+                    credited, after, due);
         }
-        return new Payout(total, ownerShare, riderPool, ownerId, riders.size());
+        return credited;
     }
 
     /** Structure id -> game tick of the last undock, used for the full-cycle speed bonus. */
@@ -150,29 +143,13 @@ public final class AviationEconomy {
             return 1.0;
         }
         Long undock = UNDOCK_TICK.remove(structureId);
-        if (undock == null) {
+        if (undock == null || nowTick < undock) {
             return 1.0;
         }
         return AviationRules.speedFactor(nowTick - undock, distance, bonus);
     }
 
-    private static final Map<UUID, long[]> HOURLY = new ConcurrentHashMap<>();
-
-    /** Independent per-structure hourly window (game ticks); does not consume the train cap budget. */
-    private static long applyHourlyCap(UUID id, long total, int cap, long nowTick) {
-        if (id == null) {
-            return total;
-        }
-        long[] state = HOURLY.computeIfAbsent(id, key -> new long[] {nowTick, 0L});
-        if (nowTick - state[0] >= HOUR_TICKS) {
-            state[0] = nowTick;
-            state[1] = 0L;
-        }
-        long room = Math.max(0L, cap - state[1]);
-        long allowed = Math.min(total, room);
-        state[1] += allowed;
-        return allowed;
-    }
+    private static final Map<UUID, AviationRules.HourlyWindow> HOURLY = new ConcurrentHashMap<>();
 
     /** Drops cached per-structure state that no longer belongs to a live or manifest structure. */
     public static void retain(Set<UUID> keep) {
@@ -181,41 +158,32 @@ public final class AviationEconomy {
     }
 
     private static UUID ownerFor(MinecraftServer server, Object subLevel) {
-        String name = SableBridge.name(subLevel).orElse("");
-        if (name.isBlank()) {
-            return null;
-        }
-        ServerPlayer online = server.getPlayerList().getPlayerByName(name);
-        if (online != null) {
+        var cache = server.getProfileCache();
+        return AviationRules.resolveOwner(SableBridge.name(subLevel).orElse(""), name -> {
+            ServerPlayer online = server.getPlayerList().getPlayerByName(name);
+            if (online == null) return null;
             WalletNames.remember(online.getGameProfile().getName(), online.getUUID());
             return online.getUUID();
-        }
-        // Offline owners still get their share; wallets are keyed by uuid. Try the persisted name directory first
-        // (works for third-party Yggdrasil accounts too), then the vanilla profile cache.
-        return WalletNames.lookup(name)
-                .or(() -> server.getProfileCache().get(name).map(profile -> profile.getId()))
-                .orElse(null);
+        }, name -> WalletNames.lookup(name).orElse(null),
+                cache == null ? null : name -> cache.get(name).map(profile -> profile.getId()).orElse(null));
     }
 
-    private static List<ServerPlayer> ridersOn(MinecraftServer server, UUID id, Set<BlockPos> seats) {
-        List<ServerPlayer> riders = new ArrayList<>();
-        if (id == null) {
-            return riders;
-        }
+    private static List<UUID> ridersOn(MinecraftServer server, UUID id, Set<BlockPos> seats) {
+        List<UUID> riders = new ArrayList<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!player.isAlive() || player.isSpectator()) continue;
             Object inside = SableBridge.containing(player).orElse(null);
-            if (inside != null && SableBridge.uniqueId(inside).filter(id::equals).isPresent()) {
-                riders.add(player);
+            if (inside != null) {
+                if (SableBridge.uniqueId(inside).filter(id::equals).isPresent()) {
+                    riders.add(player.getUUID());
+                }
+                // Never award a second structure's fare by proximity when containment is known.
                 continue;
             }
-            // Containment is unreliable for players standing on a plot, so fall back to proximity to a seat.
             ServerLevel level = player.serverLevel();
             Object sub = SubLevelIndex.find(level, id);
-            if (sub == null) {
-                continue;
-            }
-            if (nearAnySeat(sub, seats, player, level)) {
-                riders.add(player);
+            if (sub != null && nearAnySeat(sub, seats, player, level)) {
+                riders.add(player.getUUID());
             }
         }
         return riders;
