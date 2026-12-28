@@ -223,8 +223,8 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        for (ItemStack stack : items) {
-            list.add(stack.saveOptional(registries));
+        for (int i = 0, size = items.size(); i < size; i++) {
+            list.add(items.get(i).saveOptional(registries));
         }
         tag.put("Items", list);
         tag.putInt("TargetType", targetType);

@@ -25,20 +25,22 @@ public final class FoodFeeding {
     /** Bookkeeping for one feeding round (one shelf -> one traveller, one traveller -> one portion). */
     private static final class Round {
         final TrainManifest manifest;
-        final List<TrainManifest.SeatKey> seats;
+        final TrainManifest.SeatKey[] seats;
         final boolean[] served;
         final int[] carriage;
         final int[] timesServed;
 
         Round(TrainManifest manifest) {
             this.manifest = manifest;
-            this.seats = new ArrayList<>(manifest.seats().keySet());
-            this.served = new boolean[seats.size()];
-            this.carriage = new int[seats.size()];
-            this.timesServed = new int[seats.size()];
-            for (int i = 0; i < seats.size(); i++) {
-                carriage[i] = seats.get(i).carriage();
-                timesServed[i] = manifest.mealCount().getOrDefault(seats.get(i), 0);
+            // Snapshot in manifest order: seat order breaks ties for the entire round.
+            this.seats = manifest.seats().keySet().toArray(TrainManifest.SeatKey[]::new);
+            this.served = new boolean[seats.length];
+            this.carriage = new int[seats.length];
+            this.timesServed = new int[seats.length];
+            for (int i = 0; i < seats.length; i++) {
+                TrainManifest.SeatKey seat = seats[i];
+                carriage[i] = seat.carriage();
+                timesServed[i] = manifest.mealCount().getOrDefault(seat, 0);
             }
         }
 
@@ -49,7 +51,7 @@ public final class FoodFeeding {
             }
             served[index] = true;
             timesServed[index]++;
-            return seats.get(index);
+            return seats[index];
         }
 
         /**

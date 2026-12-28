@@ -45,9 +45,12 @@ public final class FoodQuality {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String path = id.getPath();
         java.util.List<String> words = alcoholWords();
-        for (String word : words) {
-            if (path.contains(word) && !path.contains("vinegar")) {
-                return true;
+        for (int i = 0, size = words.size(); i < size; i++) {
+            if (path.contains(words.get(i))) {
+                if (!path.contains("vinegar")) {
+                    return true;
+                }
+                break; // Vinegar excludes all keyword matches, not the mod-specific checks below.
             }
         }
         // Vinery's code-driven drinks (eiswein, creepers_crush, bottle_mojang_noir, ...) have no nutrition or

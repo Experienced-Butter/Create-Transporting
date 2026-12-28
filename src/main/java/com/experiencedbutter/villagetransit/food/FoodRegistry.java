@@ -55,7 +55,7 @@ public final class FoodRegistry {
             return null;
         }
         if (isKaleidoscopeTavernDrink(stack.getItem()) && stack.get(DataComponents.FOOD) == null) {
-            return buildTavernDrink(stack).orElse(null);
+            return buildTavernDrink(stack);
         }
         return CACHE.computeIfAbsent(stack.getItem(), FoodRegistry::build).orElse(null);
     }
@@ -209,15 +209,15 @@ public final class FoodRegistry {
         return false;
     }
 
-    private static Optional<FoodProfile> buildTavernDrink(ItemStack stack) {
+    private static FoodProfile buildTavernDrink(ItemStack stack) {
         String id = stackId(stack);
         if (id == null || !FoodRules.isSupported(id, stack.is(FOOD_BLACKLIST) ? List.of(id) : List.of())) {
-            return Optional.empty();
+            return null;
         }
         List<FoodEffect> effects = tavernEffects(stack);
         String container = tavernContainerId(stack.getItem());
-        return Optional.of(new FoodProfile(id, 0, 0.0F, true, true, effects, container, null,
-                "kaleidoscope_tavern_drink"));
+        return new FoodProfile(id, 0, 0.0F, true, true, effects, container, null,
+                "kaleidoscope_tavern_drink");
     }
 
     private static List<FoodEffect> tavernEffects(ItemStack stack) {
