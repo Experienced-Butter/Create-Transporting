@@ -4,7 +4,6 @@ import com.experiencedbutter.villagetransit.config.VTConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.PoiTypeTags;
-import net.minecraft.tags.StructureTags;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
@@ -60,10 +59,8 @@ public final class VillageCensus {
             villageId = chunkPos.x + "," + chunkPos.z;
         }
 
-        if (cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_ONLY && !inStructure) {
-            return Result.invalid("not_in_village_structure");
-        }
-        if (cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_AND_POI && !inStructure) {
+        if (!inStructure && (cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_ONLY
+                || cfg.checkMode == VTConfig.VillageCheckMode.STRUCTURE_AND_POI)) {
             return Result.invalid("not_in_village_structure");
         }
 
@@ -72,7 +69,8 @@ public final class VillageCensus {
         try (Stream<PoiRecord> pois = level.getPoiManager().getInSquare(
                 holder -> holder.is(PoiTypes.HOME) || holder.is(PoiTypeTags.ACQUIRABLE_JOB_SITE),
                 center, radius, PoiManager.Occupancy.ANY)) {
-            for (PoiRecord record : (Iterable<PoiRecord>) pois::iterator) {
+            for (var iterator = pois.iterator(); iterator.hasNext(); ) {
+                PoiRecord record = iterator.next();
                 if (record.getPoiType().is(PoiTypes.HOME)) {
                     beds++;
                 } else {

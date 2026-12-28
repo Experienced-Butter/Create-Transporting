@@ -7,9 +7,9 @@ import net.neoforged.fml.loading.FMLPaths;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Catering record logger. Each category is enabled by its own {@code debug.*} config option; enabled records are
- * written to the main log and (when {@code debug.separateCateringLogFile} is on) appended to a dedicated file in
- * the game's logs folder (default {@code logs/create_village_transit.log}).
+ * Catering record logger. Each category is enabled by its own {@code debug.*} config option.
+ * Enabled records go to the main log unless {@code debug.separateCateringLogFile} is on, in which
+ * case they go to a dedicated file instead (default {@code logs/create_village_transit.log}).
  */
 public final class CateringLog {
 
