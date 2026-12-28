@@ -408,3 +408,39 @@
 - 服务端 RCON save-all flush + stop 优雅停止，两个 Gradle job 均 exit code 0；
 o-minecraft-window 无残留进程；模组相关 ERROR/Exception（服务端/客户端 grep illagetransit|create_village_transit）为 0；日志中仅见第三方/环境类既有告警（carryon/kaleidoscope tag 引用、HTTP 连接超时、Flywheel task NPE、JEI/酒馆配方类别警告），未导致崩溃/无法加入；
 - 全模组按 HANDOFF 2.1–2.48 完成分模块审阅/优化（含数个按“不确定等价就不改”原则回滚的改动）；后续是否合并 main 由用户决定。
+
+## 三、第二轮并行复审与继续优化（13 组 Astra 子代理，全部结束）
+
+### 3.0 复审组、轮数与落地提交（基于 9334cfd 之后）
+
+- stra-review-aviation（26 轮）：AviationSplitWatch 同 ID 集合空差集快速路径（c62cf83）；SableBridge worldNearPlayers 命中后早退因异常/第三方列表语义未采用；其余不改；
+- stra-review-clienta（29/30 轮）：ClientEvents 缓存手持/潜行/方块查询，FoodDispenserTargeting 静态 AABB 平移，FoodShelfRenderer 去除 0° 旋转/无用平移/末份切换，FreightOverviewScreen 静态操作表与 LF 拆分（50bef59）；
+- stra-review-clientb（25 轮）：MarketStationScreen 缓存 TAB_LABELS、AutoRow 记录（价格/标签/布尔只解析一次）、空筛选跳过订单串构建、LF 拆分；ReceivingBoxScreen 预构建市场显示标签、空筛选复用 markets()（d83b76c）；其余五文件不改；
+- stra-review-clientc（首次 PI 运行失败，补发真实后续任务后完成 20 轮，原 10 文件由 stra-review-clientc2 25 轮完整覆盖）：ClientSetup 去除四个未检查双转型（编译验证），JeiIntegration 删除未用 AtomicBoolean 并修正注释（61d7079）；VillageStationScreen 悬浮区外延迟查缓存、PassengerLabel 按 purpose+patience 复用（同 61d7079）；其余 ClientShelfSync/PonderRegistration/GuiDemo/VTClientConfig 等不改；
+- stra-review-core（30 轮）：VTCommand 去重复 setDirty/复用 GlobalPos/去未用 key；TrainManifest 布局字段直读、SeatKeyList.loadInto（Layout 强制 train kind，ShelfLayout 保留 kind，预分配）；VillageTransitData 合并 routeFatigue/tick 为私有 RouteState 单表（NBT Pair/Fatigue/Tick 键序/类型与数值、衰减/清理/标脏不变）（1a26bc9）；其余改否按报告；
+- stra-review-fooda（25 轮）：FoodFeeding 座位快照改数组；FoodRegistry 去动态 tavern Optional；FoodQuality 酒关键词索引循环（vinegar 时等价短路）；FoodDispenserBlockEntity 索引保存（647da58）；其余不改；
+- stra-review-foodb（28 轮）：FoodShelfMountedStorage 用 owner 引用替代 lambda；CateringServiceEvaluator 零/饱和比快路径；ReceivingBox trim 复用与 extractByMatch；FreightPackageItem PackageView 单次防御复制；ReceivingBoxBlockEntity 以视图读取包裹、markets 快照复用、出站/packageTarget/packageKey 去重复解析（d692163）；FoodShelfBlock/BlockEntity/FreightFareCalculator/ReceiveResult 不改；
+- stra-review-freighta（27 轮，直接写入 5 文件）：FreightOrder applyDelivery 用 remove + putAll 替代 requestedItems 集合与重复合并、allSatisfied 改循环；MarketStationService 复用 seller/remainingByItem/allSatisfied；FreightStateCodec 去重复 null 检查/成员二次复制；FreightPackageSettlementService 依赖 state.order 的 null/blank/trim；FreightWorldData UTF-16 ≤20000 免编码快路、空订单计数早退、effectiveAutoVillages consume 局部 map（5d66c5f）；
+- stra-review-freightb（26 轮）：FreightState orders 结构浅快照缓存（仅 putOrder/removeOrder 成功失效）、VillageMailboxService 单键 contents 直查、DefaultOrderTemplates EnumMap 复制/去二次复制、FreightCatalog nullable lookup、VillageOrderGenerator 买方过滤内联+unitPrice 直取、VillageOutboundQueue completedOrderIds HashSet+预分配（e4c748d）；VillageOrderGenerator EntryBag 重写未采纳（保留原 Deque 路径，避免空输入/随机时序边界风险）；其余不改；
+- stra-review-netpass（29 轮）：MarketStationDataPayload.lineEnds 改 indexOf LF 扫描（e9fd47e）；其余 11 文件不改；
+- stra-review-train（29 轮）：VillageTransitService rollPurpose 单次 values；ArrivalSettlement 仅日志开启且有份数时计算 fullMeals，mealPortions null 跳过 payout；SeatBoarding 全清时直接 clear；SeatNpcs 预分配索引并在建座位串前按 live snapshot 跳过已骑乘；TrainRecomposition 两个 Map 预分配；TrainTracker 静态 SHELF_HEIGHT_ORDER、日志关闭跳过空座统计（ 142098）；其余不改；
+- stra-review-village（25 轮）：LampBinding 合并 slot 0/2 去死代码并复用 GlobalPos；VillageCensus 合并结构模式失败分支并直接迭代 iterator；VillageStationBlock 间距为 0 跳过扫描、移除重复 get/判空；CateringLog 修正注释（5381d9d）；
+- stra-review-support（26 轮）：MealAllowance.payout 全额份直接 longValue（逐份 round(×1.0) 恒等）（4a55a62）；其余 11 文件不改，并记录既有分账/边界问题。
+
+### 3.1 第二轮复审发现的既有行为风险/待用户决策（本轮严格等价原则下均未修）
+
+1. AviationSeats.java：lastLegacySweepTick/lastPruneTick 初值 Long.MIN_VALUE，非负 tick 相减溢出为负 → 首次与后续 legacy NPC 清扫与 prune（retain/route fatigue）永不执行；且清理需先处理跨维度（各维度独立 sweep/全服 live 并集后一次 prune）。eleaseMissing/dropStaleSeats 不受此条件限制。
+2. 跨维度共享状态：VillageTransitService 每 20 tick 逐维度 reconcile/poll，而 AviationSplitWatch.known/needsResync 全局共享可能误报 split/merge 并迁旅客/名称；AviationDocking.SEEN 仅按灯坐标 long，跨维度同坐标互扰；AviationSeats 用单维度 live 判全服缺失；建议按维度/GlobalPos 分键。
+3. AviationEconomy 分账余数：无 owner 且允许无名载具时实际入账 99 但 ridersShare 统计 101；有 owner 时余数入 owner 却计入 riderPool（需按行为修复评估）。
+4. AviationSplitWatch.hasConnector 未使用 structureId（任意绑定灯即 true）；AviationSeats/AviationSplitWatch 的 nearestVillage 返回第一座可用村庄而非最近。
+5. 客户端状态残留/布局：ClientEvents.onLoggingOut 仅清站台/灯缓存，FoodDispenserTargeting/SelectionMode 可能跨服/换维残留；MarketStationScreen 自动页绘制/点击 5 行而滚轮用 rows() 7 行、静态英文名缓存不随资源重载；ReceivingBoxScreen 市场无滚动只显示前 7 行；VillageStationScreen 分隔线 x 未加 leftPos、tooltip 传相对坐标；GuiDemo/动态调试。
+6. 食品/货运既有边界：FoodDispensing.returnPendingContainers/placeInStorage 在模拟成功后忽略实际插入余量（自定义 handler 可能丢物）；FoodRegistry placeable dish 递归 ConcurrentHashMap.computeIfAbsent 潜在 recursive update；FoodRules.hasWateryOrEmptyContainer 注释与实现不符；FoodDispensing 多计数外部 NBT 栈与单份移除不对称；FoodQuality/FoodRegistry 缓存未随数据包/语言重载失效类风险；FreightWorldData State 使用标准 UTF-8 60,000 阈值而 NBT modified UTF-8 对补充平面字符可能膨胀 >65535（小状态快路本身安全）；DockBridge 对 PairedDockingConnector 的第二次 contains 冗余；VillageTransitService.runCensus incomplete 提前 return 使后续分支不可达；FoodShelfBlock/ContainerReturn 未复验实插余量；MarketStationScreen 负余额显示/宽度等已记录。
+7. 未采纳的复审优化：SableBridge.worldNearPlayers 提前返回、VillageOrderGenerator EntryBag 重写、若干客户端界面大改/缓存建议（因异常/并发/行为边界或收益不足保持保守）。
+
+### 3.2 第二轮后最终验收
+
+- 离线清理构建 + debug addon：gradlew.bat clean build debugAddonJar --offline --no-watch-fs --console=plain → BUILD SUCCESSFUL（25s，12 tasks）；
+- 全部单元测试强制重跑（非缓存）：gradlew.bat test --offline --no-watch-fs --console=plain --rerun-tasks → BUILD SUCCESSFUL（21s），**44 套件 / 357 测试，0 failures**；
+- 产物：uild/libs/create_village_transit-0.4.0.jar（1,234,580 bytes，SHA-256 930E7E347F62DB6C88A6FE3A0A5F8178DE73A41EEDF78076E0537258A6361F92）；uild/debug-addon/create_village_transit_debug-0.1.2.jar（38,735 bytes，SHA-256 A83FC45802072B3B7AA470DB2A4E996F4BEB41E1F906AAF473A04B8E2213421D）；
+- 服务端/客户端实机冒烟：runServer 启动成功 Done (1.521s)!；runClientQuick 自动连接，服务端日志 Dev joined the game，客户端日志 Sound engine started；CloseMainWindow 后客户端 Stopping!、服务端 Dev left the game；RCON save-all flush + stop 优雅停止（All dimensions saved / Stopping server），两个 Gradle job 均 exit code 0；无残留 Minecraft 窗口；按 illagetransit|create_village_transit 检查服务端/客户端日志 ERROR/Exception 为 0；
+- 所有 13 个复审组及失败的 clientc 替换组均满足 ≥15 轮有效助手回复；工作区干净；未合并 main、未 push，合并时机仍由用户决定。
