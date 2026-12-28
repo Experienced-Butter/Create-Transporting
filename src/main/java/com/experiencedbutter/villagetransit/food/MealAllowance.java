@@ -45,7 +45,7 @@ public final class MealAllowance {
             if (value == null) {
                 continue;
             }
-            total += Math.round(value * (i < full ? 1.0 : ratio));
+            total += i < full ? value.longValue() : Math.round(value * ratio);
         }
         return total;
     }
