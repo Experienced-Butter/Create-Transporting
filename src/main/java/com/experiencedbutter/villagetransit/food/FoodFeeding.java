@@ -125,8 +125,8 @@ public final class FoodFeeding {
             FoodProfile profile = FoodRegistry.profile(food);
             if (profile == null) {
                 // Defensive: a returned empty container or other non-food item must never stay on a food shelf.
-                shelf.setItem(ItemStack.EMPTY);
-                manifest.pendingContainers().add(food.copyWithCount(1));
+                shelf.clearStrayStack();
+                manifest.pendingContainers().add(food.copy());
                 com.experiencedbutter.villagetransit.util.CateringLog.conversion(
                         "container: " + food.getItem() + " -> removed from food shelf");
                 continue;
@@ -158,7 +158,7 @@ public final class FoodFeeding {
             FoodProfile profile = FoodRegistry.profile(food);
             if (profile == null) {
                 manifest.shelves().remove(shelfKey);
-                manifest.pendingContainers().add(food.copyWithCount(1));
+                manifest.pendingContainers().add(food.copy());
                 com.experiencedbutter.villagetransit.util.CateringLog.conversion(
                         "container: " + food.getItem() + " -> removed from food shelf");
                 continue;
@@ -168,7 +168,11 @@ public final class FoodFeeding {
                 break;
             }
             round.commit(rider, food, scoreFood(food, profile, server));
-            manifest.shelves().remove(shelfKey);
+            if (food.getCount() > 1) {
+                manifest.shelves().put(shelfKey, food.copyWithCount(food.getCount() - 1));
+            } else {
+                manifest.shelves().remove(shelfKey);
+            }
             addContainer(manifest, profile);
             served++;
         }
@@ -220,7 +224,7 @@ public final class FoodFeeding {
                     // returned to structure storage on arrival instead of blocking the shelf.
                     ItemStack stray = shelf.held().copy();
                     shelf.setHeld(ItemStack.EMPTY);
-                    manifest.pendingContainers().add(stray.copyWithCount(1));
+                    manifest.pendingContainers().add(stray);
                     com.experiencedbutter.villagetransit.util.CateringLog.conversion(
                             "container: " + stray.getItem() + " -> removed from food shelf");
                     continue;
@@ -230,7 +234,7 @@ public final class FoodFeeding {
                     break;
                 }
                 round.commit(rider, shelf.held(), scoreFood(shelf.held(), profile, server));
-                shelf.setHeld(ItemStack.EMPTY);
+                shelf.consumePortion();
                 addContainer(manifest, profile);
                 served++;
             }
@@ -283,13 +287,9 @@ public final class FoodFeeding {
                 var field = be.getClass().getDeclaredField("inventory");
                 field.setAccessible(true);
                 if (field.get(be) instanceof net.neoforged.neoforge.items.IItemHandler handler) {
-                    for (int slot = 0; slot < handler.getSlots(); slot++) {
-                        if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
-                            ItemStack out = handler.extractItem(slot, 1, false);
-                            if (!out.isEmpty()) {
-                                return out;
-                            }
-                        }
+                    ItemStack out = FoodDispensing.extractPackagedFromVault(handler);
+                    if (!out.isEmpty()) {
+                        return out;
                     }
                 }
             } catch (Throwable ignored) {

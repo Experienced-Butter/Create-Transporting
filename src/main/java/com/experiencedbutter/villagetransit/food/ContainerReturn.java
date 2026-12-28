@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.neoforged.neoforge.items.IItemHandler;
 
 import java.lang.reflect.Method;
 import java.util.Collection;
@@ -26,23 +27,22 @@ public final class ContainerReturn {
     private ContainerReturn() {
     }
 
-    /** @return true when the container was stored on the structure; false means the caller should drop it. */
+    /** Returns true on complete storage; on partial failure the caller owns only the remaining count. */
     public static boolean offer(ServerLevel level, UUID structureId, ItemStack container) {
         if (container == null || container.isEmpty()) {
             return true;
         }
-        if (structureId == null) {
-            return false;
-        }
-        Object sub = SubLevelIndex.find(level, structureId);
-        if (sub == null) {
+        if (level == null || structureId == null) {
             return false;
         }
         try {
+            Object sub = SubLevelIndex.find(level, structureId);
+            if (sub == null) {
+                return false;
+            }
             resolve();
             Object plot = getPlot.invoke(sub);
             Collection<?> holders = (Collection<?>) getLoadedChunks.invoke(plot);
-            ItemStack remaining = container.copy();
             for (Object holder : holders) {
                 Object chunkObject = getChunk.invoke(holder);
                 if (!(chunkObject instanceof LevelChunk chunk)) {
@@ -50,7 +50,7 @@ public final class ContainerReturn {
                 }
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be.getClass().getName().endsWith("ItemVaultBlockEntity") && isVaultController(be)) {
-                        if (insertIntoVault(be, remaining)) {
+                        if (insertIntoVault(be, container)) {
                             return true;
                         }
                     }
@@ -67,7 +67,7 @@ public final class ContainerReturn {
                         continue; // food-only storages: never accept returned containers
                     }
                     if (be instanceof net.minecraft.world.Container other) {
-                        if (insertIntoContainer(other, remaining)) {
+                        if (insertIntoContainer(other, container)) {
                             return true;
                         }
                     }
@@ -132,32 +132,90 @@ public final class ContainerReturn {
             var field = be.getClass().getDeclaredField("inventory");
             field.setAccessible(true);
             Object inventory = field.get(be);
-            if (!(inventory instanceof net.neoforged.neoforge.items.IItemHandler handler)) {
-                return false;
-            }
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                if (!handler.isItemValid(slot, stack)) {
-                    continue;
-                }
-                // insertItem(slot, ..., simulate) accepts both an empty slot and an existing partial stack of
-                // the same item, so returned containers merge instead of occupying one slot per bottle/bowl.
-                if (handler.insertItem(slot, stack, true).isEmpty()) {
-                    handler.insertItem(slot, stack.copy(), false);
-                    return true;
-                }
-            }
-            return false;
+            return inventory instanceof IItemHandler handler && insertIntoHandler(handler, stack, true);
         } catch (Throwable ignored) {
             return false;
         }
     }
 
+    /** Offer copies, not the owner's stack. Only an actual partial insertion reduces the caller's remainder. */
+    static boolean insertIntoHandler(IItemHandler handler, ItemStack stack, boolean validate) {
+        if (stack == null || stack.isEmpty()) {
+            return true;
+        }
+        try {
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                if (validate && !handler.isItemValid(slot, stack.copy())) {
+                    continue;
+                }
+                ItemStack preview = handler.insertItem(slot, stack.copy(), true);
+                if (preview == null || !preview.isEmpty()) {
+                    continue;
+                }
+                int accepted = insertReal(handler, slot, stack);
+                if (accepted == stack.getCount()) {
+                    return true;
+                }
+                stack.shrink(accepted);
+            }
+        } catch (RuntimeException ignored) {
+            // Invalid slots or failed simulations have not been committed.
+        }
+        return false;
+    }
+
+    /** On a broken return value or a post-write exception, reconcile against the visible slot delta. */
+    static int insertReal(IItemHandler handler, int slot, ItemStack offered) {
+        int before = matchingCount(handler.getStackInSlot(slot), offered);
+        try {
+            ItemStack rest = handler.insertItem(slot, offered.copy(), false);
+            if (rest != null && rest.isEmpty()) {
+                return offered.getCount();
+            }
+            if (rest != null && ItemStack.isSameItemSameComponents(rest, offered)
+                    && rest.getCount() <= offered.getCount()) {
+                return offered.getCount() - rest.getCount();
+            }
+        } catch (RuntimeException ignored) {
+            // A handler can throw after storing the input, including from onContentsChanged.
+        }
+        int after = matchingCount(handler.getStackInSlot(slot), offered);
+        return Math.clamp(after - before, 0, offered.getCount());
+    }
+
+    private static int matchingCount(ItemStack actual, ItemStack expected) {
+        return actual != null && !actual.isEmpty() && ItemStack.isSameItemSameComponents(actual, expected)
+                ? actual.getCount() : 0;
+    }
+
     private static boolean insertIntoContainer(net.minecraft.world.Container container, ItemStack stack) {
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
-            if (container.getItem(slot).isEmpty() && container.canPlaceItem(slot, stack)) {
-                container.setItem(slot, stack.copyWithCount(1));
-                container.setChanged();
-                return true;
+            if (container.getItem(slot).isEmpty() && container.canPlaceItem(slot, stack.copy())) {
+                int amount = Math.min(stack.getCount(), Math.min(stack.getMaxStackSize(), container.getMaxStackSize()));
+                if (amount <= 0) {
+                    continue;
+                }
+                try {
+                    container.setItem(slot, stack.copyWithCount(amount));
+                } catch (RuntimeException ignored) {
+                    // A setter may throw after writing; check the slot before trying the next destination.
+                }
+                int stored = Math.min(amount, matchingCount(container.getItem(slot), stack));
+                if (stored == 0) {
+                    continue;
+                }
+                boolean complete = stored == stack.getCount();
+                if (!complete) {
+                    stack.shrink(stored);
+                }
+                try {
+                    container.setChanged();
+                } catch (RuntimeException ignored) {
+                    // The slot already owns the verified items, even if notification failed.
+                }
+                if (complete) {
+                    return true;
+                }
             }
         }
         return false;

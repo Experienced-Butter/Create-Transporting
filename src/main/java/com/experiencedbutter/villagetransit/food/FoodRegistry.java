@@ -36,6 +36,12 @@ public final class FoodRegistry {
             TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("cvtransit", "food_blacklist"));
 
     private static final Map<Item, Optional<FoodProfile>> CACHE = new ConcurrentHashMap<>();
+    private static final ThreadLocal<Resolution> RESOLVING = ThreadLocal.withInitial(Resolution::new);
+
+    private static final class Resolution {
+        final java.util.Set<Item> active = new java.util.HashSet<>();
+        boolean cycle;
+    }
     /** Item classes are immutable; avoid walking the superclass chain for every shelf probe. */
     private static final Map<Item, Boolean> TAVERN_DRINK_CLASS_CACHE = new ConcurrentHashMap<>();
 
@@ -54,10 +60,34 @@ public final class FoodRegistry {
         if (Packaging.isPackaged(stack)) {
             return null;
         }
-        if (isKaleidoscopeTavernDrink(stack.getItem()) && stack.get(DataComponents.FOOD) == null) {
-            return buildTavernDrink(stack);
+        Item item = stack.getItem();
+        boolean dynamic = isKaleidoscopeTavernDrink(item) && stack.get(DataComponents.FOOD) == null;
+        Optional<FoodProfile> cached = dynamic ? null : CACHE.get(item);
+        if (cached != null) {
+            return cached.orElse(null);
         }
-        return CACHE.computeIfAbsent(stack.getItem(), FoodRegistry::build).orElse(null);
+        // Never run mod hooks under a map lock: a serving item can hash to the same bin as its dish.
+        Resolution path = RESOLVING.get();
+        if (!path.active.add(item)) {
+            path.cycle = true;
+            return null;
+        }
+        try {
+            if (dynamic) {
+                return buildTavernDrink(stack);
+            }
+            Optional<FoodProfile> built = build(item);
+            if (path.cycle && built.isEmpty()) {
+                return null; // prevent a transient recursive miss from poisoning the cache
+            }
+            Optional<FoodProfile> winner = CACHE.putIfAbsent(item, built);
+            return (winner == null ? built : winner).orElse(null);
+        } finally {
+            path.active.remove(item);
+            if (path.active.isEmpty()) {
+                RESOLVING.remove();
+            }
+        }
     }
 
     private static Optional<FoodProfile> build(Item item) {

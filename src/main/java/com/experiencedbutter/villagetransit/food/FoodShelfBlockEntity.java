@@ -79,10 +79,8 @@ public class FoodShelfBlockEntity extends BlockEntity {
     }
 
     public void setHeld(ItemStack stack) {
-        held = stack == null ? ItemStack.EMPTY : stack;
-        if (!held.isEmpty()) {
-            held.setCount(1);
-        }
+        // Placement supplies one portion. Never truncate a restored stack or mutate its owner's copy.
+        held = stack == null ? ItemStack.EMPTY : stack.copy();
         setChanged();
         if (level instanceof ServerLevel serverLevel) {
             BlockState state = getBlockState();
@@ -99,9 +97,11 @@ public class FoodShelfBlockEntity extends BlockEntity {
     /** Client-side only: applies the synced content without triggering server updates. */
     public void applyClientHeld(ItemStack stack) {
         held = stack == null ? ItemStack.EMPTY : stack.copy();
-        if (!held.isEmpty()) {
-            held.setCount(1);
-        }
+    }
+
+    /** Consume one portion while preserving any surplus from an older or external save. */
+    void consumePortion() {
+        setHeld(held.getCount() > 1 ? held.copyWithCount(held.getCount() - 1) : ItemStack.EMPTY);
     }
 
     @Override

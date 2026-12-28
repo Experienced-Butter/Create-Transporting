@@ -41,7 +41,7 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
     }
 
     public static FoodShelfMountedStorage fromShelf(FoodShelfBlockEntity shelf) {
-        // Handler normalises and copies the stack; avoid copying it once before construction.
+        // Preserve the complete saved stack on mount; only new placements are limited to one.
         return new FoodShelfMountedStorage(shelf.held());
     }
 
@@ -50,7 +50,16 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
     }
 
     public void setItem(ItemStack stack) {
+        // The train interaction mixin clears one eaten portion, then refills only an empty shelf.
+        if ((stack == null || stack.isEmpty()) && getItem().getCount() > 1) {
+            setStackInSlot(SLOT, getItem().copyWithCount(getItem().getCount() - 1));
+            return;
+        }
         setStackInSlot(SLOT, singleStack(stack));
+    }
+
+    void clearStrayStack() {
+        setStackInSlot(SLOT, ItemStack.EMPTY);
     }
 
     @Override
@@ -84,7 +93,7 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
 
         private Handler(ItemStack initial) {
             super(SLOT_COUNT);
-            setStackInSlot(SLOT, singleStack(initial));
+            setStackInSlot(SLOT, initial == null ? ItemStack.EMPTY : initial.copy());
         }
 
         @Override

@@ -98,6 +98,7 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
         return false;
     }
 
+    /** Drain one entire slot, including legacy overfull stacks when breaking the dispenser. */
     public ItemStack removeOne(int slot) {
         if (slot < 0 || slot >= items.size()) {
             return ItemStack.EMPTY;
@@ -167,8 +168,10 @@ public class FoodDispenserBlockEntity extends BlockEntity implements net.minecra
         if (stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        ItemStack out = stack.copyWithCount(1);
-        items.set(slot, ItemStack.EMPTY);
+        // External saves may contain more than a single portion in this slot.
+        int taken = Math.min(amount, stack.getCount());
+        ItemStack out = stack.copyWithCount(taken);
+        items.set(slot, taken == stack.getCount() ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - taken));
         changed();
         return out;
     }

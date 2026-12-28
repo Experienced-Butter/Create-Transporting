@@ -41,8 +41,8 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
         if (level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf) {
             ItemStack held = shelf.held();
             if (!held.isEmpty()) {
-                Block.popResource(level, pos, held.copyWithCount(1));
                 shelf.setHeld(ItemStack.EMPTY);
+                Block.popResource(level, pos, held.copy());
             }
         }
     }
@@ -55,12 +55,18 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
         BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
         if (!level.isClientSide) {
-            dropHeldFood(level, pos);
+            ItemStack held = level.getBlockEntity(pos) instanceof FoodShelfBlockEntity shelf
+                    ? shelf.held().copy() : ItemStack.EMPTY;
+            if (!level.removeBlock(pos, false)) {
+                return InteractionResult.FAIL;
+            }
+            if (!held.isEmpty()) {
+                Block.popResource(level, pos, held);
+            }
             if (player == null || !player.getAbilities().instabuild) {
                 Block.popResource(level, pos, new ItemStack(
                         com.experiencedbutter.villagetransit.registry.ModItems.FOOD_SHELF.get()));
             }
-            level.removeBlock(pos, false);
         }
         com.simibubi.create.content.equipment.wrench.IWrenchable.playRemoveSound(level, pos);
         return net.minecraft.world.InteractionResult.SUCCESS;
@@ -138,7 +144,9 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
                     player.displayClientMessage(Component.translatable("message.create_village_transit.food_full"), true);
                     return InteractResult.CONSUME;
                 }
-                FoodEating.eat(player, profile, held);
+                // Effect and inventory hooks can re-enter the shelf: detach the portion first.
+                shelf.consumePortion();
+                FoodEating.eat(player, profile, held.copyWithCount(1));
                 if (VTConfig.debugLogCateringConversion()) {
                     CateringLog.conversion("player eat: " + itemId(held) + " (shelf)");
                 }
@@ -148,11 +156,13 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
                     if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
                         stored = ContainerReturn.offer(serverLevel, shelf.structureId(), container);
                     }
-                    if (!stored && !player.getInventory().add(container)) {
-                        Block.popResource(level, pos, container);
+                    if (!stored) {
+                        player.getInventory().add(container);
+                        if (!container.isEmpty()) {
+                            Block.popResource(level, pos, container.copy());
+                        }
                     }
                 }
-                shelf.setHeld(ItemStack.EMPTY);
                 if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && shelf.structureId() != null) {
                     FoodDispensing.refillStructureShelf(serverLevel, shelf.structureId(), shelf);
                 }
@@ -167,13 +177,13 @@ public class FoodShelfBlock extends BaseEntityBlock implements com.simibubi.crea
         }
         // World shelf (depot behaviour): top-face click takes the existing portion back first, then places from hand.
         if (!held.isEmpty()) {
+            shelf.setHeld(ItemStack.EMPTY);
             player.getInventory().placeItemBackInInventory(held.copy());
             if (VTConfig.debugLogCateringConversion()) {
                 CateringLog.conversion("shelf take: " + itemId(held));
             }
-            shelf.setHeld(ItemStack.EMPTY);
         }
-        if (!emptyHand) {
+        if (!emptyHand && !stack.isEmpty() && shelf.held().isEmpty()) {
             placeFood(shelf, player, stack);
         }
         return InteractResult.CONSUME;

@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -98,7 +99,7 @@ public final class FoodDispensing {
                 }
             }
             if (placed) {
-                dispenser.removeOne(slot);
+                dispenser.removeItem(slot, 1);
                 moved++;
             }
         }
@@ -188,16 +189,57 @@ public final class FoodDispensing {
         return ItemStack.EMPTY;
     }
 
-    private static ItemStack extractPackagedFromVault(IItemHandler handler) {
+    static ItemStack extractPackagedFromVault(IItemHandler handler) {
         for (int slot = 0; slot < handler.getSlots(); slot++) {
-            if (Packaging.isPackaged(handler.getStackInSlot(slot))) {
-                ItemStack out = handler.extractItem(slot, 1, false);
-                if (!out.isEmpty()) {
-                    return out;
-                }
+            ItemStack source = handler.getStackInSlot(slot);
+            if (!Packaging.isPackaged(source)) {
+                continue;
+            }
+            // Extraction mixins may already unseal both previews and real results.
+            ItemStack before = source.copy();
+            ItemStack preview = handler.extractItem(slot, 1, true);
+            if (preview == null || preview.getCount() != 1 || !ItemStack.isSameItem(preview, before)) {
+                continue;
+            }
+            ItemStack out = extractChecked(handler, slot, before, 1);
+            if (!out.isEmpty()) {
+                return out;
             }
         }
         return ItemStack.EMPTY;
+    }
+
+    /** The item count removed from the source, not a simulated quantity, determines the transfer. */
+    private static ItemStack extractChecked(IItemHandler handler, int slot, ItemStack before, int amount) {
+        ItemStack out;
+        try {
+            out = handler.extractItem(slot, amount, false);
+        } catch (RuntimeException failure) {
+            out = ItemStack.EMPTY;
+        }
+        ItemStack after = handler.getStackInSlot(slot);
+        if (!after.isEmpty() && !ItemStack.isSameItemSameComponents(before, after)) {
+            return ItemStack.EMPTY; // never overwrite an unrelated replacement
+        }
+        int taken = before.getCount() - after.getCount();
+        if (taken <= 0) {
+            return ItemStack.EMPTY;
+        }
+        if (out != null && out.getCount() == taken && taken <= amount && ItemStack.isSameItem(out, before)) {
+            return out.copy();
+        }
+        restore(handler, slot, before, taken);
+        return ItemStack.EMPTY;
+    }
+
+    private static void restore(IItemHandler handler, int slot, ItemStack source, int amount) {
+        int returned = ContainerReturn.insertReal(handler, slot, source.copyWithCount(amount));
+        if (returned < amount && handler instanceof IItemHandlerModifiable modifiable) {
+            ItemStack current = handler.getStackInSlot(slot);
+            if (current.isEmpty() || ItemStack.isSameItemSameComponents(source, current)) {
+                modifiable.setStackInSlot(slot, source.copyWithCount(current.getCount() + amount - returned));
+            }
+        }
     }
 
     /** Containers owed from eaten food: into the train storage when possible, otherwise dropped at the station. */
@@ -208,30 +250,33 @@ public final class FoodDispensing {
         if (pending.isEmpty()) {
             return;
         }
-        var iterator = pending.iterator();
+        var iterator = pending.listIterator();
         while (iterator.hasNext()) {
-            ItemStack container = iterator.next();
+            ItemStack container = iterator.next().copy();
+            if (container.isEmpty()) {
+                iterator.remove();
+                continue;
+            }
             boolean stored = false;
             if (storages != null) {
                 for (IItemHandler handler : storages) {
-                    for (int slot = 0; slot < handler.getSlots(); slot++) {
-                        if (handler.insertItem(slot, container, true).isEmpty()) {
-                            handler.insertItem(slot, container.copy(), false);
-                            stored = true;
-                            break;
-                        }
-                    }
-                    if (stored) {
+                    if (ContainerReturn.insertIntoHandler(handler, container, false)) {
+                        stored = true;
                         break;
                     }
                 }
             }
-            if (!stored && level != null) {
+            if (!stored) {
+                iterator.set(container);
+                if (level == null || dropPos == null
+                        || !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) {
+                    continue;
+                }
                 net.minecraft.world.level.block.Block.popResource(level, dropPos, container.copy());
             }
+            iterator.remove();
             com.experiencedbutter.villagetransit.util.CateringLog.conversion(
                     "container: " + itemId(container) + (stored ? " -> train storage" : " -> dropped at station"));
-            iterator.remove();
         }
     }
 
@@ -261,14 +306,14 @@ public final class FoodDispensing {
                     continue;
                 }
                 if (placeOnShelf(manifest, shelfStorages, food)) {
-                    dispenser.removeOne(slot);
+                    dispenser.removeItem(slot, 1);
                     com.experiencedbutter.villagetransit.util.CateringLog.conversion(
                             "dispense: " + itemId(food) + " -> train shelf");
                     moved++;
                     continue;
                 }
                 if (trainStorage != null && placeInStorage(trainStorage, Packaging.pack(food))) {
-                    dispenser.removeOne(slot);
+                    dispenser.removeItem(slot, 1);
                     com.experiencedbutter.villagetransit.util.CateringLog.conversion(
                             "dispense: " + itemId(food) + " -> train vault (packaged)");
                     moved++;
@@ -285,7 +330,10 @@ public final class FoodDispensing {
                 if (shelf.getItem().isEmpty() && shelf.isItemValid(0, food)) {
                     // Our setter copies one portion; retain the defensive copy for custom setters.
                     shelf.setItem(shelf.getClass() == FoodShelfMountedStorage.class ? food : food.copyWithCount(1));
-                    return true;
+                    ItemStack placed = shelf.getItem();
+                    if (placed.getCount() == 1 && ItemStack.isSameItemSameComponents(placed, food)) {
+                        return true;
+                    }
                 }
             }
             return false;
@@ -306,11 +354,8 @@ public final class FoodDispensing {
             if (!(handler instanceof ItemVaultMountedStorage)) {
                 continue; // only Create item vaults may hold packaged food
             }
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                if (handler.insertItem(slot, stack, true).isEmpty()) {
-                    handler.insertItem(slot, stack, false);
-                    return true;
-                }
+            if (ContainerReturn.insertIntoHandler(handler, stack, false)) {
+                return true;
             }
         }
         return false;
@@ -424,6 +469,10 @@ public final class FoodDispensing {
     }
 
     private static int consolidateHandler(IItemHandler handler) {
+        // Merging is optional. Without a writable source slot a failed rollback has no safe destination.
+        if (!(handler instanceof IItemHandlerModifiable)) {
+            return 0;
+        }
         int moved = 0;
         int slots = handler.getSlots();
         for (int i = 0; i < slots; i++) {
@@ -432,7 +481,7 @@ public final class FoodDispensing {
                 continue;
             }
             int maxStackSize = target.getMaxStackSize();
-            if (maxStackSize <= 1) {
+            if (maxStackSize <= 1 || Packaging.isPackaged(target)) {
                 continue;
             }
             int room = maxStackSize - target.getCount();
@@ -444,27 +493,28 @@ public final class FoodDispensing {
                 }
                 int want = Math.min(room, other.getCount());
                 ItemStack simExtract = handler.extractItem(j, want, true);
-                if (simExtract.isEmpty()) {
+                if (simExtract == null || simExtract.isEmpty() || !ItemStack.isSameItemSameComponents(simExtract, other)) {
                     continue;
                 }
                 int attempt = Math.min(want, simExtract.getCount());
                 ItemStack simInsert = handler.insertItem(i, simExtract.copyWithCount(attempt), true);
+                if (simInsert == null || (!simInsert.isEmpty() && !ItemStack.isSameItemSameComponents(simInsert, other))) {
+                    continue;
+                }
                 int accepted = attempt - simInsert.getCount();
                 if (accepted <= 0) {
                     continue;
                 }
-                ItemStack extracted = handler.extractItem(j, accepted, false);
+                ItemStack source = other.copy();
+                ItemStack extracted = extractChecked(handler, j, source, accepted);
                 if (extracted.isEmpty()) {
                     continue;
                 }
-                ItemStack remainder = handler.insertItem(i, extracted, false);
-                if (!remainder.isEmpty()) {
-                    handler.insertItem(j, remainder, false);
-                    accepted -= remainder.getCount();
+                int inserted = ContainerReturn.insertReal(handler, i, extracted);
+                if (inserted < extracted.getCount()) {
+                    restore(handler, j, source, extracted.getCount() - inserted);
                 }
-                if (accepted > 0) {
-                    moved += accepted;
-                }
+                moved += inserted;
                 target = handler.getStackInSlot(i);
                 room = target.getMaxStackSize() - target.getCount();
             }
