@@ -23,8 +23,6 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
 
     private static final int SLOT = 0;
     private static final int SLOT_COUNT = 1;
-    private static final Runnable NO_OP_CHANGE_LISTENER = () -> {
-    };
 
     public static final MapCodec<FoodShelfMountedStorage> CODEC =
             ItemStack.OPTIONAL_CODEC.xmap(FoodShelfMountedStorage::new, FoodShelfMountedStorage::getItem)
@@ -38,7 +36,8 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
 
     protected FoodShelfMountedStorage(MountedItemStorageType<?> type, ItemStack stack) {
         super(type, new Handler(stack));
-        ((Handler) wrapped).onChange = () -> dirty = true;
+        // Attach only after the initial slot write: freshly mounted storage starts clean.
+        ((Handler) wrapped).owner = this;
     }
 
     public static FoodShelfMountedStorage fromShelf(FoodShelfBlockEntity shelf) {
@@ -57,7 +56,7 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
     @Override
     public void unmount(Level level, BlockState state, BlockPos pos, BlockEntity be) {
         if (be instanceof FoodShelfBlockEntity shelf) {
-            shelf.setHeld(getStackInSlot(0).copy());
+            shelf.setHeld(getStackInSlot(SLOT).copy());
         }
     }
 
@@ -75,13 +74,13 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
     public void afterSync(Contraption contraption, BlockPos pos) {
         BlockEntity be = contraption.getBlockEntityClientSide(pos);
         if (be instanceof FoodShelfBlockEntity shelf) {
-            shelf.setHeld(getStackInSlot(0).copy());
+            shelf.setHeld(getStackInSlot(SLOT).copy());
         }
     }
 
     /** Single-slot handler: supported, non-packaged food only, stack size one. */
     private static final class Handler extends ItemStackHandler {
-        private Runnable onChange = NO_OP_CHANGE_LISTENER;
+        private FoodShelfMountedStorage owner;
 
         private Handler(ItemStack initial) {
             super(SLOT_COUNT);
@@ -90,7 +89,9 @@ public class FoodShelfMountedStorage extends WrapperMountedItemStorage<ItemStack
 
         @Override
         protected void onContentsChanged(int slot) {
-            onChange.run();
+            if (owner != null) {
+                owner.dirty = true;
+            }
         }
 
         @Override

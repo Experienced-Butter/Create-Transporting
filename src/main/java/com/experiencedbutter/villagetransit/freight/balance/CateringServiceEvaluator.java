@@ -259,12 +259,11 @@ public final class CateringServiceEvaluator {
                     && totalCoverage >= settings.topCateringMinCoverage()
                     && topRatio >= settings.topCateringMinTopRatio()
                     && topCoverage >= thresholds.topMinTopCoverage();
-            boolean qualityMet = totalCoverage >= thresholds.qualityMinCoverage()
-                    && qualityRatio >= thresholds.qualityMinQualityRatio();
             if (topMet) {
                 tier = MealTier.TOP;
                 reason = REASON_TOP_THRESHOLDS_MET;
-            } else if (qualityMet) {
+            } else if (totalCoverage >= thresholds.qualityMinCoverage()
+                    && qualityRatio >= thresholds.qualityMinQualityRatio()) {
                 tier = MealTier.QUALITY;
                 reason = REASON_QUALITY_THRESHOLDS_MET;
             } else {
@@ -282,12 +281,11 @@ public final class CateringServiceEvaluator {
                 topRatio, topCoverage, multiplier, reason);
     }
 
-    private static double clamp01(double value) {
-        return Math.max(0.0d, Math.min(1.0d, value));
-    }
-
     private static double ratioOrZero(int numerator, int denominator) {
-        return denominator <= 0 ? 0.0d : clamp01((double) numerator / denominator);
+        if (denominator <= 0 || numerator <= 0) {
+            return 0.0d;
+        }
+        return numerator >= denominator ? 1.0d : (double) numerator / denominator;
     }
 
     private static void requireUnitInterval(double value, String name) {
