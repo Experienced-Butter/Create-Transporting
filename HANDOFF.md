@@ -444,3 +444,53 @@ o-minecraft-window 无残留进程；模组相关 ERROR/Exception（服务端/�
 - 产物：uild/libs/create_village_transit-0.4.0.jar（1,234,580 bytes，SHA-256 930E7E347F62DB6C88A6FE3A0A5F8178DE73A41EEDF78076E0537258A6361F92）；uild/debug-addon/create_village_transit_debug-0.1.2.jar（38,735 bytes，SHA-256 A83FC45802072B3B7AA470DB2A4E996F4BEB41E1F906AAF473A04B8E2213421D）；
 - 服务端/客户端实机冒烟：runServer 启动成功 Done (1.521s)!；runClientQuick 自动连接，服务端日志 Dev joined the game，客户端日志 Sound engine started；CloseMainWindow 后客户端 Stopping!、服务端 Dev left the game；RCON save-all flush + stop 优雅停止（All dimensions saved / Stopping server），两个 Gradle job 均 exit code 0；无残留 Minecraft 窗口；按 illagetransit|create_village_transit 检查服务端/客户端日志 ERROR/Exception 为 0；
 - 所有 13 个复审组及失败的 clientc 替换组均满足 ≥15 轮有效助手回复；工作区干净；未合并 main、未 push，合并时机仍由用户决定。
+
+## 四、astra-fix 危险漏洞排查与修复
+
+### 4.1 分支与子代理
+
+- 本地/远端 stra-fix 原先停留在旧提交 bc3882（已合并 main 的祖先），已确认祖先关系后 fast-forward 到 main 合并提交 c5de816（包含全部 stra-perf 优化与 HANDOFF 3.1 已知问题）；
+- 8 个 Astra 子代理并行/接续完成，实际助手回复均 ≥15 轮（约 24–30 轮）：stra-fix-aviationcore、stra-fix-aviationeconomy、stra-fix-clientstate、stra-fix-clientscreens、stra-fix-foodsafety、stra-fix-data、stra-fix-security、stra-fix-serverlogic；
+- 子代理写入或提供精确替换块，主代理统一审核、应用缺失补丁并在父会话构建/测试。
+
+### 4.2 已落地修复（提交 94b707e、99c6f60、6759f1d、e321083）
+
+- 航空（94b707e）：
+  - AviationSeats 计时由每数据弱键独立保存，修复 Long.MIN_VALUE 首次/后续维护溢出；全维度 live 并集 sweep、一次 prune；缺失/陈旧座位按所属维度与区块加载判断；最近村庄按已采样座位世界位置距离平方选择；
+  - AviationSplitWatch 改为每 ServerLevel 独立 Fleet 快照/firstSeen/继承/重同步/空索引，按维度隔离 split/merge，修复 hasConnector 未按 structureId 过滤及 nearestVillage 非最近问题；迁移仅子结构座位且保护既有乘客/餐食历史；
+  - AviationDocking 按 world data → GlobalPos → UUID 跟踪，按维度/灯/结构隔离 SEEN 与到站补客；灯删除/解绑/连接器失效清理；
+  - VillageTransitService 修复 unCensus incomplete 提前返回导致 truncated/保留上次计数分支不可达，改为标记 truncated 并退避重试、按配置保留/接受部分计数；
+  - AviationRules/AviationEconomy：分账余数按 UUID 自然序确定性分配；owner 与 rider 按 UUID 互斥；无收款人/无主/必须署名分支不发钱、不占小时额度；真实入账按余额差计费，小时窗口只消费真实入账；钱包债务/上限/Math.clamp/BigDecimal HALF_UP 大数精确；AviationTrack.maxClearance 判定、缺失 structureId 跳过、undock 回拨防护。
+- 客户端（99c6f60）：
+  - ClientEvents 跟踪客户端 Level，在登出、Level 卸载/切换、连接/玩家失效时清理站台/灯/目标选择/Outliner 状态；输入、tick、flush 前校验连接/玩家/区块加载与 SelectionMode 有效性；
+  - SelectionMode 不可变位置/空值校验；FoodDispenserTargeting/ReceivingBoxTargeting 仅在显示过自定义 Outliner key 时 remove，新增 hasChunkAt、HitResult.Type.BLOCK、连接/世界守卫与安全清理；
+  - MarketStationScreen 分离订单 2×64 / 市场组织 7×16 / 自动配置 5×20 窗口与滚动/点击；容错解析价格/订单金额/自动配置行，跳过非法 option/空 ID；动态 Language.getInstance() 检测替代跨界面静态英文名缓存并按需刷新幽灵物品名；搜索/刷新/配置编辑缓存与滚动复位修正；
+  - ReceivingBoxScreen 市场列表改 5×10 紧凑窗口避免遮挡物品槽（STORAGE_Y=96、INVENTORY_Y=144），可滚动窗口、提示移到搜索框旁、空筛选复用 markets、预构建显示标签；tooltip 使用屏幕坐标；
+  - VillageStationScreen 分隔线补 leftPos、tooltip 屏幕坐标、索引负值保护；PlatformLampScreen 关闭界面后玩家/世界/连接空保护与选择状态释放。
+- 食品（6759f1d）：
+  - FoodRegistry 移除 ConcurrentHashMap.computeIfAbsent 内嵌套构建，改为外部构建 + 线程重入/循环检测 + putIfAbsent 发布，动态酒饮不缓存、负缓存/反射/黑名单语义保留；
+  - FoodDispensing 分发改用 emoveItem(slot,1)、包装提取先模拟并核对实际扣量、待返还容器按真实余量保留/掉落、仓库合并核对实际插入余量；
+  - ContainerReturn 统一模拟/实插校验，部分插入只扣真实接受量并缩减调用方余量，异常/null 按可见差额核对，写入后校验物品/组件/件数；
+  - FoodDispenserBlockEntity emoveItem 保留剩余计数、emoveOne 破坏整槽掉落一致；FoodShelfBlockEntity setHeld/applyClientHeld 不再截断 N 件、NBT 完整读取、consumePortion 消耗 1；FoodShelfMountedStorage 挂载/CODEC 保全 N 件、非食品整栈 clearStrayStack；FoodFeeding 三条喂食各消耗 1、非食品进 pending；FoodShelfBlock 破坏/取回/吃食先分离余量并核对实际库存；Packaging 重复打包独立 1 份、解封恢复默认堆叠/原自定义名（临时 cvtransit:unsealed_components）、保留模拟解封与 Mixin 自动解封语义。
+- 核心/安全/货运/命令/网络（e321083）：
+  - VTCommand dockbind/dock 世界边界与缺灯校验、payouttest 0..59,999,999 且起终点边界；根命令权限 2 保留；
+  - MarketStationDataPayload GZIP 解压 1 MiB 资源预算（按 UTF-8 字节、越界返回空且不缓存）、发送端按字节与 32000 字符/完整行上限约束；
+  - ModNetwork 客户端 enqueueClient/ClientSession 连接+玩家+Level 校验（8 个客户端 handler），服务端 active/available/canActAt/mayInteract 守卫、灯槽位/目标边界、市场/组织动作距离/active、命令台 active+数量上限 100000、dispenser 目标范围/有限性/分类校验；order_cancel 使用真实 buyer，order_pack putPackage 失败不发放物品；
+  - 钱包/持久化：VillageTransitData.addBalance 同号溢出饱和 djustedBalance；FreightWorldData 完成/取消金额加法溢出校验、组织分账 splitWalletPayment 避免 mount*weight 溢出、NBT State 改按 modified UTF-8 长度 itsInlineState（60000 余量）与 writeState/eadState（解压受 MAX_JSON_CHARS 限制）、FreightStateCodec.MAX_JSON_CHARS；
+  - FreightOrder.validateWeights long 累加；ReceivingBox 结算回调重入/容量抢占保护 settlingId；SeatBoarding 只在成功占座后扣 FIFO、跳过空记录并清理旧餐费；ArrivalPipeline 负票款归零、payoutWindowSum 非负、ddBalance 按实际余额差报告 credited、提前标脏；DockBridge 继承链识别连接器、父类字段查找、收窄异常捕获、去冗余判断。
+- 新增纯单元回归 AviationSettlementRegressionTest（分账余数/守恒/无收款人/小时额度/余额钳制/owner 查找/边界，7 个测试）。子代理生成的若干依赖 Minecraft 类的测试（ClientInteractionLogoutResetTest、MarketStationOrderBudgetTest、AviationMaintenanceRegressionTest、FreightSaveBoundaryAstraTest）在当前纯 Java 测试 classpath 下无法编译，未纳入（未修改已有测试）。
+
+### 4.3 复审发现但本轮暂缓/未应用项（需后续评估或实机验证）
+
+1. stra-fix-serverlogic 2/3、3/3：FreightPackageSettlementService 登记包/方向/内容/回执提交校验、VillageMailboxService 实体/Create 包裹严格入口校验、ReceivingBoxBlockEntity processPackages/port sync 重入与镜像/拆箱去重；本轮已落地同组 1/3（权重/域箱重入/登车/到站钱包）与安全组 order_pack/cancel 修复，但完整 2/3+3/3 因涉及面广、需实机验证镜像/跨存档 exactly-once，未合入；残余风险：未登记/外部 orderId/target 覆盖、邮箱实体包入口、箱体 offlineBuffer 镜像竞争仍需后续处理。
+2. stra-fix-data 3/3：FreightStateCodec/FreightStatePersistence 的严格 JSON 结构/数量/递归深度/重复键/标量类型校验与保存失败保留上一合法 NBT 状态（previousState）未完整合入；本轮合入 MUTF 阈值、溢出/分账、MAX_JSON_CHARS 常量和读压缩上限；残余风险：恶意/损坏 JSON 的资源消耗、重复键、数字/布尔宽松解析、写失败后旧状态保留仍待后续加固。
+3. stra-fix-security 其余未落盘替换：VTConfig/CateringLog/Mixin/所有权规则未做开放式安全审计；服务端动作范围常量保留原 64 格（未采用子代理提出的统一 8 格收紧，避免未经实机验证的玩法回归）；ModNetwork 反射 catch 仍为 Throwable。
+4. 客户端/游戏行为需实机进一步验证：市场自动页/配置页滚动点击、收货箱紧凑列表与 tooltip、PlatformLampScreen 关闭交互、网络旧回调连接校验、航空跨维度维护/分体迁移、食品多件 NBT 挂载/卸载/打包解封、命令边界与权限；静态测试/冒烟仅验证启动与加入，未逐项手工操作界面。
+
+### 4.4 astra-fix 最终验收
+
+- 清理构建 + debug addon：gradlew.bat clean build debugAddonJar --offline --no-watch-fs --console=plain → BUILD SUCCESSFUL（17s，12 tasks）；
+- 全部单元测试强制重跑：gradlew.bat test --offline --no-watch-fs --console=plain --rerun-tasks → BUILD SUCCESSFUL（20s），**45 套件 / 364 测试，0 failures**（原 44/357 + 新增 AviationSettlementRegressionTest 7）；
+- 产物：uild/libs/create_village_transit-0.4.0.jar（1,257,708 bytes，SHA-256 8BE967D2A735B1964B0F47C5FC206943416EC1F7A984A539CD8FB1F4F67FB3C2）；uild/debug-addon/create_village_transit_debug-0.1.2.jar（38,735 bytes，SHA-256  CD0A64B9949F18503CF858236141AACF9C3ED68855F8820FA86DB4CE263046E）；
+- 服务端/客户端实机冒烟：runServer 启动成功；runClientQuick 自动加入，服务端日志 Dev joined the game，客户端 Sound engine started；窗口关闭后客户端 Stopping!、服务端 Dev left the game；RCON save-all flush + stop 优雅停止，两个 Gradle job 均 exit code 0；无残留 Minecraft 窗口；按 illagetransit|create_village_transit 检查服务端/客户端日志 ERROR/Exception 为 0；
+- 分支 stra-fix；未合并 main、未 push；后续合入/推送由用户决定。
