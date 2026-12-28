@@ -160,13 +160,13 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
 
     private static int[] lineEnds(String text) {
         int lineCount = 1;
-        for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == '\n') lineCount++;
+        for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
+            lineCount++;
         }
         int[] ends = new int[lineCount + 1];
         int line = 1;
-        for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == '\n') ends[line++] = i;
+        for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
+            ends[line++] = i;
         }
         ends[lineCount] = text.length();
         return ends;
