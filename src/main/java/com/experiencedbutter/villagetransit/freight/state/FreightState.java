@@ -44,6 +44,9 @@ public final class FreightState {
     private final LinkedHashMap<String, Market> markets = new LinkedHashMap<>();
     private final LinkedHashMap<String, TradeOrganization> organizations = new LinkedHashMap<>();
     private final LinkedHashMap<String, FreightOrder> orders = new LinkedHashMap<>();
+    // Cache only the insertion-ordered structure. Order objects remain live, and a structural
+    // change drops this reference rather than mutating any previously returned snapshot.
+    private Map<String, FreightOrder> orderSnapshot;
     private final LinkedHashMap<String, FreightPackage> packages = new LinkedHashMap<>();
     private long nextMarketSequence = 1L;
 
@@ -482,7 +485,9 @@ public final class FreightState {
      */
     public boolean putOrder(FreightOrder order) {
         Objects.requireNonNull(order, "order");
-        return orders.putIfAbsent(order.id(), order) == null;
+        if (orders.putIfAbsent(order.id(), order) != null) return false;
+        orderSnapshot = null;
+        return true;
     }
 
     public Optional<FreightOrder> order(String orderId) {
@@ -497,12 +502,15 @@ public final class FreightState {
         if (orderId == null || orderId.isBlank()) {
             return false;
         }
-        return orders.remove(orderId.trim()) != null;
+        if (orders.remove(orderId.trim()) == null) return false;
+        orderSnapshot = null;
+        return true;
     }
 
     /** Read-only snapshot of all orders keyed by order id, in insertion order. */
     public Map<String, FreightOrder> orders() {
-        return Collections.unmodifiableMap(new LinkedHashMap<>(orders));
+        if (orderSnapshot == null) orderSnapshot = new LinkedHashMap<>(orders);
+        return Collections.unmodifiableMap(orderSnapshot);
     }
 
     /**

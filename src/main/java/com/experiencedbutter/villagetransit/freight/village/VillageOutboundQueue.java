@@ -6,7 +6,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -145,7 +144,7 @@ public final class VillageOutboundQueue {
     private final Deque<String> queued = new ArrayDeque<>();
     /** All queued or materialized order ids, kept in sync for O(1) duplicate checks. */
     private final Set<String> pendingOrderIds = new HashSet<>();
-    private final Set<String> completedOrderIds = new LinkedHashSet<>();
+    private final Set<String> completedOrderIds = new HashSet<>();
     private QueuedPackage boxPackage;
     private long packageSequence;
 
@@ -254,7 +253,7 @@ public final class VillageOutboundQueue {
         if (freeStorageSlots < 0) {
             throw new IllegalArgumentException("freeStorageSlots must be >= 0");
         }
-        List<QueuedPackage> loaded = new ArrayList<>();
+        List<QueuedPackage> loaded = new ArrayList<>(Math.min(freeStorageSlots, totalPending()));
         int fromBox = 0;
         int fromQueue = 0;
         int remaining = freeStorageSlots;

@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -142,11 +141,9 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
         return Collections.unmodifiableList(out);
     }
 
-    private static <K extends Enum<K>> Map<K, List<TemplateEntry>> copyEnumMap(Map<K, List<TemplateEntry>> source) {
-        Map<K, List<TemplateEntry>> frozen = new LinkedHashMap<>(source.size());
-        for (Map.Entry<K, List<TemplateEntry>> entry : source.entrySet()) {
-            frozen.put(entry.getKey(), List.copyOf(entry.getValue()));
-        }
+    private static <K extends Enum<K>> Map<K, List<TemplateEntry>> copyEnumMap(EnumMap<K, List<TemplateEntry>> source) {
+        EnumMap<K, List<TemplateEntry>> frozen = new EnumMap<>(source);
+        frozen.replaceAll((key, entries) -> List.copyOf(entries));
         return Collections.unmodifiableMap(frozen);
     }
 
@@ -156,12 +153,12 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
 
     /** Mutable builder; each setter replaces the whole entry list for its key. */
     public static final class Builder {
-        private final Map<VillageProfession, List<TemplateEntry>> professionSupply =
+        private final EnumMap<VillageProfession, List<TemplateEntry>> professionSupply =
                 new EnumMap<>(VillageProfession.class);
-        private final Map<VillageProfession, List<TemplateEntry>> professionDemand =
+        private final EnumMap<VillageProfession, List<TemplateEntry>> professionDemand =
                 new EnumMap<>(VillageProfession.class);
-        private final Map<BiomeCategory, List<TemplateEntry>> biomeSupply = new EnumMap<>(BiomeCategory.class);
-        private final Map<BiomeCategory, List<TemplateEntry>> biomeDemand = new EnumMap<>(BiomeCategory.class);
+        private final EnumMap<BiomeCategory, List<TemplateEntry>> biomeSupply = new EnumMap<>(BiomeCategory.class);
+        private final EnumMap<BiomeCategory, List<TemplateEntry>> biomeDemand = new EnumMap<>(BiomeCategory.class);
         private List<TemplateEntry> genericDemand = new ArrayList<>();
 
         private Builder() {
@@ -212,7 +209,7 @@ public final class DefaultOrderTemplates implements OrderTemplateProvider {
         }
 
         public Builder genericDemand(List<TemplateEntry> entries) {
-            genericDemand = new ArrayList<>(nonNull(entries));
+            genericDemand = nonNull(entries);
             return this;
         }
 

@@ -295,12 +295,12 @@ public final class VillageOrderGenerator {
                 buyerSold.add(entry.itemId());
             }
         }
-        List<Pool> buyerDemandPools = filterDemandPools(buildPools(templates.demandTemplates(buyer), buyer,
-                OrderKind.VILLAGE_PURCHASE, catalog), buyerSold);
+        List<Pool> buyerDemandPools = buildPools(templates.demandTemplates(buyer), buyer,
+                OrderKind.VILLAGE_PURCHASE, catalog);
         Set<String> wantedByBuyer = new HashSet<>();
         for (Pool pool : buyerDemandPools) {
             for (TemplateEntry entry : pool.entries()) {
-                wantedByBuyer.add(entry.itemId());
+                if (!buyerSold.contains(entry.itemId())) wantedByBuyer.add(entry.itemId());
             }
         }
         if (wantedByBuyer.isEmpty()) {
@@ -496,11 +496,7 @@ public final class VillageOrderGenerator {
             if (!usedItems.add(entry.itemId())) {
                 continue;
             }
-            Optional<ItemValueSpec> spec = catalog.spec(entry.itemId());
-            if (spec.isEmpty()) {
-                continue;
-            }
-            long unitPrice = catalog.pricing().unitPrice(spec.get(), side);
+            long unitPrice = catalog.unitPrice(entry.itemId(), side);
             if (unitPrice <= 0L) {
                 continue;
             }
