@@ -42,7 +42,7 @@ public final class ArrivalPipeline {
                                 long now, VTConfig.Snapshot cfg, boolean forceAll, boolean allowBoarding) {
         ArrivalSettlement.Result settlement = ArrivalSettlement.settle(manifest, village, villageKey, now, cfg, data,
                 forceAll);
-        long paid = settlement.total();
+        long paid = Math.max(0L, settlement.total());
         long credited = 0L;
 
         if (paid > 0) {
@@ -60,22 +60,27 @@ public final class ArrivalPipeline {
                     village.payoutWindowStartTick = now;
                     village.payoutWindowSum = 0;
                 }
+                village.payoutWindowSum = Math.max(0L, village.payoutWindowSum);
                 long room = cfg.hourlyCapPerStation - village.payoutWindowSum;
                 paid = Math.max(0L, Math.min(paid, room));
                 village.payoutWindowSum += paid;
             }
             if (owner != null && paid > 0) {
-                data.addBalance(owner, paid);
-                credited = paid;
+                long before = data.balance(owner);
+                long delta = before > 0L ? Math.min(paid, Long.MAX_VALUE - before) : paid;
+                if (delta > 0L && before < cfg.maxBalance) {
+                    long after = data.addBalance(owner, delta);
+                    credited = after > before ? after - before : 0L;
+                }
             }
         }
 
+        data.setDirty();
         int boarded = allowBoarding ? SeatBoarding.board(manifest, seats, playerSeats, village) : 0;
         int alighted = settlement.alighted();
         int stayed = settlement.stayed();
         VillageTransitApi.fireArrival(new ArrivalSummary(owner, false, villageKey,
                 alighted, stayed, boarded, paid, owner));
-        data.setDirty();
         return new Outcome(paid, credited, alighted, stayed, boarded);
     }
 }

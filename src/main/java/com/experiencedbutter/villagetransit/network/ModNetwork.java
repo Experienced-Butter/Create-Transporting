@@ -23,6 +23,7 @@ import java.util.List;
 public final class ModNetwork {
 
     private static final double ACTION_RANGE_SQR = 64.0 * 64.0;
+    private static final double LAMP_LINK_RANGE_SQR = 64.0 * 64.0;
     private static final double RECEIVING_BOX_RANGE_SQR = 8.0 * 8.0;
 
     // Resolve only on the client, after the dist check. Failed lookups stay retryable.
@@ -31,8 +32,53 @@ public final class ModNetwork {
     private static volatile Method marketStationOpen;
     private static volatile Method organizationOpen;
 
-    private static boolean tooFar(ServerPlayer player, BlockPos pos, double rangeSqr) {
-        return player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > rangeSqr;
+    private static boolean active(ServerPlayer player) {
+        return player.isAlive() && !player.isRemoved() && !player.isSpectator()
+                && player.serverLevel().getServer().getPlayerList().getPlayer(player.getUUID()) == player;
+    }
+
+    private static boolean available(ServerLevel level, BlockPos pos) {
+        return pos != null && level.isInWorldBounds(pos) && level.isLoaded(pos);
+    }
+
+    private static boolean canActAt(ServerPlayer player, BlockPos pos, double rangeSqr) {
+        ServerLevel level = player.serverLevel();
+        return active(player) && available(level, pos)
+                && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= rangeSqr
+                && level.mayInteract(player, pos);
+    }
+
+    private static void enqueueClient(IPayloadContext context,
+            java.util.function.Consumer<net.minecraft.world.entity.player.Player> work) {
+        if (!FMLEnvironment.dist.isClient()) return;
+        final net.minecraft.world.entity.player.Player player;
+        final net.minecraft.world.level.Level level;
+        try {
+            player = context.player();
+            if (player == null) return;
+            level = player.level();
+        } catch (RuntimeException staleContext) {
+            return;
+        }
+        context.enqueueWork(() -> {
+            if (ClientSession.current(context, player, level)) work.accept(player);
+        });
+    }
+
+    private static final class ClientSession {
+        static boolean current(IPayloadContext context, net.minecraft.world.entity.player.Player player,
+                               net.minecraft.world.level.Level level) {
+            try {
+                var client = net.minecraft.client.Minecraft.getInstance();
+                if (client == null || level == null || client.level != level || player.level() != level
+                        || client.player != player || player.isRemoved() || context.player() != player) return false;
+                var listener = client.getConnection();
+                return listener != null && listener.getConnection() == context.connection()
+                        && listener.getConnection().isConnected();
+            } catch (RuntimeException staleContext) {
+                return false;
+            }
+        }
     }
 
     private static String trimOrEmpty(String value) {
@@ -68,7 +114,7 @@ public final class ModNetwork {
                 ModNetwork::handleReceivingBoxData);
     }
     private static void handleData(StationDataPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
+        enqueueClient(context, player -> {
             if (FMLEnvironment.dist.isClient()) {
                 com.experiencedbutter.villagetransit.client.ClientStationCache.put(payload);
             }
@@ -82,7 +128,7 @@ public final class ModNetwork {
             }
             ServerLevel level = player.serverLevel();
             BlockPos pos = payload.pos();
-            if (tooFar(player, pos, ACTION_RANGE_SQR)) {
+            if (!canActAt(player, pos, ACTION_RANGE_SQR)) {
                 return;
             }
             if (!level.getBlockState(pos).is(ModBlocks.VILLAGE_STATION.get())) {
@@ -137,13 +183,13 @@ public final class ModNetwork {
     }
 
     private static void handleLampData(LampDataPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
+        enqueueClient(context, player -> {
             if (FMLEnvironment.dist.isClient()) {
                 com.experiencedbutter.villagetransit.client.ClientLampCache.put(payload);
                 com.experiencedbutter.villagetransit.client.LampOutline.show(payload.pos(),
                         payload.hasVillage() ? payload.villagePos() : null,
                         payload.hasStation() ? payload.stationPos() : null,
-                        net.minecraft.client.Minecraft.getInstance().level.dimension());
+                        player.level().dimension());
             }
         });
     }
@@ -155,7 +201,8 @@ public final class ModNetwork {
             }
             ServerLevel level = player.serverLevel();
             BlockPos lampPos = payload.lampPos();
-            if (tooFar(player, lampPos, ACTION_RANGE_SQR)) {
+            if (!canActAt(player, lampPos, LAMP_LINK_RANGE_SQR) || payload.slot() < 0 || payload.slot() > 2
+                    || payload.target() == null || !level.isInWorldBounds(payload.target())) {
                 return;
             }
             var result = com.experiencedbutter.villagetransit.village.LampBinding.bind(
@@ -178,7 +225,8 @@ public final class ModNetwork {
             }
             ServerLevel level = player.serverLevel();
             BlockPos lampPos = payload.lampPos();
-            if (tooFar(player, lampPos, ACTION_RANGE_SQR)) {
+            if (!canActAt(player, lampPos, ACTION_RANGE_SQR)
+                    || !level.getBlockState(lampPos).is(ModBlocks.PLATFORM_LAMP.get())) {
                 return;
             }
             var server = player.getServer();
@@ -240,7 +288,7 @@ public final class ModNetwork {
         });
     }
     private static void handleShelfSync(ShelfSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> com.experiencedbutter.villagetransit.client.ClientShelfSync
+        enqueueClient(context, player -> com.experiencedbutter.villagetransit.client.ClientShelfSync
                 .apply(payload.pos(), payload.held()));
     }
     private static void handleReceivingBoxAction(ReceivingBoxActionPayload payload, IPayloadContext context) {
@@ -250,7 +298,7 @@ public final class ModNetwork {
             }
             ServerLevel level = player.serverLevel();
             BlockPos pos = payload.pos();
-            if (tooFar(player, pos, RECEIVING_BOX_RANGE_SQR)
+            if (!canActAt(player, pos, RECEIVING_BOX_RANGE_SQR)
                     || !(level.getBlockEntity(pos)
                     instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxBlockEntity box)) {
                 return;
@@ -343,7 +391,7 @@ public final class ModNetwork {
     }
 
     private static void handleReceivingBoxData(ReceivingBoxDataPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
+        enqueueClient(context, player -> {
             if (FMLEnvironment.dist.isClient()) {
                 try {
                     Method apply = receivingBoxApply;
@@ -360,7 +408,7 @@ public final class ModNetwork {
     }
 
     private static void handleFreightOverview(FreightOverviewPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
+        enqueueClient(context, player -> {
             if (FMLEnvironment.dist.isClient()) {
                 try {
                     Method open = freightOverviewOpen;
@@ -379,7 +427,7 @@ public final class ModNetwork {
 
     private static void handleFreightConsoleAction(FreightConsoleActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player) || !player.hasPermissions(2)) {
+            if (!(context.player() instanceof ServerPlayer player) || !active(player) || !player.hasPermissions(2)) {
                 return;
             }
             var server = player.getServer();
@@ -417,9 +465,14 @@ public final class ModNetwork {
                                 + " status=" + receipt.status() + " targetCycle=" + receipt.targetCycle();
                     }
                     case "order_cancel" -> {
+                        var order = wd.state().order(a).orElse(null);
+                        if (order == null) {
+                            yield "unknown order: " + a;
+                        }
+                        // The admin acts for the real buyer; retain the operator name as the reason.
                         var receipt = wd.submitAction(server,
                                 new com.experiencedbutter.villagetransit.freight.engine.CancelOrderAction(
-                                        a, com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(actor), actor));
+                                        a, order.buyer(), actor));
                         yield "queued cancel " + a + " action=" + receipt.actionId()
                                 + " status=" + receipt.status() + " targetCycle=" + receipt.targetCycle();
                     }
@@ -438,9 +491,10 @@ public final class ModNetwork {
                         var contents = java.util.Map.of(b, 1);
                         var domainPackage = com.experiencedbutter.villagetransit.freight.FreightPackage.inBox(
                                 packageId, a, targetAddress, false, contents, System.currentTimeMillis());
-                        if (state.putPackage(domainPackage)) {
-                            wd.markDirty();
+                        if (!state.putPackage(domainPackage)) {
+                            yield "package registration failed for order " + a;
                         }
+                        wd.markDirty();
                         var stack = com.experiencedbutter.villagetransit.freight.box.FreightPackageItem.create(
                                 packageId, a, targetAddress, false, contents);
                         if (!player.getInventory().add(stack)) {
@@ -481,6 +535,9 @@ public final class ModNetwork {
                         if (count <= 0) {
                             yield "count must be positive";
                         }
+                        if (count > 100_000) {
+                            yield "count must not exceed 100000";
+                        }
                         String orderId = left[0].trim();
                         var buyer = com.experiencedbutter.villagetransit.freight.TradeEntityRef.village(left[1].trim());
                         var order = com.experiencedbutter.villagetransit.freight.FreightOrder.villageDemand(
@@ -506,7 +563,7 @@ public final class ModNetwork {
     }
 
     private static void handleMarketStationData(MarketStationDataPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
+        enqueueClient(context, player -> {
             if (FMLEnvironment.dist.isClient()) {
                 try {
                     Method open = marketStationOpen;
@@ -524,7 +581,7 @@ public final class ModNetwork {
 
     private static void handleMarketStationAction(MarketStationActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer player) {
+            if (context.player() instanceof ServerPlayer player && canActAt(player, payload.pos(), ACTION_RANGE_SQR)) {
                 com.experiencedbutter.villagetransit.freight.market.MarketStationService.handleAction(
                         player, payload.pos(), payload.op(), payload.value());
             }
@@ -532,7 +589,7 @@ public final class ModNetwork {
     }
 
     private static void handleOrgData(OrgDataPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
+        enqueueClient(context, player -> {
             if (FMLEnvironment.dist.isClient()) {
                 try {
                     Method open = organizationOpen;
@@ -550,16 +607,15 @@ public final class ModNetwork {
 
     private static void handleOrgAction(OrgActionPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer player) {
+            if (context.player() instanceof ServerPlayer player && active(player)) {
                 com.experiencedbutter.villagetransit.freight.market.OrganizationService.handleAction(
                         player, payload.op(), payload.orgId(), payload.value(), payload.allowCreate());
             }
         });
     }
     private static void handleDispenserTargetRequest(DispenserTargetRequestPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            var player = context.player();
-            if (player != null && player.getMainHandItem().getItem()
+        enqueueClient(context, player -> {
+            if (player.getMainHandItem().getItem()
                     instanceof com.experiencedbutter.villagetransit.freight.box.ReceivingBoxItem) {
                 com.experiencedbutter.villagetransit.client.ReceivingBoxTargeting.flushSettings(payload.placedPos());
             } else {
@@ -576,19 +632,14 @@ public final class ModNetwork {
             ServerLevel level = player.serverLevel();
             BlockPos dispenserPos = payload.dispenserPos();
             BlockPos targetPos = payload.targetPos();
-            if (tooFar(player, dispenserPos, ACTION_RANGE_SQR)) {
-                return;
-            }
+            if (!canActAt(player, dispenserPos, ACTION_RANGE_SQR) || !available(level, targetPos)) return;
             int type = payload.targetType();
-            if (type == com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE
-                    || com.experiencedbutter.villagetransit.food.DispenserTargets.classify(level, targetPos) != type) {
-                return;
-            }
             double range = com.experiencedbutter.villagetransit.config.VTConfig.cateringDispenserBindRange() + 2.0;
-            if (!net.minecraft.world.phys.Vec3.atCenterOf(targetPos).closerThan(
-                    net.minecraft.world.phys.Vec3.atBottomCenterOf(dispenserPos), range)) {
-                return;
-            }
+            if (type == com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity.TARGET_NONE
+                    || !Double.isFinite(range) || range <= 0
+                    || !net.minecraft.world.phys.Vec3.atCenterOf(targetPos).closerThan(
+                            net.minecraft.world.phys.Vec3.atBottomCenterOf(dispenserPos), range)
+                    || com.experiencedbutter.villagetransit.food.DispenserTargets.classify(level, targetPos) != type) return;
             var be = level.getBlockEntity(dispenserPos);
             if (be instanceof com.experiencedbutter.villagetransit.food.FoodDispenserBlockEntity dispenser) {
                 dispenser.setTarget(level, type, targetPos);

@@ -27,28 +27,25 @@ public final class SeatBoarding {
         Map<TrainManifest.SeatKey, ItemStack> occupied = manifest.seats();
         Map<TrainManifest.SeatKey, Double> distances = manifest.seatTravelDistance();
         int boarded = 0;
+        int consumed = 0;
         try {
             for (TrainManifest.SeatKey seat : seats) {
-                if (playerSeats.contains(seat) || occupied.containsKey(seat)) {
-                    continue;
-                }
-                ItemStack passenger = waiting.get(boarded);
-                boarded++;
-                occupied.put(seat, passenger);
+                if (seat == null || seat.local() == null || playerSeats.contains(seat) || occupied.containsKey(seat)) continue;
+                while (consumed < waiting.size() && (waiting.get(consumed) == null || waiting.get(consumed).isEmpty())) consumed++;
+                if (consumed == waiting.size()) break;
+                ItemStack passenger = waiting.get(consumed);
+                manifest.mealCount().remove(seat);
+                manifest.mealBonus().remove(seat);
+                manifest.mealValues().remove(seat);
                 distances.put(seat, 0.0);
-                if (boarded == waiting.size()) {
-                    break;
-                }
+                occupied.put(seat, passenger);
+                consumed++;
+                boarded++;
+                if (consumed == waiting.size()) break;
             }
         } finally {
-            // Compact the ArrayList only once, including when a later seat fails mid-boarding.
-            if (boarded == 1) {
-                waiting.remove(0);
-            } else if (boarded > 1 && boarded == waiting.size()) {
-                waiting.clear();
-            } else if (boarded > 1) {
-                waiting.subList(0, boarded).clear();
-            }
+            if (consumed == waiting.size()) waiting.clear();
+            else if (consumed > 0) waiting.subList(0, consumed).clear();
         }
         return boarded;
     }

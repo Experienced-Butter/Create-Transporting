@@ -49,6 +49,8 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
 
     private static final String GZ_PREFIX = "GZ:";
     private static final int MAX_ORDERS_PAYLOAD = 32000;
+    // Use the same byte budget on both ends, independent of the GZIP compression ratio.
+    static final int MAX_ORDERS_BYTES = 1 << 20;
     private static final int COMPRESSED_CACHE_LIMIT = 8;
     private static final Map<String, String> COMPRESSED_ORDERS_CACHE =
             new LinkedHashMap<>(COMPRESSED_CACHE_LIMIT, 0.75f, true) {
@@ -67,7 +69,9 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
 
     /** Orders text as sent by the server, transparently decompressing the large-list form. */
     public String ordersText() {
-        if (ordersList == null || !ordersList.startsWith(GZ_PREFIX)) return ordersList == null ? "" : ordersList;
+        if (ordersList == null) return "";
+        if (!ordersList.startsWith(GZ_PREFIX)) return ordersList;
+        if (ordersList.length() > 32767) return "";
         synchronized (DECOMPRESSED_ORDERS_CACHE) {
             String cached = DECOMPRESSED_ORDERS_CACHE.get(ordersList);
             if (cached != null) {
@@ -77,7 +81,9 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
         try {
             byte[] compressed = Base64.getDecoder().decode(ordersList.substring(GZ_PREFIX.length()));
             try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
-                String decoded = new String(gz.readAllBytes(), StandardCharsets.UTF_8);
+                byte[] bytes = gz.readNBytes(MAX_ORDERS_BYTES + 1);
+                if (bytes.length > MAX_ORDERS_BYTES) return "";
+                String decoded = new String(bytes, StandardCharsets.UTF_8);
                 synchronized (DECOMPRESSED_ORDERS_CACHE) {
                     DECOMPRESSED_ORDERS_CACHE.put(ordersList, decoded);
                 }
@@ -94,8 +100,17 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
      * so opening a busy market station can never kick the client.
      */
     public MarketStationDataPayload withCompressedOrders() {
-        String plain = ordersList == null ? "" : ordersList;
-        if (plain.length() <= 28000) return this;
+        if (ordersList == null) {
+            return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
+                    marketsList, orgsList, "", configsList, refreshOnly);
+        }
+        if (ordersList.length() <= 28000) return this;
+        String plain = ordersList;
+        // Bound the line index and temporary UTF-8 buffer even before measuring exact bytes.
+        if (plain.length() > MAX_ORDERS_BYTES) {
+            int end = plain.lastIndexOf('\n', MAX_ORDERS_BYTES);
+            plain = end < 0 ? "" : plain.substring(0, end);
+        }
         String encoded = cachedEncodeOrders(plain);
         if (encoded != null && encoded.length() <= MAX_ORDERS_PAYLOAD) {
             return new MarketStationDataPayload(pos, marketId, marketName, orgId, orgName,
@@ -148,11 +163,13 @@ public record MarketStationDataPayload(BlockPos pos, String marketId, String mar
 
     private static String encodeOrders(String plain) {
         try {
+            byte[] bytes = plain.getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > MAX_ORDERS_BYTES) return null;
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             try (GZIPOutputStream gz = new GZIPOutputStream(bos)) {
-                gz.write(plain.getBytes(StandardCharsets.UTF_8));
+                gz.write(bytes);
             }
-        return GZ_PREFIX + Base64.getEncoder().encodeToString(bos.toByteArray());
+            return GZ_PREFIX + Base64.getEncoder().encodeToString(bos.toByteArray());
         } catch (Exception e) {
             return null;
         }

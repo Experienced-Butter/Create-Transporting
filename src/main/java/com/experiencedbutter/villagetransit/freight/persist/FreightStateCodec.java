@@ -52,6 +52,7 @@ import java.util.Map;
  * <p>Thread-safe: the codec is stateless apart from a shared immutable Gson instance.</p>
  */
 public final class FreightStateCodec {
+    public static final int MAX_JSON_CHARS = 32 * 1024 * 1024;
 
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 

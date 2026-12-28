@@ -69,10 +69,20 @@ public final class VTCommand {
                                                                             int cy = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "cy");
                                                                             int cz = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "cz");
                                                                             var level = context.getSource().getLevel();
-                                                                            var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(context.getSource().getServer());
-                                                                            var lampKey = GlobalPos.of(level.dimension(), new BlockPos(lx, ly, lz));
+                                                                            BlockPos lampPos = new BlockPos(lx, ly, lz);
+                                                                            BlockPos connectorPos = new BlockPos(cx, cy, cz);
+                                                                            if (!level.isInWorldBounds(lampPos) || !level.isInWorldBounds(connectorPos)) {
+                                                                                context.getSource().sendFailure(Component.literal("dockbind: position outside level bounds"));
+                                                                                return 0;
+                                                                            }
+                                                                            var data = VillageTransitData.get(context.getSource().getServer());
+                                                                            var lampKey = GlobalPos.of(level.dimension(), lampPos);
                                                                             var lamp = data.getLamp(lampKey);
-                                                                            lamp.connectorPos = GlobalPos.of(level.dimension(), new BlockPos(cx, cy, cz));
+                                                                            if (lamp == null) {
+                                                                                context.getSource().sendFailure(Component.literal("dockbind: no lamp registered at " + lampPos.toShortString()));
+                                                                                return 0;
+                                                                            }
+                                                                            lamp.connectorPos = GlobalPos.of(level.dimension(), connectorPos);
                                                                             data.setDirty();
                                                                             String message = "dockbind: lamp=" + lampKey.pos().toShortString()
                                                                 + " connector=" + lamp.connectorPos.pos().toShortString();
@@ -80,11 +90,17 @@ public final class VTCommand {
                                                                             com.experiencedbutter.villagetransit.CreateVillageTransit.LOGGER.info("[dock] {}", message);
                                                                             return 1;
                                                                         }))))))))                .then(Commands.literal("payouttest")
-                        .then(Commands.argument("distance", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0))
+                        .then(Commands.argument("distance", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 59_999_999))
                                 .executes(context -> {
                                     int distance = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "distance");
                                     var level = context.getSource().getLevel();
-                                    var data = com.experiencedbutter.villagetransit.data.VillageTransitData.get(level.getServer());
+                                    BlockPos arrivalPos = BlockPos.containing(context.getSource().getPosition());
+                                    BlockPos originPos = arrivalPos.offset(distance, 0, 0);
+                                    if (!level.isInWorldBounds(arrivalPos) || !level.isInWorldBounds(originPos)) {
+                                        context.getSource().sendFailure(Component.literal("payouttest: position outside level bounds"));
+                                        return 0;
+                                    }
+                                    var data = VillageTransitData.get(level.getServer());
                                     Object sub = null;
                                     for (Object candidate : com.experiencedbutter.villagetransit.aviation.SableBridge.allSubLevels(level)) {
                                         sub = candidate;
@@ -94,16 +110,13 @@ public final class VTCommand {
                                         context.getSource().sendFailure(Component.literal("payouttest: no structure loaded"));
                                         return 0;
                                     }
-                                    var arrival = net.minecraft.core.GlobalPos.of(level.dimension(),
-                                            net.minecraft.core.BlockPos.containing(context.getSource().getPosition()));
+                                    var arrival = GlobalPos.of(level.dimension(), arrivalPos);
                                     var sample = new java.util.ArrayList<com.experiencedbutter.villagetransit.passenger.PassengerData>();
                                     for (int i = 0; i < 3; i++) {
                                         sample.add(new com.experiencedbutter.villagetransit.passenger.PassengerData(
                                                 com.experiencedbutter.villagetransit.passenger.PassengerPurpose.TRAVEL,
                                                 100,
-                                                net.minecraft.core.GlobalPos.of(level.dimension(),
-                                                        net.minecraft.core.BlockPos.containing(context.getSource().getPosition())
-                                                                .offset(distance, 0, 0)),
+                                                GlobalPos.of(level.dimension(), originPos),
                                                 level.getGameTime()));
                                     }
                                     var payout = com.experiencedbutter.villagetransit.aviation.AviationEconomy
@@ -296,6 +309,10 @@ public final class VTCommand {
                                                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "x"),
                                                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "y"),
                                                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context, "z"));
+                                                    if (!context.getSource().getLevel().isInWorldBounds(pos)) {
+                                                        context.getSource().sendFailure(Component.literal("dock: position outside level bounds"));
+                                                        return 0;
+                                                    }
                                                     String message = "dock: " + com.experiencedbutter.villagetransit.aviation.DockBridge
                                                             .describe(context.getSource().getLevel(), pos);
                                                     context.getSource().sendSuccess(() -> Component.literal(message), false);

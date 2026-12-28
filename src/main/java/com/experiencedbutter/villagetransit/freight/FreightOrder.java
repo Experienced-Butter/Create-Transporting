@@ -565,7 +565,7 @@ public final class FreightOrder {
         if (weightsBasisPoints == null || weightsBasisPoints.isEmpty()) {
             throw new IllegalArgumentException("weights must not be empty");
         }
-        int sum = 0;
+        long sum = 0L;
         for (var e : weightsBasisPoints.entrySet()) {
             if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null || e.getValue() < 0) {
                 throw new IllegalArgumentException("invalid weight entry");

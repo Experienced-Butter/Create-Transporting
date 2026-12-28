@@ -112,9 +112,10 @@ public final class VillageTransitService {
             com.experiencedbutter.villagetransit.aviation.AviationDocking.poll(server, data);
             com.experiencedbutter.villagetransit.food.FoodDispensing.dispenseAtConnectors(server);
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
-                com.experiencedbutter.villagetransit.aviation.AviationSeats.reconcile(level, data);
                 com.experiencedbutter.villagetransit.aviation.AviationSplitWatch.poll(level, data);
             }
+            // Let all levels migrate split/merged passengers before checking for vanished structures.
+            com.experiencedbutter.villagetransit.aviation.AviationSeats.reconcile(server, data);
         }
         if (com.experiencedbutter.villagetransit.aviation.AviationCompat.available() && now % com.experiencedbutter.villagetransit.config.VTConfig.foodFeedIntervalTicks() == 0L) {
             for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
@@ -151,9 +152,23 @@ public final class VillageTransitService {
         VillageCensus.Result result = VillageCensus.scan(level, record.pos);
         record.refreshInFlight = false;
 
-        if (result.incomplete()) {
-            record.lastReason = result.reason();
-            // Keep the previous numbers; retry later with a mild back-off.
+        // In permissive mode a failed structure/POI check can return invalid() before scan sets incomplete.
+        boolean truncated = result.incomplete() || (!result.valid() && !cfg.requireFullyLoadedCensus
+                && !VillageCensus.isAreaLoaded(level, record.pos, cfg.censusRadius));
+        record.censusTruncated = truncated;
+        if (truncated) {
+            record.lastReason = result.reason().isBlank() ? "area_not_loaded" : result.reason();
+            // Only a valid partial scan reports real counts. Never commit its identity, POIs or freshness.
+            if (result.valid()) {
+                if (cfg.keepPreviousCountsWhenTruncated) {
+                    record.villagers = Math.max(record.villagers, result.villagers());
+                    record.employed = Math.max(record.employed, result.employed());
+                } else {
+                    record.villagers = result.villagers();
+                    record.employed = result.employed();
+                }
+            }
+            // Retry later with a mild back-off, even when a partial scan saw more villagers.
             long retry = Math.min(cfg.censusRetryMaxTicks, cfg.censusRetryTicks * 2L);
             record.nextCensusTick = now + retry;
             if (cfg.stopGeneratingWhenStale && record.state == VillageStationState.ACTIVE && isStale(cfg, record, now)) {
@@ -163,19 +178,11 @@ public final class VillageTransitService {
             return;
         }
 
-        int countedVillagers = result.villagers();
-        int countedEmployed = result.employed();
-        if (result.incomplete() && cfg.keepPreviousCountsWhenTruncated && record.lastCensusTick >= 0L) {
-            // The area was only partly loaded: do not "lose" villagers we simply could not see.
-            countedVillagers = Math.max(countedVillagers, record.villagers);
-            countedEmployed = Math.max(countedEmployed, record.employed);
-        }
-        record.villagers = countedVillagers;
-        record.employed = countedEmployed;
+        record.villagers = result.villagers();
+        record.employed = result.employed();
         record.workstations = result.workstations();
         record.beds = result.beds();
         record.villageId = result.villageId();
-        record.censusTruncated = result.incomplete();
         record.lastCensusTick = now;
 
         record.lastReason = result.valid() ? "" : result.reason();

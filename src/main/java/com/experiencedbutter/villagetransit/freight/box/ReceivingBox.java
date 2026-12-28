@@ -102,6 +102,7 @@ public final class ReceivingBox {
     private long quarantineUntilMillis;
 
     private final Map<String, StoredPackage> storage = new LinkedHashMap<>();
+    private String settlingId;
 
     public ReceivingBox(String boxId, long createdAtMillis) {
         this(boxId, DEFAULT_CAPACITY, createdAtMillis);
@@ -578,8 +579,11 @@ public final class ReceivingBox {
             return ReceiveResult.rejected("invalid_request", packageId, storage.size(), capacity);
         }
         final String pid = packageId.trim();
-        if (storage.containsKey(pid)) {
+        if (storage.containsKey(pid) || pid.equals(settlingId)) {
             return ReceiveResult.rejected("duplicate", pid, storage.size(), capacity);
+        }
+        if (settlingId != null) {
+            return ReceiveResult.rejected("box_busy", pid, storage.size(), capacity);
         }
         if (storage.size() >= capacity) {
             return ReceiveResult.rejected("box_full", pid, storage.size(), capacity);
@@ -594,10 +598,13 @@ public final class ReceivingBox {
         if (matched) {
             settlementAttempted = true;
             SettlementOutcome outcome;
+            settlingId = pid;
             try {
                 outcome = settlement.settle(pid, oid, virtual);
             } catch (RuntimeException e) {
                 outcome = SettlementOutcome.failure("settlement_error");
+            } finally {
+                settlingId = null;
             }
             if (outcome == null) {
                 outcome = SettlementOutcome.failure("settlement_null_result");

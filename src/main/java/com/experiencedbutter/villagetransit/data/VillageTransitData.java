@@ -172,16 +172,18 @@ public final class VillageTransitData extends SavedData {
         setDirty();
     }
 
-    /** Adds (or subtracts, allowing debt) money and clamps the upper bound. */
+    /** Adds money or debt; saturate at the configured ceiling or the signed debt floor. */
     public long addBalance(UUID player, long delta) {
-        long next = balance(player) + delta;
-        long max = VTConfig.get().maxBalance;
-        if (next > max) {
-            next = max;
-        }
+        long next = adjustedBalance(balance(player), delta, VTConfig.get().maxBalance);
         wallets.put(player, next);
         setDirty();
         return next;
+    }
+
+    static long adjustedBalance(long balance, long delta, long max) {
+        if (delta > 0 && balance > Long.MAX_VALUE - delta) return max;
+        if (delta < 0 && balance < Long.MIN_VALUE - delta) return Long.MIN_VALUE;
+        return Math.min(max, balance + delta);
     }
 
     // ------------------------------------------------------------------ route fatigue

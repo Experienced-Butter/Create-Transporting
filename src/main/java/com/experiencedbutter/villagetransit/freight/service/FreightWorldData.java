@@ -589,6 +589,11 @@ public final class FreightWorldData extends SavedData {
         if (result.completed()) {
             OrderSettlement.Outcome payment = result.payment();
             if (payment.paid()) {
+                if (payment.goodsAmount() < 0 || payment.freightAmount() < 0
+                        || payment.goodsAmount() > Long.MAX_VALUE - payment.freightAmount()) {
+                    CreateVillageTransit.LOGGER.error("[freight] order {} invalid payment total; skipped wallets", result.orderId());
+                    return;
+                }
                 settleWallets(result, payment, fallbackCarrier);
                 CreateVillageTransit.LOGGER.info(
                         "[freight] order {} completed by package {}: payment settled goods={} freight={} total={} reason={} (organization wallets updated; village sides ledger-only)",
@@ -691,6 +696,10 @@ public final class FreightWorldData extends SavedData {
         var wallet = com.experiencedbutter.villagetransit.data.VillageTransitData.get(server);
         long goods = order.goodsTotal();
         long freight = order.freightFee();
+        if (goods < 0 || freight < 0 || goods > Long.MAX_VALUE - freight) {
+            CreateVillageTransit.LOGGER.error("[freight] order {} invalid cancellation total; skipped wallets", order.id());
+            return false;
+        }
         long total = goods + freight;
         com.experiencedbutter.villagetransit.freight.CarrierRef carrier = null;
         for (var pkg : state.packages().values()) {
@@ -765,6 +774,24 @@ public final class FreightWorldData extends SavedData {
         return ref.kind().name().toLowerCase(java.util.Locale.ROOT) + ":" + ref.id();
     }
 
+    static Map<String, Long> splitWalletPayment(long total, Map<String, Integer> weights) {
+        if (total < 0) throw new IllegalArgumentException("amount must be >= 0");
+        int remaining = 10_000;
+        for (Integer bp : weights.values()) {
+            if (bp == null || bp < 0 || bp > remaining) throw new IllegalArgumentException("invalid weights");
+            remaining -= bp;
+        }
+        if (remaining != 0) throw new IllegalArgumentException("weights must sum to 10000");
+        // Split only the residual with the existing largest-remainder/tie algorithm.
+        long whole = total / 10_000L;
+        var residual = com.experiencedbutter.villagetransit.freight.TradeOrganization
+                .splitPayment(total % 10_000L, weights);
+        if (whole == 0) return residual;
+        Map<String, Long> shares = new java.util.LinkedHashMap<>();
+        weights.forEach((id, bp) -> shares.put(id, whole * bp + residual.get(id)));
+        return shares;
+    }
+
     private void transferOrg(com.experiencedbutter.villagetransit.data.VillageTransitData wallet,
                              String organizationId, long total, Map<String, Integer> weights, boolean credit) {
         if (weights == null || weights.isEmpty()) {
@@ -776,7 +803,7 @@ public final class FreightWorldData extends SavedData {
         }
         Map<String, Long> shares;
         try {
-            shares = com.experiencedbutter.villagetransit.freight.TradeOrganization.splitPayment(total, weights);
+            shares = splitWalletPayment(total, weights);
         } catch (RuntimeException e) {
             CreateVillageTransit.LOGGER.warn("[freight] wallet {} skipped for organization {}: {}",
                     credit ? "credit" : "debit", organizationId, e.getMessage());
@@ -904,25 +931,55 @@ public final class FreightWorldData extends SavedData {
         }
     }
 
+    /** DataOutput.writeUTF counts UTF-16 code units, including both halves of a surrogate pair. */
+    static boolean fitsInlineState(String json) {
+        if (json.length() <= INLINE_STATE_UTF8_LIMIT / 3) return true;
+        if (json.length() > INLINE_STATE_UTF8_LIMIT) return false;
+        int remaining = INLINE_STATE_UTF8_LIMIT;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            remaining -= c > 0 && c <= 0x7f ? 1 : c <= 0x7ff ? 2 : 3;
+            if (remaining < 0) return false;
+        }
+        return true;
+    }
+
+    static void writeState(CompoundTag tag, String json) throws java.io.IOException {
+        if (fitsInlineState(json)) {
+            tag.putString(TAG_STATE, json);
+            tag.remove(TAG_STATE_COMPRESSED);
+            return;
+        }
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var gzip = new java.util.zip.GZIPOutputStream(bytes)) {
+            gzip.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        tag.putByteArray(TAG_STATE_COMPRESSED, bytes.toByteArray());
+        tag.remove(TAG_STATE);
+    }
+
+    static String readState(CompoundTag tag) throws java.io.IOException {
+        String inline = tag.getString(TAG_STATE);
+        if (!inline.isEmpty() || !tag.contains(TAG_STATE_COMPRESSED)) return inline;
+        byte[] bytes = tag.getByteArray(TAG_STATE_COMPRESSED);
+        try (var gzip = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(bytes));
+             var reader = new java.io.InputStreamReader(gzip, java.nio.charset.StandardCharsets.UTF_8.newDecoder())) {
+            StringBuilder json = new StringBuilder();
+            char[] buffer = new char[8192];
+            for (int n; (n = reader.read(buffer)) != -1; ) {
+                if (n > com.experiencedbutter.villagetransit.freight.persist.FreightStateCodec.MAX_JSON_CHARS
+                        - json.length()) throw new java.io.IOException("freight state exceeds JSON size limit");
+                json.append(buffer, 0, n);
+            }
+            return json.toString();
+        }
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt(TAG_DATA_VERSION, DATA_VERSION);
         try {
-            String json = FreightStatePersistence.toJson(state);
-            // UTF-8 uses at most three bytes per UTF-16 code unit. Small states need no byte array.
-            byte[] utf8 = json.length() <= INLINE_STATE_UTF8_LIMIT / 3
-                    ? null : json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            if (utf8 == null || utf8.length <= INLINE_STATE_UTF8_LIMIT) {
-                tag.remove(TAG_STATE_COMPRESSED);
-                tag.putString(TAG_STATE, json);
-            } else {
-                tag.remove(TAG_STATE);
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                try (java.util.zip.GZIPOutputStream gz = new java.util.zip.GZIPOutputStream(bos)) {
-                    gz.write(utf8);
-                }
-                tag.putByteArray(TAG_STATE_COMPRESSED, bos.toByteArray());
-            }
+            writeState(tag, FreightStatePersistence.toJson(state));
         } catch (Exception e) {
             CreateVillageTransit.LOGGER.error("[freight] failed to serialize freight state; saved data is incomplete",
                     e);
@@ -976,17 +1033,11 @@ public final class FreightWorldData extends SavedData {
         }
         FreightState restored = new FreightState();
         if (tag.contains(TAG_STATE) || tag.contains(TAG_STATE_COMPRESSED)) {
-            String json = tag.getString(TAG_STATE);
-            if (json.isEmpty() && tag.contains(TAG_STATE_COMPRESSED)) {
-                try {
-                    byte[] compressed = tag.getByteArray(TAG_STATE_COMPRESSED);
-                    try (java.util.zip.GZIPInputStream gz = new java.util.zip.GZIPInputStream(
-                            new java.io.ByteArrayInputStream(compressed))) {
-                        json = new String(gz.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                    }
-                } catch (java.io.IOException e) {
-                    CreateVillageTransit.LOGGER.error("[freight] failed to decompress freight state", e);
-                }
+            String json = "";
+            try {
+                json = readState(tag);
+            } catch (java.io.IOException e) {
+                CreateVillageTransit.LOGGER.error("[freight] failed to decompress freight state", e);
             }
             if (!json.isBlank()) {
                 try {
