@@ -97,9 +97,10 @@ public final class ArrivalSettlement {
             double routeDistance = seatTravelDistance.getOrDefault(seat, 0.0);
             double mealDistance = Math.max(distance, routeDistance);
             List<Integer> mealPortions = mealValues.get(seat);
-            int fullMeals = MealAllowance.fullMeals(mealDistance, VTConfig.cateringFullMealSpeed(),
-                    VTConfig.foodFeedIntervalTicks());
-            long mealPaid = distance > cfg.freeDistance ? MealAllowance.payout(mealPortions, mealDistance) : 0L;
+            int fullMeals = cfg.logTransfers && mealPortions != null
+                    ? MealAllowance.fullMeals(mealDistance, VTConfig.cateringFullMealSpeed(), VTConfig.foodFeedIntervalTicks()) : 0;
+            long mealPaid = distance > cfg.freeDistance && mealPortions != null
+                    ? MealAllowance.payout(mealPortions, mealDistance) : 0L;
             if (cfg.logTransfers && mealPortions != null && !mealPortions.isEmpty()) {
                 int raw = 0;
                 for (Integer portion : mealPortions) {

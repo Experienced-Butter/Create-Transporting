@@ -44,6 +44,8 @@ public final class SeatBoarding {
             // Compact the ArrayList only once, including when a later seat fails mid-boarding.
             if (boarded == 1) {
                 waiting.remove(0);
+            } else if (boarded > 1 && boarded == waiting.size()) {
+                waiting.clear();
             } else if (boarded > 1) {
                 waiting.subList(0, boarded).clear();
             }

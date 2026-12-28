@@ -90,8 +90,8 @@ public final class SeatNpcs {
                 occupiedPassengerSeats.add(passenger.getPersistentData().getString(SEAT));
             }
             Set<Integer> riddenSeatIndexes = new HashSet<>(contraption.getSeatMapping().values());
-            Map<BlockPos, Integer> seatIndexes = new HashMap<>();
             List<BlockPos> seats = contraption.getSeats();
+            Map<BlockPos, Integer> seatIndexes = HashMap.newHashMap(seats.size());
             for (int i = 0; i < seats.size(); i++) {
                 seatIndexes.putIfAbsent(seats.get(i), i);
             }
@@ -102,16 +102,13 @@ public final class SeatNpcs {
                     continue;
                 }
                 Integer seatIndex = seatIndexes.get(key.local());
-                if (seatIndex == null) {
+                // Check the live rider snapshot before building a seat tag; never eject a player.
+                if (seatIndex == null || riddenSeatIndexes.contains(seatIndex)) {
                     continue;
                 }
                 int index = seatIndex;
                 String seat = carriageIndex + ":" + index;
-                boolean present = occupiedPassengerSeats.contains(seat);
-                // Never spawn onto a seat that already has a rider (a player may have taken it);
-                // addSittingPassenger would eject them.
-                boolean ridden = riddenSeatIndexes.contains(index);
-                if (!present && !ridden) {
+                if (!occupiedPassengerSeats.contains(seat)) {
                     spawn(level, entity, index, seat, Travellers.data(entry.getValue()), train.id);
                     // Reflect any passenger/mapping changes made by spawn before later manifest entries.
                     occupiedPassengerSeats.clear();

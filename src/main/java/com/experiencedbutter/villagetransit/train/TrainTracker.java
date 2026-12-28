@@ -64,6 +64,8 @@ public final class TrainTracker {
                     .thenComparingInt(ref -> ref.local().getY())
                     .thenComparingInt(ref -> ref.local().getX())
                     .thenComparingInt(ref -> ref.local().getZ());
+    private static final Comparator<Map.Entry<BlockPos, ?>> SHELF_HEIGHT_ORDER =
+            Comparator.comparingInt(entry -> entry.getKey().getY());
 
     private TrainTracker() {
     }
@@ -404,9 +406,11 @@ public final class TrainTracker {
             data.setDirty();
         }
         Set<TrainManifest.SeatKey> playerSeats = findPlayerSeats(train);
-        for (TrainManifest.SeatKey seat : seats) {
-            if (!manifest.seats().containsKey(seat) && !playerSeats.contains(seat)) {
-                freeSeatsBefore++;
+        if (cfg.logTransfers) {
+            for (TrainManifest.SeatKey seat : seats) {
+                if (!manifest.seats().containsKey(seat) && !playerSeats.contains(seat)) {
+                    freeSeatsBefore++;
+                }
             }
         }
 
@@ -640,7 +644,7 @@ public final class TrainTracker {
                     shelfEntries.add(entry);
                 }
             }
-            shelfEntries.sort(java.util.Comparator.comparingInt(entry -> entry.getKey().getY()));
+            shelfEntries.sort(SHELF_HEIGHT_ORDER);
             for (var entry : shelfEntries) {
                 shelves.add((com.experiencedbutter.villagetransit.food.FoodShelfMountedStorage) entry.getValue());
             }

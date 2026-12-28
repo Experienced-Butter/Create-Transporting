@@ -279,7 +279,8 @@ public final class VillageTransitService {
                 .purposeProbabilities(record.villagers, record.employed, cfg.employedWeights, cfg.unemployedWeights);
         int index = com.experiencedbutter.villagetransit.economy.TravellerMath
                 .pickPurpose(RANDOM.nextDouble(), probabilities);
-        return PassengerPurpose.values()[Math.min(index, PassengerPurpose.values().length - 1)];
+        PassengerPurpose[] purposes = PassengerPurpose.values();
+        return purposes[Math.min(index, purposes.length - 1)];
     }
 
     /** Table lookup for patience 1..8, plus a rare ultra patient traveller. */

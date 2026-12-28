@@ -65,7 +65,7 @@ public final class TrainRecomposition {
     }
 
     private static void reconcileInternal(VillageTransitData data, Collection<Train> trains, boolean firstTick) {
-        Map<UUID, List<UUID>> current = new LinkedHashMap<>();
+        Map<UUID, List<UUID>> current = LinkedHashMap.newLinkedHashMap(trains.size());
         Set<Carriage> currentCarriages = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Train train : trains) {
             current.put(train.id, carriageIds(train, currentCarriages));
@@ -81,7 +81,7 @@ public final class TrainRecomposition {
         }
 
         // Index the first owner in current train order, including during a transient overlap.
-        Map<UUID, Successor> owners = new HashMap<>();
+        Map<UUID, Successor> owners = HashMap.newHashMap(currentCarriages.size());
         int order = 0;
         for (Map.Entry<UUID, List<UUID>> entry : current.entrySet()) {
             Successor owner = new Successor(entry.getKey(), order++);
