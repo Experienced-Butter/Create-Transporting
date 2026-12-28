@@ -4,6 +4,7 @@ import com.experiencedbutter.villagetransit.data.VillageStationState;
 import com.experiencedbutter.villagetransit.network.StationActionPayload;
 import com.experiencedbutter.villagetransit.network.StationDataPayload;
 import com.experiencedbutter.villagetransit.passenger.PassengerData;
+import com.experiencedbutter.villagetransit.passenger.PassengerPurpose;
 import com.experiencedbutter.villagetransit.passenger.Travellers;
 import com.experiencedbutter.villagetransit.registry.ModDataComponents;
 import com.experiencedbutter.villagetransit.village.VillageStationMenu;
@@ -49,7 +50,8 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
     private static final Component REFRESHING = Component.translatable("gui.create_village_transit.refreshing");
 
     private record StationLine(Component text, int color) {}
-    private record PassengerLabel(PassengerData source, Component purpose, String patience, int patienceColor) {}
+    private record PassengerLabel(PassengerPurpose purposeKey, int patienceKey,
+                                  Component purpose, String patience, int patienceColor) {}
 
     private final List<StationLine> summary = new ArrayList<>(10);
     private final PassengerLabel[] rowLabels = new PassengerLabel[ROWS];
@@ -84,13 +86,10 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        StationDataPayload data = ClientStationCache.get(menu.pos());
-        if (data != null) {
-            List<Component> tooltip = passengerTooltip(data, mouseX, mouseY);
-            if (tooltip != null) {
-                graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(),
-                        mouseX - this.leftPos, mouseY - this.topPos);
-            }
+        List<Component> tooltip = passengerTooltip(mouseX, mouseY);
+        if (tooltip != null) {
+            graphics.renderTooltip(this.font, tooltip, java.util.Optional.empty(),
+                    mouseX - this.leftPos, mouseY - this.topPos);
         }
     }
 
@@ -203,13 +202,14 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
     }
 
     private PassengerLabel passengerLabel(int row, PassengerData passenger) {
-        // Read the actual visible stack each frame: scrolling and component changes can both replace a row.
+        // Fresh snapshots can replace equivalent records. Only purpose and patience affect this row's text and style.
         PassengerLabel label = rowLabels[row];
-        if (label == null || label.source() != passenger) {
+        if (label == null || label.purposeKey() != passenger.purpose() || label.patienceKey() != passenger.patience()) {
             boolean ultra = passenger.isUltra();
             Component purpose = Component.translatable(passenger.purpose().getDescriptionId())
                     .withStyle(ultra ? ChatFormatting.AQUA : ChatFormatting.WHITE);
-            label = new PassengerLabel(passenger, purpose, String.valueOf(passenger.patience()), ultra ? 0xFF55FFFF : SUBTLE);
+            label = new PassengerLabel(passenger.purpose(), passenger.patience(), purpose,
+                    String.valueOf(passenger.patience()), ultra ? 0xFF55FFFF : SUBTLE);
             rowLabels[row] = label;
         }
         return label;
@@ -252,7 +252,7 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private List<Component> passengerTooltip(StationDataPayload data, int mouseX, int mouseY) {
+    private List<Component> passengerTooltip(int mouseX, int mouseY) {
         int localX = mouseX - this.leftPos;
         int localY = mouseY - this.topPos;
         if (localX < LIST_X || localX > LIST_X + 88) {
@@ -260,6 +260,10 @@ public class VillageStationScreen extends AbstractContainerScreen<VillageStation
         }
         int row = (localY - LIST_Y) / ROW_HEIGHT;
         if (row < 0 || row >= ROWS || localY < LIST_Y) {
+            return null;
+        }
+        StationDataPayload data = ClientStationCache.get(menu.pos());
+        if (data == null) {
             return null;
         }
         List<ItemStack> passengers = data.passengers();
